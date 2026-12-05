@@ -1,21 +1,26 @@
-# JambPlug — Step 3 (portal UI, leaderboard, grading settings)
+# JambPlug — Step 4 (app feel, classes, teachers, usernames, chat, streaks)
 
-One repo = website + server (Vercel).
+## What is new
+- Opens like an app: if a phone was logged in before, / opens straight into the dashboard (no login flash). Never-logged-in phones always see the login form. Installable (Add to Home Screen), instant loads, bottom tab bar on phones.
+- Students are fully separate from admin/teacher: admin and teacher pages use their OWN login session, so signing in as admin never signs a student in (and the reverse). They only share the database.
+- Usernames: every student picks a unique one (first login). Shown in chat and on the leaderboard.
+- Classes: teachers create classes (teacher-login.html, you approve them in Admin > Teachers). Admin can create classes, mark them Full, delete empty ones, move students. Students pick from OPEN classes only.
+- Standard subjects per category (Admin > Subjects). Exam creation suggests them; students see theirs.
+- Class chat per class, messages disappear after 7 days.
+- Streak badges: 3, 7, 14, 30, 60, 100, 180, 365, 500 and 730 days (2 years). A streak counts only if you practised today or yesterday.
 
-## What changed
-- New look (navy + gold, sidebar, stat cards) for the student portal and admin dashboard, copied from the school site's style. One shared file: portal.css (style.css is gone).
-- Student portal (home.html): Dashboard, Exams, Leaderboard (today / this week, everyone / my class), My results (with answer review), Announcements, Profile (photo, name, badges).
-- Streak and badges, attempt limits per exam, rank shown after each exam.
-- Admin (admin.html): Overview stats, Announcements, Exams + questions (AI), Students (search, class change), Results (filter + CSV export), Leaderboard, Grading (edit grade bands).
-- Both login pages restyled. Admin login stays at /admin-login.html.
+## Update steps (in order)
+1. Firestore > Rules: paste the new firestore.rules > Publish.
+2. Firestore > TTL (left menu "Time-to-live") > Create policy: Collection group = messages, Timestamp field = expireAt. (This permanently deletes old chat. Chat already hides anything older than 7 days.)
+3. GitHub: upload everything from this zip (replace old files). New files: chat.js, sw.js, manifest.webmanifest, 3 png icons, teacher.html, teacher-login.html.
+4. Vercel redeploys by itself. No new variables.
+5. Existing students: on next login they pick a username, then a class. Create at least one class first (Admin > Classes) or they will see "No class is open".
+6. Phones keep an old copy for one visit: open the site twice to get the update. To force it, change V in sw.js (jp-v1 > jp-v2).
 
-## Update steps (in this order)
-1. Firebase > Firestore > Rules: paste the NEW firestore.rules and Publish (adds leaderboard + settings).
-2. GitHub: delete style.css and grading.js from the repo, upload everything else from this zip (replace old files).
-3. Vercel redeploys by itself. No new environment variables are needed.
-4. Test as admin: Grading tab > Save once. Then as a student: take an exam > Leaderboard.
+## Pages
+- Students: /  (index.html)   Admin: /admin-login.html   Teachers: /teacher-login.html
 
 ## Honest limits
-- Marking and leaderboard points are written by the student's browser (rules stop writing for other people, but not a determined cheater). Fine for practice. Server-side marking needs a Firebase service account.
-- Leaderboard day = the student's phone date. Best score per exam per day counts, so retakes cannot be farmed.
-- Not built yet: email to all students for announcements, PWA/install, dark mode.
+- Scores, streaks and leaderboard points are written by the student's phone, so a determined cheater could fake them. Fine for practice.
+- Streak days use the phone's date. Chat and class rules are enforced by Firestore rules, not by a server.
+- I could not run this against your Firebase here; the first real test may need small fixes. Send me the exact error.

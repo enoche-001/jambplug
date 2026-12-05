@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0d1f3c">
 <title>Exam</title><link rel="stylesheet" href="portal.css">
 <style>.bar{background:var(--navy);color:#fff;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid var(--accent);position:sticky;top:0;z-index:5}
 .bar b{font-size:.95rem}.timer{background:rgba(255,255,255,.12);padding:6px 12px;border-radius:99px;font-weight:700;font-size:.9rem}.timer.low{background:var(--err)}
@@ -24,7 +24,7 @@
   </div>
 </div>
 <script type="module">
-import { auth, db, API_URL, toast, esc, APP_NAME, BADGES, loadBands, gradeOf, dayKey, getBoard } from "./app.js";
+import { auth, db, API_URL, toast, esc, APP_NAME, BADGES, loadBands, gradeOf, dayKey, getBoard, earnBadges } from "./app.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, getDocs, addDoc, collection, query, where, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
@@ -84,7 +84,7 @@ async function finish(auto) {
   $("rev").innerHTML = log.map((a, n) => { const right = a.a === a.c;
     return `<div class="rev"><b>${n + 1}. ${esc(a.t)}</b><br>Your answer: <span class="${right ? "okc" : "noc"}">${a.a ? esc(a.o[a.a]) : "Not answered"}</span>${right ? "" : `<br>Correct: <span class="okc">${esc(a.o[a.c])}</span>`}${a.e ? `<br><small style="color:var(--muted)">💡 ${esc(a.e)}</small>` : ""}</div>`; }).join("");
   const name = me.name || user.displayName || "Student";
-  try { await addDoc(collection(db, "results"), { uid: user.uid, name, email: user.email, track: me.track || "", examId: id, title: exam.title, subject: exam.subject,
+  try { await addDoc(collection(db, "results"), { uid: user.uid, name, email: user.email, track: me.track || "", classId: me.classId || "", username: me.username || "", examId: id, title: exam.title, subject: exam.subject,
       score, total, pct, grade: g.grade, remark: g.remark, seconds, answers: log, createdAt: serverTimestamp() });
   } catch (e) { toast("Could not save your result: " + e.message, true); }
   // leaderboard + streak + badges (one safe transaction)
@@ -95,13 +95,12 @@ async function finish(auto) {
       const ls = await tx.get(lref), us = await tx.get(uref);
       const l = ls.exists() ? ls.data() : { best: {}, exams: 0 }, best = { ...(l.best || {}) };
       best[id] = Math.max(best[id] || 0, pct);
-      tx.set(lref, { day, uid: user.uid, name, photoURL: me.photoURL || "", track: me.track || "", best, points: Object.values(best).reduce((a, b) => a + b, 0), exams: (l.exams || 0) + 1, updatedAt: serverTimestamp() });
+      tx.set(lref, { day, uid: user.uid, name: me.username || name, classId: me.classId || "", className: me.className || "", photoURL: me.photoURL || "", track: me.track || "", best, points: Object.values(best).reduce((a, b) => a + b, 0), exams: (l.exams || 0) + 1, updatedAt: serverTimestamp() });
       const u = us.data() || {}, y = new Date(); y.setDate(y.getDate() - 1);
       const streak = u.lastDay === day ? (u.streak || 1) : u.lastDay === dayKey(y) ? (u.streak || 0) + 1 : 1, totalExams = (u.totalExams || 0) + 1;
-      const set = new Set(u.badges || []), before = new Set(set);
-      set.add("first_exam"); if (totalExams >= 10) set.add("veteran"); if (pct >= 70) set.add("score70"); if (pct >= 90) set.add("score90"); if (pct === 100) set.add("perfect"); if (streak >= 3) set.add("streak3"); if (streak >= 7) set.add("streak7");
+      const before = new Set(u.badges || []), set = earnBadges(before, { totalExams, pct, streak });
       newBadges = [...set].filter((b) => !before.has(b));
-      tx.update(uref, { totalExams, sumPct: (u.sumPct || 0) + pct, streak, lastDay: day, badges: [...set] });
+      tx.update(uref, { totalExams, sumPct: (u.sumPct || 0) + pct, streak, bestStreak: Math.max(u.bestStreak || 0, streak), lastDay: day, badges: [...set] });
     });
   } catch (e) { console.warn("leaderboard update failed", e); toast("Result saved, but the leaderboard could not update.", true); }
   try { const b = await getBoard("day"), i = b.findIndex((x) => x.uid === user.uid); if (i >= 0) $("rr").textContent = `🏆 You are #${i + 1} on today's leaderboard`; } catch (e) {}

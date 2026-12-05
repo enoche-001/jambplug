@@ -1,5 +1,7 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0d1f3c">
+<script>window.__APP="admin"</script>
 <title>Admin</title><link rel="stylesheet" href="portal.css"></head><body>
+<div id="splash"><div class="sp-logo">🛡️</div><div class="sp-name">Admin</div><div class="sp-bar"></div></div>
 <div id="deny" class="login hide"><div class="lcard"><div class="logo">🛡️</div><h1>Not an admin</h1><p>This account is not in the <b>admins</b> collection. Add this UID as a document there, or sign in with the right account.</p>
   <input id="uid" readonly><button id="back" class="btn ghost full">Sign out</button></div></div>
 
@@ -13,25 +15,38 @@
   <div class="main">
     <div class="topbar"><div class="row"><div class="hamburger" id="hb"><span></span><span></span><span></span></div><div class="topbar-l"><h1 id="tt"></h1><p id="ts"></p></div></div>
       <button class="btn ghost sm" id="reload" style="margin-left:auto">↻ Reload</button></div>
-    <div class="content">
+    <div class="content" id="content">
       <section class="section" id="s-dash"></section>
 
       <section class="section" id="s-ann">
         <div class="panel"><div class="panel-h"><h3>New announcement</h3></div>
           <input id="at" placeholder="Title"><textarea id="ab" rows="3" placeholder="Message"></textarea>
-          <select id="aa"><option value="all">Everyone</option><option value="science">Science class</option><option value="arts">Arts class</option><option value="commercial">Commercial class</option></select>
+          <select id="aa"><option value="all">Everyone</option><option value="science">Science classes</option><option value="arts">Arts classes</option><option value="commercial">Commercial classes</option></select>
           <button class="btn gold" id="post">Post announcement</button></div>
         <div class="panel"><div class="panel-h"><h3>Posted</h3></div><div id="alist"></div></div>
       </section>
+
+      <section class="section" id="s-classes">
+        <div class="panel"><div class="panel-h"><h3>Create a class</h3></div><p style="font-size:.82rem;margin-bottom:10px">Teachers create their own classes too. Here you can add one yourself, mark any class <b>Full</b> (hides it from new students) or delete an empty one.</p>
+          <input id="cn" placeholder="Class name (e.g. SS3 Science A)"><select id="ck"></select><button class="btn gold" id="cmk">Create class</button></div>
+        <div class="panel"><div class="panel-h"><h3>All classes</h3></div><div id="clist"></div></div>
+      </section>
+
+      <section class="section" id="s-teachers"><div class="panel"><div class="panel-h"><h3>Teachers</h3></div>
+        <p style="font-size:.82rem;margin-bottom:10px">Teachers sign up at <b>/teacher-login.html</b>. They can only create classes after you approve them here.</p><div id="tlist"></div></div></section>
+
+      <section class="section" id="s-subjects"><div class="panel"><div class="panel-h"><h3>Standard subjects</h3></div>
+        <p style="font-size:.82rem;margin-bottom:10px">Set the subjects for each category. "Common" subjects apply to every class. Students see their category's subjects, and you pick from this list when creating exams.</p>
+        <div id="subjBox"></div><button class="btn gold" id="saveSubj" style="margin-top:8px">Save subjects</button></div></section>
 
       <section class="section" id="s-exams">
         <div id="exList">
           <div class="panel"><div class="panel-h"><h3>Create exam</h3></div>
             <label class="l">Title</label><input id="xt" placeholder="e.g. Biology Practice 1">
-            <label class="l">Subject</label><input id="xs" placeholder="e.g. Biology">
-            <div class="cols"><div><label class="l">Class</label><select id="xk"><option value="all">All classes</option><option value="science">Science</option><option value="arts">Arts</option><option value="commercial">Commercial</option></select></div>
-              <div><label class="l">Duration (minutes)</label><input id="xd" type="number" min="1" max="180" value="30"></div></div>
-            <label class="l">Attempts allowed per student (0 = unlimited)</label><input id="xa" type="number" min="0" max="20" value="0">
+            <div class="cols"><div><label class="l">Category</label><select id="xk"><option value="all">All classes</option><option value="science">Science</option><option value="arts">Arts</option><option value="commercial">Commercial</option></select></div>
+              <div><label class="l">Subject (pick or type)</label><input id="xs" list="subjList" placeholder="e.g. Biology"><datalist id="subjList"></datalist></div></div>
+            <div class="cols"><div><label class="l">Duration (minutes)</label><input id="xd" type="number" min="1" max="180" value="30"></div>
+              <div><label class="l">Attempts per student (0 = unlimited)</label><input id="xa" type="number" min="0" max="20" value="0"></div></div>
             <button class="btn gold" id="xmk">Create exam</button></div>
           <div class="panel"><div class="panel-h"><h3>All exams</h3></div><div id="elist"></div></div>
         </div>
@@ -52,7 +67,7 @@
       </section>
 
       <section class="section" id="s-students"><div class="panel"><div class="panel-h"><h3>Students</h3><span class="tag" id="cnt"></span></div>
-        <div id="chips" class="wrapb" style="margin:0 0 10px"></div><input id="ssearch" placeholder="Search by name or email">
+        <div id="chips" class="wrapb" style="margin:0 0 10px"></div><input id="ssearch" placeholder="Search by name, username or email">
         <div class="scroll"><table><thead><tr><th>Student</th><th>Exams</th><th>Avg</th><th>Class</th></tr></thead><tbody id="slist"></tbody></table></div></div></section>
 
       <section class="section" id="s-results"><div class="panel"><div class="panel-h"><h3>Results <span class="tag" id="rcnt"></span></h3><button class="btn ghost sm" id="csv">⬇ Export CSV</button></div>
@@ -70,54 +85,59 @@
     </div>
   </div>
 </div>
+<div id="modal" class="modal hide"><div class="mbox" id="mbox"></div></div>
 <script type="module">
-import { auth, db, API_URL, TRACKS, toast, esc, APP_NAME, ICON, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, DEFAULT_BANDS, loadBands } from "./app.js";
+import { auth, db, API_URL, TRACKS, toast, esc, APP_NAME, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, DEFAULT_BANDS, loadBands, loadSubjects, subjectsFor, DEFAULT_SUBJECTS } from "./app.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, orderBy, limit, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
-let exams = [], users = [], results = [], cur = null, qs = [], anns = [], bands = [], lbScope = "day", closeSb;
+let exams = [], users = [], results = [], cur = null, qs = [], anns = [], bands = [], classes = [], teachers = [], counts = {}, subj = {}, lbScope = "day", closeSb, curTab = "dash";
 document.title = "Admin · " + APP_NAME; $("bn").textContent = APP_NAME;
-const ITEMS = [{ label: "Overview" }, { k: "dash", t: "Overview", icon: "home" }, { label: "Manage" }, { k: "ann", t: "Announcements", icon: "bell" }, { k: "exams", t: "Exams", icon: "exam" },
-  { k: "students", t: "Students", icon: "users" }, { label: "Insights" }, { k: "results", t: "Results", icon: "chart" }, { k: "lb", t: "Leaderboard", icon: "trophy" }, { k: "grading", t: "Grading", icon: "gear" }];
-const TITLES = { dash: ["Overview", "Platform summary"], ann: ["Announcements", "Post news to students"], exams: ["Exams", "Create exams and questions"], students: ["Students", "Accounts and classes"],
-  results: ["Results", "Every exam attempt"], lb: ["Leaderboard", "Who is on top"], grading: ["Grading", "Grade bands used for every result"] };
+const ITEMS = [{ label: "Overview" }, { k: "dash", t: "Overview", icon: "home" }, { label: "Manage" }, { k: "ann", t: "Announcements", icon: "bell" }, { k: "classes", t: "Classes", icon: "users" }, { k: "teachers", t: "Teachers", icon: "user" },
+  { k: "subjects", t: "Subjects", icon: "gear" }, { k: "exams", t: "Exams", icon: "exam" }, { k: "students", t: "Students", icon: "users" }, { label: "Insights" }, { k: "results", t: "Results", icon: "chart" }, { k: "lb", t: "Leaderboard", icon: "trophy" }, { k: "grading", t: "Grading", icon: "gear" }];
+const TITLES = { dash: ["Overview", "Platform summary"], ann: ["Announcements", "Post news to students"], classes: ["Classes", "Create, fill and manage classes"], teachers: ["Teachers", "Approve teacher accounts"], subjects: ["Subjects", "Standard subjects per category"],
+  exams: ["Exams", "Create exams and questions"], students: ["Students", "Accounts and classes"], results: ["Results", "Every exam attempt"], lb: ["Leaderboard", "Who is on top"], grading: ["Grading", "Grade bands for every result"] };
+const ready = () => $("splash").classList.add("off");
 
 onAuthStateChanged(auth, async (u) => {
-  if (!u) return (location.href = "admin-login.html");
+  if (!u) { try { localStorage.removeItem("jp_admin_in"); } catch (e) {} return location.replace("admin-login.html"); }
   let ok = false; try { ok = (await getDoc(doc(db, "admins", u.uid))).exists(); } catch (e) {}
-  if (!ok) { $("deny").classList.remove("hide"); $("uid").value = u.uid; return; }
-  $("shell").classList.remove("hide"); $("un").textContent = u.email; closeSb = wireSidebar(); buildNav($("nav"), ITEMS, go);
+  if (!ok) { ready(); $("deny").classList.remove("hide"); $("uid").value = u.uid; return; }
+  try { localStorage.setItem("jp_admin_in", "1"); } catch (e) {}
+  $("shell").classList.remove("hide"); $("un").textContent = u.email; closeSb = wireSidebar(); buildNav($("nav"), ITEMS, go); ready();
   await loadAll(); go("dash");
 });
-$("back").onclick = $("out").onclick = async () => { await signOut(auth); location.href = "admin-login.html"; };
+$("back").onclick = $("out").onclick = () => signOut(auth);
 $("reload").onclick = async () => { await loadAll(); go(curTab); toast("Reloaded"); };
-let curTab = "dash";
 function go(k) {
   if (!TITLES[k]) k = "dash"; curTab = k;
   document.querySelectorAll(".section").forEach((s) => s.classList.toggle("active", s.id === "s-" + k));
   $("tt").textContent = TITLES[k][0]; $("ts").textContent = TITLES[k][1]; markActive($("nav"), k); closeSb && closeSb();
-  ({ dash: renderDash, ann: renderAnns, exams: renderExams, students: renderStudents, results: renderResults, lb: renderLb, grading: renderGrading })[k]();
-  document.querySelector(".content").scrollTop = 0;
+  ({ dash: renderDash, ann: renderAnns, classes: renderClasses, teachers: renderTeachers, subjects: renderSubjects, exams: renderExams, students: renderStudents, results: renderResults, lb: renderLb, grading: renderGrading })[k]();
+  $("content").scrollTop = 0;
 }
 async function loadAll() {
   const g = async (q) => { try { return (await getDocs(q)).docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { console.warn(e); return []; } };
-  [users, exams, results, anns] = await Promise.all([g(collection(db, "users")), g(query(collection(db, "exams"), orderBy("createdAt", "desc"))),
-    g(query(collection(db, "results"), orderBy("createdAt", "desc"), limit(500))), g(query(collection(db, "announcements"), orderBy("createdAt", "desc")))]);
-  bands = await loadBands();
+  [users, exams, results, anns, classes, teachers] = await Promise.all([g(collection(db, "users")), g(query(collection(db, "exams"), orderBy("createdAt", "desc"))),
+    g(query(collection(db, "results"), orderBy("createdAt", "desc"), limit(500))), g(query(collection(db, "announcements"), orderBy("createdAt", "desc"))), g(collection(db, "classes")), g(collection(db, "teachers"))]);
+  [bands, subj] = await Promise.all([loadBands(), loadSubjects()]);
+  counts = {}; users.forEach((u) => { if (u.classId) counts[u.classId] = (counts[u.classId] || 0) + 1; });
+  $("ck").innerHTML = Object.entries(TRACKS).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join("");
 }
 
 /* ---------- overview ---------- */
 async function renderDash() {
   const today = dayKey(), todayN = results.filter((r) => r.createdAt && r.createdAt.toDate && dayKey(r.createdAt.toDate()) === today).length;
-  const avg = results.length ? Math.round(results.reduce((a, r) => a + (r.pct || 0), 0) / results.length) : 0;
-  $("s-dash").innerHTML = `<div class="hero"><h2>Admin dashboard</h2><p>${esc(APP_NAME)} · ${users.length} student${users.length === 1 ? "" : "s"} registered</p></div>
-    <div class="stats">
-      <div class="stat"><div class="stat-ic">👥</div><div class="stat-num">${users.length}</div><div class="stat-label">Students</div></div>
+  const avg = results.length ? Math.round(results.reduce((a, r) => a + (r.pct || 0), 0) / results.length) : 0, pend = teachers.filter((t) => !t.approved).length;
+  $("s-dash").innerHTML = `<div class="hero"><h2>Admin dashboard</h2><p>${esc(APP_NAME)} · ${users.length} student${users.length === 1 ? "" : "s"} · ${classes.length} class${classes.length === 1 ? "" : "es"}</p></div>
+    ${pend ? `<div class="warn">👩‍🏫 ${pend} teacher${pend > 1 ? "s are" : " is"} waiting for approval. Open <b>Teachers</b>.</div>` : ""}
+    <div class="stats"><div class="stat"><div class="stat-ic">👥</div><div class="stat-num">${users.length}</div><div class="stat-label">Students</div></div>
+      <div class="stat"><div class="stat-ic">🏫</div><div class="stat-num">${classes.length}</div><div class="stat-label">Classes (${classes.filter((c) => c.full).length} full)</div></div>
       <div class="stat"><div class="stat-ic">📝</div><div class="stat-num">${exams.filter((e) => e.published).length}<small style="font-size:.9rem;color:var(--muted)"> / ${exams.length}</small></div><div class="stat-label">Exams published</div></div>
       <div class="stat"><div class="stat-ic">⚡</div><div class="stat-num">${todayN}</div><div class="stat-label">Attempts today</div></div>
       <div class="stat"><div class="stat-ic">🎯</div><div class="stat-num">${avg}%</div><div class="stat-label">Average score</div></div></div>
     <div class="cols"><div class="panel"><div class="panel-h"><h3>🏆 Top today</h3></div><div id="dLb"><p class="empty">Loading…</p></div></div>
-      <div class="panel"><div class="panel-h"><h3>Latest results</h3></div>${results.slice(0, 5).map((r) => `<div class="item"><div class="row sp"><b>${esc(r.name || r.email)}</b><span class="tag ${r.pct >= 50 ? "ok" : "err"}">${esc(r.grade)}</span></div><small>${esc(r.title)} · ${r.pct}% · ${fmtDate(r.createdAt)}</small></div>`).join("") || '<p class="empty">No results yet.</p>'}</div></div>`;
+      <div class="panel"><div class="panel-h"><h3>Latest results</h3></div>${results.slice(0, 5).map((r) => `<div class="item"><div class="row sp"><b>${esc(r.username ? "@" + r.username : r.name || r.email)}</b><span class="tag ${r.pct >= 50 ? "ok" : "err"}">${esc(r.grade)}</span></div><small>${esc(r.title)} · ${r.pct}% · ${fmtDate(r.createdAt)}</small></div>`).join("") || '<p class="empty">No results yet.</p>'}</div></div>`;
   try { $("dLb").innerHTML = boardHTML(await getBoard("day"), "", 5); } catch (e) { $("dLb").innerHTML = '<p class="empty">Could not load.</p>'; }
 }
 
@@ -133,9 +153,48 @@ $("post").onclick = async () => {
   $("at").value = $("ab").value = ""; toast("Posted"); await loadAll(); renderAnns();
 };
 
+/* ---------- classes ---------- */
+function renderClasses() {
+  $("clist").innerHTML = classes.length ? classes.map((c) => `<div class="item"><div class="row sp"><b>${esc(c.name)}</b><span class="tag ${c.full ? "err" : "ok"}">${c.full ? "Full" : "Open"}</span></div>
+    <small>${TRACKS[c.track] ? TRACKS[c.track].label : ""} · ${c.teacherName ? "Teacher: " + esc(c.teacherName) : "Created by admin"} · ${counts[c.id] || 0} student${(counts[c.id] || 0) === 1 ? "" : "s"}</small>
+    <div class="wrapb"><button class="btn sm ${c.full ? "gold" : ""}" data-f="${c.id}">${c.full ? "Reopen class" : "Mark as full"}</button><button class="btn ghost sm" data-v="${c.id}">Students</button><button class="btn red sm" data-x="${c.id}">Delete</button></div></div>`).join("") : '<p class="empty">No classes yet. Create one above or wait for a teacher.</p>';
+  $("clist").querySelectorAll("[data-f]").forEach((b) => (b.onclick = async () => { const c = classes.find((x) => x.id === b.dataset.f); await updateDoc(doc(db, "classes", c.id), { full: !c.full }); c.full = !c.full; toast(c.full ? "Marked as full" : "Class reopened"); renderClasses(); }));
+  $("clist").querySelectorAll("[data-x]").forEach((b) => (b.onclick = async () => { const id = b.dataset.x; if (counts[id]) return toast("Move the students out first, then delete.", true);
+    if (!confirm("Delete this class?")) return; await deleteDoc(doc(db, "classes", id)); await loadAll(); renderClasses(); }));
+  $("clist").querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { const c = classes.find((x) => x.id === b.dataset.v), m = users.filter((u) => u.classId === c.id);
+    $("mbox").innerHTML = `<div class="row sp"><h3>${esc(c.name)}</h3><button class="btn ghost sm" id="mx">Close</button></div><p>${m.length} student(s)</p>` + (m.map((u) => `<div class="rev"><b>@${esc(u.username || "?")}</b> · ${esc(u.name)}</div>`).join("") || '<p class="empty">Nobody yet.</p>');
+    $("modal").classList.remove("hide"); $("mx").onclick = () => $("modal").classList.add("hide"); }));
+}
+$("modal").onclick = (e) => { if (e.target.id === "modal") $("modal").classList.add("hide"); };
+$("cmk").onclick = async () => {
+  const name = $("cn").value.trim(); if (!name) return toast("Type a class name", true);
+  await addDoc(collection(db, "classes"), { name, track: $("ck").value, teacherUid: "", teacherName: "", full: false, createdAt: serverTimestamp() });
+  $("cn").value = ""; toast("Class created"); await loadAll(); renderClasses();
+};
+
+/* ---------- teachers ---------- */
+function renderTeachers() {
+  $("tlist").innerHTML = teachers.length ? teachers.map((t) => `<div class="item"><div class="row sp"><b>${esc(t.name)}</b><span class="tag ${t.approved ? "ok" : "gray"}">${t.approved ? "Approved" : "Pending"}</span></div><small>${esc(t.email)} · ${classes.filter((c) => c.teacherUid === t.id).length} class(es)</small>
+    <div class="wrapb"><button class="btn sm ${t.approved ? "ghost" : "gold"}" data-a="${t.id}">${t.approved ? "Revoke" : "Approve"}</button><button class="btn red sm" data-x="${t.id}">Remove</button></div></div>`).join("") : '<p class="empty">No teacher has signed up yet.</p>';
+  $("tlist").querySelectorAll("[data-a]").forEach((b) => (b.onclick = async () => { const t = teachers.find((x) => x.id === b.dataset.a); await updateDoc(doc(db, "teachers", t.id), { approved: !t.approved }); t.approved = !t.approved; toast(t.approved ? "Approved" : "Revoked"); renderTeachers(); }));
+  $("tlist").querySelectorAll("[data-x]").forEach((b) => (b.onclick = async () => { if (!confirm("Remove this teacher account record?")) return; await deleteDoc(doc(db, "teachers", b.dataset.x)); await loadAll(); renderTeachers(); }));
+}
+
+/* ---------- subjects ---------- */
+const GROUPS = [["all", "📘 Common (every class)"], ["science", "🔬 Science"], ["arts", "📚 Arts"], ["commercial", "📈 Commercial"]];
+function renderSubjects() {
+  $("subjBox").innerHTML = GROUPS.map(([k, t]) => `<div style="margin-bottom:16px"><label class="l">${t}</label><div class="streakrow" style="margin:0 0 8px">${(subj[k] || []).map((s, i) => `<span class="tag">${esc(s)} <a href="#" data-k="${k}" data-i="${i}" style="color:var(--err);text-decoration:none">✕</a></span>`).join("") || '<span class="empty">None</span>'}</div>
+    <div class="row"><input id="sn-${k}" placeholder="Add a subject" style="margin:0"><button class="btn ghost sm" data-add="${k}">Add</button></div></div>`).join("");
+  $("subjBox").querySelectorAll("[data-i]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); subj[a.dataset.k].splice(+a.dataset.i, 1); renderSubjects(); }));
+  $("subjBox").querySelectorAll("[data-add]").forEach((b) => (b.onclick = () => { const k = b.dataset.add, v = $("sn-" + k).value.trim(); if (!v) return; if (!subj[k].includes(v)) subj[k].push(v); renderSubjects(); }));
+}
+$("saveSubj").onclick = async () => { try { await setDoc(doc(db, "settings", "subjects"), { ...subj, updatedAt: serverTimestamp() }); toast("Subjects saved"); } catch (e) { toast(e.message, true); } };
+
 /* ---------- exams ---------- */
+function fillSubjList() { const k = $("xk").value; $("subjList").innerHTML = (k === "all" ? [...new Set(Object.values(subj).flat())] : subjectsFor(subj, k)).map((s) => `<option value="${esc(s)}">`).join(""); }
+$("xk").onchange = fillSubjList;
 function renderExams() {
-  $("mgr").classList.add("hide"); $("exList").classList.remove("hide");
+  $("mgr").classList.add("hide"); $("exList").classList.remove("hide"); fillSubjList();
   $("elist").innerHTML = exams.length ? exams.map((e) => `<div class="item"><div class="row sp"><b>${esc(e.title)}</b><span class="tag ${e.published ? "ok" : "gray"}">${e.published ? "Published" : "Draft"}</span></div>
     <small>${esc(e.subject)} · ${e.track === "all" ? "All classes" : TRACKS[e.track].label} · ${e.duration} min · ${e.qCount || 0} questions${e.maxAttempts ? " · " + e.maxAttempts + " attempt(s)" : ""}</small>
     <div class="wrapb"><button class="btn sm" data-m="${e.id}">Questions</button><button class="btn ghost sm" data-p="${e.id}">${e.published ? "Unpublish" : "Publish"}</button><button class="btn red sm" data-x="${e.id}">Delete</button></div></div>`).join("") : '<p class="empty">No exams yet.</p>';
@@ -189,14 +248,20 @@ $("gen").onclick = async () => {
 
 /* ---------- students ---------- */
 function renderStudents() {
-  const by = { science: 0, arts: 0, commercial: 0, none: 0 }; users.forEach((u) => (by[u.track || "none"]++));
+  const by = {}; classes.forEach((c) => (by[c.id] = counts[c.id] || 0)); const none = users.filter((u) => !u.classId).length;
   $("cnt").textContent = users.length;
-  $("chips").innerHTML = Object.keys(TRACKS).map((k) => `<span class="tag">${TRACKS[k].label}: ${by[k]}</span>`).join("") + `<span class="tag gray">No class yet: ${by.none}</span>`;
+  $("chips").innerHTML = classes.map((c) => `<span class="tag">${esc(c.name)}: ${by[c.id]}</span>`).join("") + `<span class="tag gray">No class yet: ${none}</span>`;
   const term = $("ssearch").value.trim().toLowerCase();
-  $("slist").innerHTML = users.filter((u) => !term || (u.name + " " + u.email).toLowerCase().includes(term)).map((u) => `<tr><td><div class="row">${avatar(u.photoURL, u.name)}<div><b>${esc(u.name)}</b><br><small style="color:var(--muted)">${esc(u.email)}</small></div></div></td>
+  $("slist").innerHTML = users.filter((u) => !term || ((u.name || "") + " " + (u.username || "") + " " + u.email).toLowerCase().includes(term)).map((u) => `<tr><td><div class="row">${avatar(u.photoURL, u.username || u.name)}<div><b>${u.username ? "@" + esc(u.username) : esc(u.name)}</b><br><small style="color:var(--muted)">${esc(u.name)} · ${esc(u.email)}</small></div></div></td>
     <td>${u.totalExams || 0}</td><td>${u.totalExams ? Math.round((u.sumPct || 0) / u.totalExams) + "%" : "–"}</td>
-    <td><select data-u="${u.id}"><option value="">— not chosen —</option>${Object.entries(TRACKS).map(([k, t]) => `<option value="${k}" ${u.track === k ? "selected" : ""}>${t.label}</option>`).join("")}</select></td></tr>`).join("") || "<tr><td colspan='4'>No students found.</td></tr>";
-  $("slist").querySelectorAll("select").forEach((x) => (x.onchange = async () => { await updateDoc(doc(db, "users", x.dataset.u), { track: x.value || null }); const u = users.find((y) => y.id === x.dataset.u); u.track = x.value || null; toast("Class updated"); renderStudents(); }));
+    <td><select data-u="${u.id}"><option value="">— none —</option>${classes.map((c) => `<option value="${c.id}" ${u.classId === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></td></tr>`).join("") || "<tr><td colspan='4'>No students found.</td></tr>";
+  $("slist").querySelectorAll("select").forEach((x) => (x.onchange = async () => {
+    const u = users.find((y) => y.id === x.dataset.u), c = classes.find((y) => y.id === x.value), bt = writeBatch(db);
+    if (u.classId) bt.delete(doc(db, "classes", u.classId, "members", u.id));
+    bt.update(doc(db, "users", u.id), c ? { classId: c.id, className: c.name, track: c.track } : { classId: null, className: "", track: null });
+    if (c) bt.set(doc(db, "classes", c.id, "members", u.id), { username: u.username || "", name: u.name || "", joinedAt: serverTimestamp() });
+    try { await bt.commit(); Object.assign(u, c ? { classId: c.id, className: c.name, track: c.track } : { classId: null, className: "", track: null }); counts = {}; users.forEach((v) => { if (v.classId) counts[v.classId] = (counts[v.classId] || 0) + 1; }); toast("Class updated"); renderStudents(); } catch (e) { toast(e.message, true); }
+  }));
 }
 $("ssearch").oninput = renderStudents;
 
@@ -204,20 +269,20 @@ $("ssearch").oninput = renderStudents;
 function renderResults() {
   const f = $("rfilter"), keep = f.value; f.innerHTML = '<option value="">All exams</option>' + exams.map((e) => `<option value="${e.id}" ${e.id === keep ? "selected" : ""}>${esc(e.title)}</option>`).join("");
   const list = results.filter((r) => !f.value || r.examId === f.value); $("rcnt").textContent = list.length;
-  $("rlist").innerHTML = list.map((r) => `<tr><td>${esc(r.name || r.email)}</td><td>${esc(r.title)}</td><td>${r.score}/${r.total} (${r.pct}%)</td><td><span class="tag ${r.pct >= 50 ? "ok" : "err"}">${esc(r.grade)}</span></td><td>${fmtDate(r.createdAt)}</td></tr>`).join("") || "<tr><td colspan='5'>No results yet.</td></tr>";
+  $("rlist").innerHTML = list.map((r) => `<tr><td>${esc(r.name || r.email)}${r.username ? `<br><small style="color:var(--muted)">@${esc(r.username)}</small>` : ""}</td><td>${esc(r.title)}</td><td>${r.score}/${r.total} (${r.pct}%)</td><td><span class="tag ${r.pct >= 50 ? "ok" : "err"}">${esc(r.grade)}</span></td><td>${fmtDate(r.createdAt)}</td></tr>`).join("") || "<tr><td colspan='5'>No results yet.</td></tr>";
 }
 $("rfilter").onchange = renderResults;
 $("csv").onclick = () => {
   const f = $("rfilter").value, list = results.filter((r) => !f || r.examId === f); if (!list.length) return toast("Nothing to export", true);
   const q = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
-  const rows = [["Name", "Email", "Class", "Exam", "Subject", "Score", "Total", "Percent", "Grade", "Date"]].concat(list.map((r) => [r.name, r.email, r.track, r.title, r.subject, r.score, r.total, r.pct, r.grade, r.createdAt?.toDate ? r.createdAt.toDate().toISOString().slice(0, 10) : ""]));
+  const rows = [["Name", "Username", "Email", "Category", "Exam", "Subject", "Score", "Total", "Percent", "Grade", "Date"]].concat(list.map((r) => [r.name, r.username, r.email, r.track, r.title, r.subject, r.score, r.total, r.pct, r.grade, r.createdAt?.toDate ? r.createdAt.toDate().toISOString().slice(0, 10) : ""]));
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.map((r) => r.map(q).join(",")).join("\n")], { type: "text/csv" })); a.download = "results.csv"; a.click();
 };
 
 /* ---------- leaderboard ---------- */
 async function renderLb() {
   $("lbTitle").textContent = lbScope === "day" ? "Top students today" : "Top students this week"; $("lbList").innerHTML = '<p class="empty">Loading…</p>';
-  try { $("lbList").innerHTML = boardHTML(await getBoard(lbScope, $("lbClass").value || null), "", 30); } catch (e) { $("lbList").innerHTML = '<p class="empty">Could not load.</p>'; }
+  try { $("lbList").innerHTML = boardHTML(await getBoard(lbScope, { track: $("lbClass").value || null }), "", 30); } catch (e) { $("lbList").innerHTML = '<p class="empty">Could not load.</p>'; }
 }
 document.querySelectorAll("#lbScope button").forEach((b) => (b.onclick = () => { lbScope = b.dataset.v; document.querySelectorAll("#lbScope button").forEach((x) => x.classList.toggle("on", x === b)); renderLb(); }));
 $("lbClass").onchange = renderLb;

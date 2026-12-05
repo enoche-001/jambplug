@@ -3,20 +3,74 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
-    function okTrack(t) { return t == null || t in ['science','arts','commercial']; }
+    function teacherOk() { return signedIn() && exists(/databases/$(database)/documents/teachers/$(request.auth.uid))
+      && get(/databases/$(database)/documents/teachers/$(request.auth.uid)).data.approved == true; }
+    function isTeacherOf(cid) { return teacherOk() && get(/databases/$(database)/documents/classes/$(cid)).data.teacherUid == request.auth.uid; }
+    function myClass(cid) { return signedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('classId', null) == cid; }
+
+    // A username can be set once, and only if its claim document was created in the same write.
+    function usernameOk() {
+      let oldU = resource.data.get('username', null);
+      let newU = request.resource.data.get('username', null);
+      return oldU == newU || (oldU == null && newU is string && newU.matches('^[a-z0-9_]{3,20}$')
+        && getAfter(/databases/$(database)/documents/usernames/$(newU)).data.uid == request.auth.uid);
+    }
+    // A student can join a class once (and only an open one). After that only the admin can move them.
+    function classOk() {
+      let oc = resource.data.get('classId', null);
+      let nc = request.resource.data.get('classId', null);
+      return (oc == nc && resource.data.get('track', null) == request.resource.data.get('track', null))
+        || (oc == null && nc is string
+            && get(/databases/$(database)/documents/classes/$(nc)).data.full == false
+            && get(/databases/$(database)/documents/classes/$(nc)).data.track == request.resource.data.track);
+    }
 
     match /admins/{uid} { allow read: if signedIn() && request.auth.uid == uid; }
 
+    match /teachers/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid && request.resource.data.approved == false;
+      allow update, delete: if isAdmin();
+    }
+
+    match /usernames/{u} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && u.matches('^[a-z0-9_]{3,20}$');
+      allow delete: if isAdmin();
+    }
+
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow create: if signedIn() && request.auth.uid == uid && request.resource.data.track == null;
-      // A student can set their class once (null -> a class). After that only the admin can change it.
-      allow update: if isAdmin() || (signedIn() && request.auth.uid == uid && okTrack(request.resource.data.track)
-        && (resource.data.track == null || request.resource.data.track == resource.data.track));
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.get('classId', null) == null && request.resource.data.get('track', null) == null;
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == uid && usernameOk() && classOk());
+    }
+
+    match /classes/{cid} {
+      allow read: if signedIn();
+      allow create: if request.resource.data.full == false
+        && ((isAdmin()) || (teacherOk() && request.resource.data.teacherUid == request.auth.uid));
+      allow update: if isAdmin() || (teacherOk() && resource.data.teacherUid == request.auth.uid
+        && request.resource.data.full == resource.data.full && request.resource.data.teacherUid == resource.data.teacherUid);
+      allow delete: if isAdmin();
+
+      match /members/{mid} {
+        allow read: if signedIn() && (isAdmin() || isTeacherOf(cid) || mid == request.auth.uid);
+        allow create: if signedIn() && (isAdmin() || (mid == request.auth.uid
+          && get(/databases/$(database)/documents/classes/$(cid)).data.full == false));
+        allow update, delete: if isAdmin();
+      }
+
+      match /messages/{id} {
+        allow read: if signedIn() && (isAdmin() || isTeacherOf(cid) || myClass(cid));
+        allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
+          && (isTeacherOf(cid) || myClass(cid));
+        allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin() || isTeacherOf(cid));
+      }
     }
 
     match /announcements/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
-
     match /settings/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
 
     match /exams/{examId} {
@@ -32,7 +86,6 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // One document per student per day: "2026-12-05_<uid>". Everyone signed in can read the board.
     match /leaderboard/{lbId} {
       allow read: if signedIn();
       allow create, update: if signedIn() && request.resource.data.uid == request.auth.uid

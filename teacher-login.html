@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0d1f3c">
+<script>window.__APP="teacher";try{if(localStorage.getItem("jp_teacher_in")==="1")location.replace("teacher.html")}catch(e){}</script>
+<title>Teacher sign in</title><link rel="stylesheet" href="portal.css"></head><body>
+<div class="login" id="lw" style="visibility:hidden"><div class="lcard">
+  <div class="logo">👩‍🏫</div><h1>Teacher portal</h1><p>Create your classes and chat with your students. New teachers must be approved by the admin.</p>
+  <div id="cfgwarn" class="warn hide">Setup not finished: open <b>firebase-config.js</b> and paste your Firebase details.</div>
+  <div class="tabs" style="justify-content:center"><button id="tIn" class="on">Sign in</button><button id="tUp">Create account</button></div>
+  <input id="name" class="hide" placeholder="Your full name" autocomplete="name">
+  <input id="email" type="email" placeholder="Email" autocomplete="email">
+  <input id="pw" type="password" placeholder="Password (min 6 characters)" autocomplete="current-password">
+  <button id="go" class="btn gold full">Sign in</button>
+  <p style="text-align:center;margin:14px 0 0;font-size:.8rem"><a href="#" id="forgot">Forgot password?</a></p>
+</div></div>
+<script type="module">
+import { auth, db, configured, toast } from "./app.js";
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, onAuthStateChanged, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+const $ = (i) => document.getElementById(i); let mode = "in";
+if (!configured) $("cfgwarn").classList.remove("hide");
+function setMode(m) { mode = m; $("tIn").classList.toggle("on", m === "in"); $("tUp").classList.toggle("on", m === "up"); $("name").classList.toggle("hide", m === "in"); $("go").textContent = m === "in" ? "Sign in" : "Create account"; }
+$("tIn").onclick = () => setMode("in"); $("tUp").onclick = () => setMode("up");
+const nice = (e) => ({ "auth/invalid-credential": "Wrong email or password", "auth/email-already-in-use": "That email already has an account. Sign in instead.", "auth/weak-password": "Password must be at least 6 characters", "auth/invalid-email": "That email doesn't look right" }[e.code] || e.message);
+$("go").onclick = async () => {
+  if (!configured) return toast("Finish firebase-config.js first", true);
+  const email = $("email").value.trim(), pw = $("pw").value, name = $("name").value.trim();
+  if (!email || !pw) return toast("Enter email and password", true); if (mode === "up" && !name) return toast("Enter your name", true);
+  $("go").disabled = true;
+  try {
+    if (mode === "up") { const c = await createUserWithEmailAndPassword(auth, email, pw); await updateProfile(c.user, { displayName: name });
+      await setDoc(doc(db, "teachers", c.user.uid), { name, email, approved: false, createdAt: serverTimestamp() }); }
+    else await signInWithEmailAndPassword(auth, email, pw);
+  } catch (e) { toast(nice(e), true); $("go").disabled = false; }
+};
+$("forgot").onclick = async (e) => { e.preventDefault(); const em = $("email").value.trim(); if (!em) return toast("Type your email above first", true);
+  try { await sendPasswordResetEmail(auth, em); toast("Reset link sent. Check your email."); } catch (x) { toast(nice(x), true); } };
+onAuthStateChanged(auth, (u) => { if (u) { setTimeout(() => { try { localStorage.setItem("jp_teacher_in", "1"); } catch (e) {} location.replace("teacher.html"); }, 400); } else { try { localStorage.removeItem("jp_teacher_in"); } catch (e) {} $("lw").style.visibility = "visible"; } });
+</script></body></html>
