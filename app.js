@@ -13,9 +13,9 @@ export const db = _db;
 export { APP_NAME, API_URL };
 
 export const TRACKS = {
-  science:    { label: "Science",    icon: "🔬", note: "Physics, Chemistry, Biology and more" },
-  arts:       { label: "Arts",       icon: "📚", note: "Literature, Government, CRK/IRK and more" },
-  commercial: { label: "Commercial", icon: "📈", note: "Economics, Accounting, Commerce and more" }
+  science:    { label: "Science",    icon: "flask", note: "Physics, Chemistry, Biology and more" },
+  arts:       { label: "Arts",       icon: "book",  note: "Literature, Government, CRK/IRK and more" },
+  commercial: { label: "Commercial", icon: "trend", note: "Economics, Accounting, Commerce and more" }
 };
 
 export function toast(msg, bad) {
@@ -35,22 +35,105 @@ export async function sendWelcome(user) {
 }
 
 /* ---------- shared UI + data helpers ---------- */
-const svg = (p) => `<svg viewBox="0 0 24 24">${p}</svg>`;
-export const ICON = {
-  home: svg('<path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>'),
-  exam: svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>'),
-  trophy: svg('<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>'),
-  chart: svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
-  bell: svg('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/>'),
-  user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
-  users: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2 21a7 7 0 0 1 14 0M16 4.5a3.5 3.5 0 0 1 0 7M22 21a7 7 0 0 0-4-6.3"/>'),
-  chat: svg('<path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z"/>'),
-  gear: svg('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>')
+const svg = (p) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const P = {
+  home: '<path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+  exam: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 21a7 7 0 0 1 14 0M16 4.5a3.5 3.5 0 0 1 0 7M22 21a7 7 0 0 0-4-6.3"/>',
+  chat: '<path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z"/>',
+  sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  flask: '<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3M7.5 15h9"/>',
+  book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7"/>',
+  trend: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  checkc: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  megaphone: '<path d="M3 11v3a1 1 0 0 0 1 1h2l8 4V6L6 10H4a1 1 0 0 0-1 1zM18 9a4 4 0 0 1 0 6"/>',
+  school: '<path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-5h4v5M12 10h.01"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+  bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  flame: '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.2 1 2 2 2 0-3-.5-5 1-8z"/>',
+  gradcap: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5M22 9v6"/>',
+  idcard: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.5 1.5-2 3-2s2.5.5 3 2M15 10h3M15 14h3"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff: '<path d="M3 3l18 18M10.6 5.1A9.7 9.7 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.1 3.9M6.6 6.6C3.6 8.6 2 12 2 12s4 7 10 7c1.7 0 3.2-.4 4.5-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  download: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  sparkles: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  teacher: '<path d="M3 4h18M5 4v10h14V4M12 14v4M8 21l4-3 4 3"/>',
+  hourglass: '<path d="M6 3h12M6 21h12M7 3v3a5 5 0 0 0 2 4l1 2-1 2a5 5 0 0 0-2 4v3M17 3v3a5 5 0 0 1-2 4l-1 2 1 2a5 5 0 0 1 2 4v3"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  sparkle: '<path d="M12 3l2 6 6 3-6 3-2 6-2-6-6-3 6-3z"/>',
+  gem: '<path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M9 3l-2 6 5 12 5-12-2-6"/>',
+  rocket: '<path d="M14 4c3-1 5-1 6-1 0 1 0 3-1 6l-6 6-5-5z"/><path d="M9 11c-2 .5-3.500 2-4 4.500 2.500-.500 4-1.500 4.500-2.500M13 15c-.5 2-2 3.500-4.500 4 .5-2.500 1.500-4 2.500-4.500"/><circle cx="15" cy="9" r="1.4"/>',
+  crown: '<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>',
+  columns: '<path d="M3 21h18M5 21V10M10 21V10M14 21V10M19 21V10M3 10l9-6 9 6z"/>',
+  award: '<circle cx="12" cy="9" r="6"/><path d="M8.500 14L7 22l5-3 5 3-1.500-8"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
 };
-export const STREAK_TIERS = [[3, "🔥", "3 days", "streak3"], [7, "⚡", "1 week", "streak7"], [14, "✨", "2 weeks", "streak14"], [30, "🌙", "1 month", "streak30"], [60, "💎", "2 months", "streak60"],
-  [100, "🚀", "100 days", "streak100"], [180, "🛡️", "6 months", "streak180"], [365, "👑", "1 year", "streak365"], [500, "🏛️", "500 days", "streak500"], [730, "🐉", "2 years", "streak730"]];
-export const ACH_BADGES = { first_exam: ["🎯", "First exam"], veteran: ["🏅", "10 exams"], score70: ["⭐", "Scored 70%+"], score90: ["🌟", "Scored 90%+"], perfect: ["💯", "Perfect score"] };
+export const ICON = Object.fromEntries(Object.entries(P).map(([k, v]) => [k, svg(v)]));
+export const ic = (n, cls) => (ICON[n] || "").replace('class="i"', 'class="i' + (cls ? " " + cls : "") + '"');
+export const LOGO = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="var(--btn)"/><path d="M24 12l14 7-14 7-14-7z" fill="#fff"/><path d="M17 24v6c0 2 3.500 4 7 4s7-2 7-4v-6" fill="none" stroke="#fff" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 19v9" stroke="#fff" stroke-width="2.400" stroke-linecap="round"/></svg>';
+export const GOOGLE = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M45.100 24.500c0-1.600-.1-3.100-.4-4.500H24v8.500h11.800c-.5 2.700-2.100 5-4.400 6.500v5.400h7.100c4.200-3.800 6.600-9.500 6.600-15.900z"/><path fill="#34A853" d="M24 46c5.900 0 10.900-2 14.500-5.300l-7.100-5.400c-2 1.300-4.500 2.100-7.400 2.100-5.700 0-10.500-3.800-12.200-9H4.500v5.600C8.100 41.400 15.500 46 24 46z"/><path fill="#FBBC05" d="M11.800 28.400c-.4-1.300-.7-2.700-.7-4.400s.3-3 .7-4.400v-5.600H4.500C3 17 2.200 20.400 2.200 24s.8 7 2.300 10l7.300-5.600z"/><path fill="#EA4335" d="M24 10.600c3.200 0 6.100 1.100 8.400 3.300l6.300-6.300C34.900 4.100 29.900 2 24 2 15.500 2 8.100 6.600 4.500 14l7.300 5.600c1.700-5.200 6.500-9 12.200-9z"/></svg>';
+
+/* ---- badges: flat SVG medals, no emoji ---- */
+const BADGE_DEF = { streak3: ["flame", "#4f9bf2"], streak7: ["bolt", "#2f6bed"], streak14: ["sparkle", "#5b5fe0"], streak30: ["moon", "#8a5be0"], streak60: ["gem", "#0f9aa8"], streak100: ["rocket", "#14a06c"],
+  streak180: ["shield", "#d9971a"], streak365: ["crown", "#e5742a"], streak500: ["columns", "#d9485f"], streak730: ["award", "#b07a12"],
+  first_exam: ["target", "#2f6bed"], veteran: ["award", "#5b5fe0"], score70: ["star", "#0f9aa8"], score90: ["star", "#d9971a"], perfect: ["checkc", "#14a06c"] };
+export function badgeSVG(key, cls = "") {
+  const d = BADGE_DEF[key] || ["star", "#2f6bed"], num = key.startsWith("streak") ? key.slice(6) : "", p = P[d[0]];
+  const glyph = num ? `<g transform="translate(20 13)" fill="${d[0] === "bolt" || d[0] === "sparkle" || d[0] === "crown" ? "var(--bc)" : "none"}" fill-opacity=".25" stroke="var(--bc)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</g><text x="32" y="53" text-anchor="middle" font-family="DM Sans,sans-serif" font-weight="800" font-size="${num.length > 2 ? 10 : 12}" fill="var(--bc)">${num}</text>`
+    : `<g transform="translate(17 19) scale(1.2)" fill="${d[0] === "star" ? "var(--bc)" : "none"}" fill-opacity=".25" stroke="var(--bc)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${p}</g>`;
+  return `<svg class="bs ${cls}" viewBox="0 0 64 72" style="--bc:${d[1]}" role="img"><path d="M32 2l27 15.500v33L32 70 5 50.500v-33z" fill="var(--bc)"/><path d="M32 8.500l21.500 12.300v28L32 63.500 10.500 48.800v-28z" fill="var(--surface)"/><path d="M32 8.500l21.500 12.300v28L32 63.500 10.500 48.800v-28z" fill="var(--bc)" fill-opacity=".1"/>${glyph}</svg>`;
+}
+export function rankSVG(i) {
+  const c = ["#d9a21a", "#8d9bb3", "#c47a3a"][i]; if (!c) return String(i + 1);
+  return `<svg viewBox="0 0 32 32" role="img" aria-label="Rank ${i + 1}"><circle cx="16" cy="16" r="14" fill="${c}"/><circle cx="16" cy="16" r="10.500" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.500"/><text x="16" y="21" text-anchor="middle" font-family="DM Sans,sans-serif" font-weight="800" font-size="13" fill="#fff">${i + 1}</text></svg>`;
+}
+export const STREAK_TIERS = [[3, "flame", "3 days", "streak3"], [7, "bolt", "1 week", "streak7"], [14, "sparkle", "2 weeks", "streak14"], [30, "moon", "1 month", "streak30"], [60, "gem", "2 months", "streak60"],
+  [100, "rocket", "100 days", "streak100"], [180, "shield", "6 months", "streak180"], [365, "crown", "1 year", "streak365"], [500, "columns", "500 days", "streak500"], [730, "award", "2 years", "streak730"]];
+export const ACH_BADGES = { first_exam: ["target", "First exam"], veteran: ["award", "10 exams"], score70: ["star", "Scored 70%+"], score90: ["star", "Scored 90%+"], perfect: ["checkc", "Perfect score"] };
 export const BADGES = { ...ACH_BADGES, ...Object.fromEntries(STREAK_TIERS.map((t) => [t[3], [t[1], t[2] + " streak"]])) };
+
+/* ---- theme + static icon hydration ---- */
+const T = () => window.JPTheme;
+function paintTheme() {
+  const eff = T() ? T().eff() : "light", mode = T() ? T().get() : "system";
+  document.querySelectorAll("[data-theme-toggle]").forEach((b) => (b.innerHTML = ic(eff === "dark" ? "sun" : "moon")));
+  document.querySelectorAll("[data-theme-seg] button").forEach((b) => b.classList.toggle("on", b.dataset.m === mode));
+}
+export function hydrate(root = document) {
+  root.querySelectorAll("[data-i]").forEach((e) => { e.innerHTML = ic(e.dataset.i); });
+  root.querySelectorAll("[data-logo]").forEach((e) => { e.innerHTML = LOGO; });
+  root.querySelectorAll("[data-theme-toggle]").forEach((b) => { if (b.dataset.b) return; b.dataset.b = 1; b.setAttribute("aria-label", "Toggle dark mode"); b.onclick = () => T() && T().toggle(); });
+  root.querySelectorAll("[data-theme-seg]").forEach((s) => { if (s.dataset.b) return; s.dataset.b = 1;
+    s.innerHTML = [["light", "sun", "Light"], ["dark", "moon", "Dark"], ["system", "monitor", "System"]].map(([m, i, l]) => `<button data-m="${m}">${ic(i)}<span>${l}</span></button>`).join("");
+    s.querySelectorAll("button").forEach((b) => (b.onclick = () => T() && T().set(b.dataset.m))); });
+  root.querySelectorAll("[data-eye]").forEach((b) => { if (b.dataset.b) return; b.dataset.b = 1; b.innerHTML = ic("eye");
+    b.onclick = () => { const i = document.getElementById(b.dataset.eye), show = i.type === "password"; i.type = show ? "text" : "password"; b.innerHTML = ic(show ? "eyeoff" : "eye"); }; });
+  paintTheme();
+}
+document.addEventListener("jp-theme", paintTheme);
+hydrate();
+export function appearanceHTML() { return '<div class="panel"><div class="panel-h"><h3>' + ic("sun") + 'Appearance</h3></div><p style="font-size:.84rem;margin-bottom:12px">Choose how JambPlug looks on this device. System follows your phone setting.</p><div class="seg" data-theme-seg></div></div>'; }
 export function earnBadges(have, { totalExams, pct, streak }) {
   const s = new Set(have); s.add("first_exam"); if (totalExams >= 10) s.add("veteran"); if (pct >= 70) s.add("score70"); if (pct >= 90) s.add("score90"); if (pct === 100) s.add("perfect");
   STREAK_TIERS.forEach((t) => { if (streak >= t[0]) s.add(t[3]); }); return s;
@@ -98,8 +181,7 @@ export async function getBoard(scope, f) {
 }
 export function boardHTML(list, myUid, max = 20) {
   if (!list.length) return '<p class="empty">Nobody has taken an exam yet. Be the first on the board!</p>';
-  const medal = ["🥇", "🥈", "🥉"];
-  return list.slice(0, max).map((e, i) => `<div class="lb ${e.uid === myUid ? "me" : ""}"><div class="rk">${medal[i] || i + 1}</div>${avatar(e.photoURL, e.name)}
+    return list.slice(0, max).map((e, i) => `<div class="lb ${e.uid === myUid ? "me" : ""}"><div class="rk">${rankSVG(i)}</div>${avatar(e.photoURL, e.name)}
     <div class="grow"><b>${esc(e.name || "Student")}${e.uid === myUid ? " (you)" : ""}</b><br><small style="color:var(--muted)">${esc(e.className || (TRACKS[e.track] ? TRACKS[e.track].label : ""))} · ${e.exams} exam${e.exams === 1 ? "" : "s"}</small></div><div class="pt">${e.points}</div></div>`).join("");
 }
 

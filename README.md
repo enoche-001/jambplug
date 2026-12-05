@@ -1,6 +1,13 @@
 # JambPlug — Step 4 (app feel, classes, teachers, usernames, chat, streaks)
 
-## What is new
+## UI upgrade (this version)
+- New white and faint-blue theme with a Light / Dark / System setting (Settings page, plus the moon/sun button on every page). Choice is saved on the phone.
+- Every emoji replaced with SVG icons. Streak and achievement badges are now flat SVG medals.
+- New modern login pages (student, teacher, admin) with Remember me, show/hide password and Google sign-in.
+- New file: theme.js. Upload it with the rest. sw.js cache bumped to jp-v2 so phones pick up the new look.
+- App icons redrawn in the new blue.
+
+## What is new (step 4)
 - Opens like an app: if a phone was logged in before, / opens straight into the dashboard (no login flash). Never-logged-in phones always see the login form. Installable (Add to Home Screen), instant loads, bottom tab bar on phones.
 - Students are fully separate from admin/teacher: admin and teacher pages use their OWN login session, so signing in as admin never signs a student in (and the reverse). They only share the database.
 - Usernames: every student picks a unique one (first login). Shown in chat and on the leaderboard.

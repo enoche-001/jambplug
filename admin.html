@@ -1,20 +1,20 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0d1f3c">
-<script>window.__APP="admin"</script>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0f5fe">
+<script src="theme.js"></script><script>window.__APP="admin"</script>
 <title>Admin</title><link rel="stylesheet" href="portal.css"></head><body>
-<div id="splash"><div class="sp-logo">🛡️</div><div class="sp-name">Admin</div><div class="sp-bar"></div></div>
-<div id="deny" class="login hide"><div class="lcard"><div class="logo">🛡️</div><h1>Not an admin</h1><p>This account is not in the <b>admins</b> collection. Add this UID as a document there, or sign in with the right account.</p>
+<div id="splash"><div class="sp-logo" data-logo></div><div class="sp-name">Admin</div><div class="sp-bar"></div></div>
+<div id="deny" class="login hide"><div class="lcard"><div class="logo" data-i="shield"></div><h1>Not an admin</h1><p>This account is not in the <b>admins</b> collection. Add this UID as a document there, or sign in with the right account.</p>
   <input id="uid" readonly><button id="back" class="btn ghost full">Sign out</button></div></div>
 
 <div id="shell" class="shell hide">
   <div id="ov" class="overlay"></div>
   <aside class="sidebar" id="sb">
-    <div class="sb-brand"><div class="sb-mark">🛡️</div><div class="sb-brand-text"><h2 id="bn"></h2><span>Admin dashboard</span></div></div>
+    <div class="sb-brand"><div class="sb-mark" data-logo></div><div class="sb-brand-text"><h2 id="bn"></h2><span>Admin dashboard</span></div></div>
     <div class="sb-nav" id="nav"></div>
-    <div class="sb-footer"><div class="ucard"><div class="uav">A</div><div class="grow"><div class="un" id="un"></div><div class="ur">Administrator</div></div></div><button class="btn-out" id="out">Sign out</button></div>
+    <div class="sb-footer"><div class="ucard"><div class="uav">A</div><div class="grow"><div class="un" id="un"></div><div class="ur">Administrator</div></div></div><button class="btn-out" id="out"><span data-i="logout"></span>Sign out</button></div>
   </aside>
   <div class="main">
     <div class="topbar"><div class="row"><div class="hamburger" id="hb"><span></span><span></span><span></span></div><div class="topbar-l"><h1 id="tt"></h1><p id="ts"></p></div></div>
-      <button class="btn ghost sm" id="reload" style="margin-left:auto">↻ Reload</button></div>
+      <div class="tbar-r"><button class="tbtn sm" id="reload" title="Reload data" aria-label="Reload data" data-i="refresh"></button><button class="tbtn sm" data-theme-toggle></button></div></div>
     <div class="content" id="content">
       <section class="section" id="s-dash"></section>
 
@@ -51,9 +51,9 @@
           <div class="panel"><div class="panel-h"><h3>All exams</h3></div><div id="elist"></div></div>
         </div>
         <div id="mgr" class="hide">
-          <button class="btn ghost sm" id="mback" style="margin-bottom:12px">← All exams</button>
+          <button class="btn ghost sm" id="mback" style="margin-bottom:12px"><span data-i="back"></span>All exams</button>
           <div class="panel"><h3 id="mt"></h3><p id="mi"></p></div>
-          <div class="panel"><div class="panel-h"><h3>🤖 Generate with AI</h3></div>
+          <div class="panel"><div class="panel-h"><h3><span data-i="sparkles"></span>Generate with AI</h3></div>
             <input id="gt" placeholder="Topic (e.g. Photosynthesis)">
             <div class="cols"><select id="gd"><option value="medium">Medium</option><option value="easy">Easy</option><option value="hard">Hard</option><option value="mixed">Mixed</option></select><input id="gc" type="number" min="1" max="12" value="5" placeholder="How many (1-12)"></div>
             <button class="btn gold" id="gen">Generate and add</button><p style="margin-top:8px;font-size:.78rem">Questions are added straight away. Read them and delete any you don't like.</p></div>
@@ -70,7 +70,7 @@
         <div id="chips" class="wrapb" style="margin:0 0 10px"></div><input id="ssearch" placeholder="Search by name, username or email">
         <div class="scroll"><table><thead><tr><th>Student</th><th>Exams</th><th>Avg</th><th>Class</th></tr></thead><tbody id="slist"></tbody></table></div></div></section>
 
-      <section class="section" id="s-results"><div class="panel"><div class="panel-h"><h3>Results <span class="tag" id="rcnt"></span></h3><button class="btn ghost sm" id="csv">⬇ Export CSV</button></div>
+      <section class="section" id="s-results"><div class="panel"><div class="panel-h"><h3>Results <span class="tag" id="rcnt"></span></h3><button class="btn ghost sm" id="csv"><span data-i="download"></span>Export CSV</button></div>
         <select id="rfilter"><option value="">All exams</option></select>
         <div class="scroll"><table><thead><tr><th>Student</th><th>Exam</th><th>Score</th><th>Grade</th><th>Date</th></tr></thead><tbody id="rlist"></tbody></table></div></div></section>
 
@@ -79,24 +79,26 @@
         <select id="lbClass"><option value="">Everyone</option><option value="science">Science</option><option value="arts">Arts</option><option value="commercial">Commercial</option></select>
         <div class="panel"><div class="panel-h"><h3 id="lbTitle">Leaderboard</h3></div><div id="lbList"></div></div></section>
 
+      <section class="section" id="s-settings"></section>
+
       <section class="section" id="s-grading"><div class="panel"><div class="panel-h"><h3>Grade bands</h3></div>
         <p style="margin-bottom:10px;font-size:.84rem">A student's percentage gets the first band whose minimum it reaches. Keep one band with minimum 0.</p>
-        <div id="bands"></div><div class="wrapb"><button class="btn ghost sm" id="addBand">+ Add band</button><button class="btn gold sm" id="saveBands">Save grading</button><button class="btn ghost sm" id="resetBands">Reset to default</button></div></div></section>
+        <div id="bands"></div><div class="wrapb"><button class="btn ghost sm" id="addBand"><span data-i="plus"></span>Add band</button><button class="btn sm" id="saveBands">Save grading</button><button class="btn ghost sm" id="resetBands">Reset to default</button></div></div></section>
     </div>
   </div>
 </div>
 <div id="modal" class="modal hide"><div class="mbox" id="mbox"></div></div>
 <script type="module">
-import { auth, db, API_URL, TRACKS, toast, esc, APP_NAME, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, DEFAULT_BANDS, loadBands, loadSubjects, subjectsFor, DEFAULT_SUBJECTS } from "./app.js";
+import { auth, db, API_URL, TRACKS, toast, esc, APP_NAME, ic, hydrate, appearanceHTML, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, DEFAULT_BANDS, loadBands, loadSubjects, subjectsFor, DEFAULT_SUBJECTS } from "./app.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, orderBy, limit, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
 let exams = [], users = [], results = [], cur = null, qs = [], anns = [], bands = [], classes = [], teachers = [], counts = {}, subj = {}, lbScope = "day", closeSb, curTab = "dash";
 document.title = "Admin · " + APP_NAME; $("bn").textContent = APP_NAME;
 const ITEMS = [{ label: "Overview" }, { k: "dash", t: "Overview", icon: "home" }, { label: "Manage" }, { k: "ann", t: "Announcements", icon: "bell" }, { k: "classes", t: "Classes", icon: "users" }, { k: "teachers", t: "Teachers", icon: "user" },
-  { k: "subjects", t: "Subjects", icon: "gear" }, { k: "exams", t: "Exams", icon: "exam" }, { k: "students", t: "Students", icon: "users" }, { label: "Insights" }, { k: "results", t: "Results", icon: "chart" }, { k: "lb", t: "Leaderboard", icon: "trophy" }, { k: "grading", t: "Grading", icon: "gear" }];
+  { k: "subjects", t: "Subjects", icon: "book" }, { k: "exams", t: "Exams", icon: "exam" }, { k: "students", t: "Students", icon: "users" }, { label: "Insights" }, { k: "results", t: "Results", icon: "chart" }, { k: "lb", t: "Leaderboard", icon: "trophy" }, { k: "grading", t: "Grading", icon: "sliders" }, { label: "Account" }, { k: "settings", t: "Settings", icon: "gear" }];
 const TITLES = { dash: ["Overview", "Platform summary"], ann: ["Announcements", "Post news to students"], classes: ["Classes", "Create, fill and manage classes"], teachers: ["Teachers", "Approve teacher accounts"], subjects: ["Subjects", "Standard subjects per category"],
-  exams: ["Exams", "Create exams and questions"], students: ["Students", "Accounts and classes"], results: ["Results", "Every exam attempt"], lb: ["Leaderboard", "Who is on top"], grading: ["Grading", "Grade bands for every result"] };
+  exams: ["Exams", "Create exams and questions"], students: ["Students", "Accounts and classes"], results: ["Results", "Every exam attempt"], lb: ["Leaderboard", "Who is on top"], grading: ["Grading", "Grade bands for every result"], settings: ["Settings", "Appearance and account"] };
 const ready = () => $("splash").classList.add("off");
 
 onAuthStateChanged(auth, async (u) => {
@@ -113,7 +115,7 @@ function go(k) {
   if (!TITLES[k]) k = "dash"; curTab = k;
   document.querySelectorAll(".section").forEach((s) => s.classList.toggle("active", s.id === "s-" + k));
   $("tt").textContent = TITLES[k][0]; $("ts").textContent = TITLES[k][1]; markActive($("nav"), k); closeSb && closeSb();
-  ({ dash: renderDash, ann: renderAnns, classes: renderClasses, teachers: renderTeachers, subjects: renderSubjects, exams: renderExams, students: renderStudents, results: renderResults, lb: renderLb, grading: renderGrading })[k]();
+  ({ dash: renderDash, ann: renderAnns, classes: renderClasses, teachers: renderTeachers, subjects: renderSubjects, exams: renderExams, students: renderStudents, results: renderResults, lb: renderLb, grading: renderGrading, settings: renderSettings })[k]();
   $("content").scrollTop = 0;
 }
 async function loadAll() {
@@ -130,18 +132,22 @@ async function renderDash() {
   const today = dayKey(), todayN = results.filter((r) => r.createdAt && r.createdAt.toDate && dayKey(r.createdAt.toDate()) === today).length;
   const avg = results.length ? Math.round(results.reduce((a, r) => a + (r.pct || 0), 0) / results.length) : 0, pend = teachers.filter((t) => !t.approved).length;
   $("s-dash").innerHTML = `<div class="hero"><h2>Admin dashboard</h2><p>${esc(APP_NAME)} · ${users.length} student${users.length === 1 ? "" : "s"} · ${classes.length} class${classes.length === 1 ? "" : "es"}</p></div>
-    ${pend ? `<div class="warn">👩‍🏫 ${pend} teacher${pend > 1 ? "s are" : " is"} waiting for approval. Open <b>Teachers</b>.</div>` : ""}
-    <div class="stats"><div class="stat"><div class="stat-ic">👥</div><div class="stat-num">${users.length}</div><div class="stat-label">Students</div></div>
-      <div class="stat"><div class="stat-ic">🏫</div><div class="stat-num">${classes.length}</div><div class="stat-label">Classes (${classes.filter((c) => c.full).length} full)</div></div>
-      <div class="stat"><div class="stat-ic">📝</div><div class="stat-num">${exams.filter((e) => e.published).length}<small style="font-size:.9rem;color:var(--muted)"> / ${exams.length}</small></div><div class="stat-label">Exams published</div></div>
-      <div class="stat"><div class="stat-ic">⚡</div><div class="stat-num">${todayN}</div><div class="stat-label">Attempts today</div></div>
-      <div class="stat"><div class="stat-ic">🎯</div><div class="stat-num">${avg}%</div><div class="stat-label">Average score</div></div></div>
-    <div class="cols"><div class="panel"><div class="panel-h"><h3>🏆 Top today</h3></div><div id="dLb"><p class="empty">Loading…</p></div></div>
+    ${pend ? `<div class="warn">${ic("teacher")}<span>${pend} teacher${pend > 1 ? "s are" : " is"} waiting for approval. Open <b>Teachers</b>.</span></div>` : ""}
+    <div class="stats"><div class="stat"><div class="stat-ic">${ic("users")}</div><div class="stat-num">${users.length}</div><div class="stat-label">Students</div></div>
+      <div class="stat"><div class="stat-ic">${ic("school")}</div><div class="stat-num">${classes.length}</div><div class="stat-label">Classes (${classes.filter((c) => c.full).length} full)</div></div>
+      <div class="stat"><div class="stat-ic">${ic("exam")}</div><div class="stat-num">${exams.filter((e) => e.published).length}<small style="font-size:.9rem;color:var(--muted)"> / ${exams.length}</small></div><div class="stat-label">Exams published</div></div>
+      <div class="stat"><div class="stat-ic">${ic("bolt")}</div><div class="stat-num">${todayN}</div><div class="stat-label">Attempts today</div></div>
+      <div class="stat"><div class="stat-ic">${ic("target")}</div><div class="stat-num">${avg}%</div><div class="stat-label">Average score</div></div></div>
+    <div class="cols"><div class="panel"><div class="panel-h"><h3>${ic("trophy")}Top today</h3></div><div id="dLb"><p class="empty">Loading…</p></div></div>
       <div class="panel"><div class="panel-h"><h3>Latest results</h3></div>${results.slice(0, 5).map((r) => `<div class="item"><div class="row sp"><b>${esc(r.username ? "@" + r.username : r.name || r.email)}</b><span class="tag ${r.pct >= 50 ? "ok" : "err"}">${esc(r.grade)}</span></div><small>${esc(r.title)} · ${r.pct}% · ${fmtDate(r.createdAt)}</small></div>`).join("") || '<p class="empty">No results yet.</p>'}</div></div>`;
   try { $("dLb").innerHTML = boardHTML(await getBoard("day"), "", 5); } catch (e) { $("dLb").innerHTML = '<p class="empty">Could not load.</p>'; }
 }
 
 /* ---------- announcements ---------- */
+function renderSettings() {
+  $("s-settings").innerHTML = appearanceHTML() + `<div class="panel"><div class="panel-h"><h3>${ic("shield")}Account</h3></div><p style="font-size:.86rem;margin-bottom:12px">Signed in as <b>${esc(auth.currentUser?.email || "")}</b></p><button class="btn ghost full" id="out3">${ic("logout")}Sign out</button></div>`;
+  hydrate($("s-settings")); $("out3").onclick = () => signOut(auth);
+}
 function renderAnns() {
   $("alist").innerHTML = anns.length ? anns.map((a) => `<div class="item gold"><div class="row sp"><b>${esc(a.title)}</b><span class="tag">${a.audience === "all" ? "Everyone" : TRACKS[a.audience].label}</span></div><p style="margin:4px 0;color:var(--text);font-size:.88rem">${esc(a.body)}</p>
     <div class="row sp"><small>${fmtDate(a.createdAt)}</small><button class="btn red sm" data-d="${a.id}">Delete</button></div></div>`).join("") : '<p class="empty">None yet.</p>';
@@ -181,9 +187,9 @@ function renderTeachers() {
 }
 
 /* ---------- subjects ---------- */
-const GROUPS = [["all", "📘 Common (every class)"], ["science", "🔬 Science"], ["arts", "📚 Arts"], ["commercial", "📈 Commercial"]];
+const GROUPS = [["all", "Common (every class)", "bulb"], ["science", "Science", "flask"], ["arts", "Arts", "book"], ["commercial", "Commercial", "trend"]];
 function renderSubjects() {
-  $("subjBox").innerHTML = GROUPS.map(([k, t]) => `<div style="margin-bottom:16px"><label class="l">${t}</label><div class="streakrow" style="margin:0 0 8px">${(subj[k] || []).map((s, i) => `<span class="tag">${esc(s)} <a href="#" data-k="${k}" data-i="${i}" style="color:var(--err);text-decoration:none">✕</a></span>`).join("") || '<span class="empty">None</span>'}</div>
+  $("subjBox").innerHTML = GROUPS.map(([k, t, gi]) => `<div style="margin-bottom:16px"><label class="l">${ic(gi)}${t}</label><div class="streakrow" style="margin:0 0 8px">${(subj[k] || []).map((s, i) => `<span class="tag">${esc(s)} <a href="#" data-k="${k}" data-i="${i}" style="color:var(--err);text-decoration:none">${ic("x")}</a></span>`).join("") || '<span class="empty">None</span>'}</div>
     <div class="row"><input id="sn-${k}" placeholder="Add a subject" style="margin:0"><button class="btn ghost sm" data-add="${k}">Add</button></div></div>`).join("");
   $("subjBox").querySelectorAll("[data-i]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); subj[a.dataset.k].splice(+a.dataset.i, 1); renderSubjects(); }));
   $("subjBox").querySelectorAll("[data-add]").forEach((b) => (b.onclick = () => { const k = b.dataset.add, v = $("sn-" + k).value.trim(); if (!v) return; if (!subj[k].includes(v)) subj[k].push(v); renderSubjects(); }));
@@ -221,7 +227,7 @@ async function loadQs() {
   const s = await getDocs(collection(db, "exams", cur.id, "questions"));
   qs = s.docs.map((d) => ({ id: d.id, ...d.data() })); $("qcount").textContent = qs.length;
   $("qlist").innerHTML = qs.length ? qs.map((q, n) => `<div class="item"><div class="row sp" style="align-items:flex-start"><b>${n + 1}. ${esc(q.text)}</b><button class="btn red sm" data-q="${q.id}">Delete</button></div>
-    ${["a", "b", "c", "d"].map((k) => `<div style="font-size:.85rem;margin-top:3px">${k === q.correct ? "✅" : "▫️"} ${k.toUpperCase()}. ${esc(q.options[k])}</div>`).join("")}${q.explanation ? `<small>💡 ${esc(q.explanation)}</small>` : ""}</div>`).join("") : '<p class="empty">No questions yet.</p>';
+    ${["a", "b", "c", "d"].map((k) => `<div style="font-size:.85rem;margin-top:3px"><span class="inl" style="${k === q.correct ? "color:var(--ok);font-weight:600" : ""}">${k === q.correct ? ic("checkc") : ""}${k.toUpperCase()}. ${esc(q.options[k])}</span></div>`).join("")}${q.explanation ? `<small class="inl">${ic("bulb")} ${esc(q.explanation)}</small>` : ""}</div>`).join("") : '<p class="empty">No questions yet.</p>';
   $("qlist").querySelectorAll("[data-q]").forEach((b) => (b.onclick = async () => { await deleteDoc(doc(db, "exams", cur.id, "questions", b.dataset.q)); loadQs(); }));
   if ((cur.qCount || 0) !== qs.length) { cur.qCount = qs.length; await updateDoc(doc(db, "exams", cur.id), { qCount: qs.length }); }
 }
@@ -290,7 +296,7 @@ $("lbClass").onchange = renderLb;
 /* ---------- grading ---------- */
 function renderGrading() {
   $("bands").innerHTML = bands.map((b, i) => `<div class="row" style="margin-bottom:8px"><input style="width:80px;margin:0" data-f="grade" data-i="${i}" value="${esc(b.grade)}" placeholder="A1"><input style="width:90px;margin:0" type="number" min="0" max="100" data-f="min" data-i="${i}" value="${b.min}" placeholder="min %">
-    <input class="grow" style="margin:0" data-f="remark" data-i="${i}" value="${esc(b.remark)}" placeholder="Remark"><button class="btn red sm" data-r="${i}">✕</button></div>`).join("");
+    <input class="grow" style="margin:0" data-f="remark" data-i="${i}" value="${esc(b.remark)}" placeholder="Remark"><button class="btn red sm" data-r="${i}">${ic("x")}</button></div>`).join("");
   $("bands").querySelectorAll("input").forEach((x) => (x.oninput = () => { const b = bands[+x.dataset.i]; b[x.dataset.f] = x.dataset.f === "min" ? Number(x.value) : x.value; }));
   $("bands").querySelectorAll("[data-r]").forEach((x) => (x.onclick = () => { bands.splice(+x.dataset.r, 1); renderGrading(); }));
 }

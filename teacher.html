@@ -1,18 +1,18 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0d1f3c">
-<script>window.__APP="teacher"</script>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0f5fe">
+<script src="theme.js"></script><script>window.__APP="teacher"</script>
 <title>Teacher portal</title><link rel="stylesheet" href="portal.css">
-<style>.hd{background:var(--navy);border-bottom:3px solid var(--accent);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
-.pg{max-width:760px;margin:0 auto;padding:16px 14px 60px}.hd b{font-size:1rem}.hd small{display:block;color:rgba(255,255,255,.55);font-size:.7rem}</style></head><body>
-<div id="splash"><div class="sp-logo">👩‍🏫</div><div class="sp-name">Teacher portal</div><div class="sp-bar"></div></div>
-<div id="pending" class="login hide"><div class="lcard"><div class="logo">⏳</div><h1>Waiting for approval</h1><p>Your account is created. The admin must approve it before you can create classes. Check again later.</p>
-  <button class="btn gold full" onclick="location.reload()">Check again</button><button class="btn ghost full" id="so1" style="margin-top:8px">Sign out</button></div></div>
+<style>.hd{background:var(--surface);border-bottom:1px solid var(--border);color:var(--text);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10;gap:10px}
+.pg{max-width:760px;margin:0 auto;padding:16px 14px 60px}.hd b{font-size:1rem}.hd small{display:block;color:var(--muted);font-size:.7rem}.hd .row{gap:10px}.hd .mk{width:36px;height:36px}.hd .mk svg{width:36px;height:36px;display:block}</style></head><body>
+<div id="splash"><div class="sp-logo" data-logo></div><div class="sp-name">Teacher portal</div><div class="sp-bar"></div></div>
+<div id="pending" class="login hide"><div class="lcard"><div class="logo" data-i="hourglass"></div><h1>Waiting for approval</h1><p>Your account is created. The admin must approve it before you can create classes. Check again later.</p>
+  <button class="btn full" onclick="location.reload()">Check again</button><button class="btn ghost full" id="so1" style="margin-top:8px">Sign out</button></div></div>
 <div id="app" class="hide">
-  <div class="hd"><div><b id="tn"></b><small>Teacher</small></div><button class="btn ghost sm" id="so2">Sign out</button></div>
+  <div class="hd"><div class="row"><span class="mk" data-logo></span><div><b id="tn"></b><small>Teacher</small></div></div><div class="tbar-r"><button class="tbtn sm" data-theme-toggle></button><button class="btn ghost sm" id="so2"><span data-i="logout"></span>Sign out</button></div></div>
   <div class="pg">
     <div class="tabs"><button id="tC" class="on">My classes</button><button id="tM">Class chat</button></div>
     <div id="pC">
       <div class="panel"><div class="panel-h"><h3>Create a class</h3></div><p style="font-size:.82rem;margin-bottom:10px">Students pick from open classes when they set up their account. The admin can mark a class as full.</p>
-        <input id="cn" placeholder="Class name (e.g. SS3 Science A)"><select id="ck"></select><button class="btn gold" id="cmk">Create class</button></div>
+        <input id="cn" placeholder="Class name (e.g. SS3 Science A)"><select id="ck"></select><button class="btn" id="cmk"><span data-i="plus"></span>Create class</button></div>
       <div id="clist"></div>
     </div>
     <div id="pM" class="hide"><select id="msel"></select><div id="chatbox"></div></div>
@@ -42,7 +42,7 @@ async function loadClasses() {
   classes = (await getDocs(query(collection(db, "classes"), where("teacherUid", "==", user.uid)))).docs.map((d) => ({ id: d.id, ...d.data() }));
   const mem = await Promise.all(classes.map(async (c) => { try { return (await getDocs(collection(db, "classes", c.id, "members"))).docs.map((d) => d.data()); } catch (e) { return []; } }));
   $("clist").innerHTML = classes.length ? classes.map((c, i) => `<div class="panel"><div class="row sp"><h3>${esc(c.name)}</h3><span class="tag ${c.full ? "err" : "ok"}">${c.full ? "Full" : "Open"}</span></div>
-    <p style="font-size:.8rem;margin:4px 0 8px">${TRACKS[c.track].label} · ${mem[i].length} student${mem[i].length === 1 ? "" : "s"}</p>
+    <p style="font-size:.8rem;margin:4px 0 8px">${esc(TRACKS[c.track].label)} · ${mem[i].length} student${mem[i].length === 1 ? "" : "s"}</p>
     <div class="streakrow" style="margin:0 0 8px">${subjectsFor(subj, c.track).map((s) => `<span class="tag gray">${esc(s)}</span>`).join("")}</div>
     <details><summary style="cursor:pointer;font-size:.84rem;font-weight:600">Students</summary>${mem[i].map((m) => `<div class="rev">@${esc(m.username)} <small style="color:var(--muted)">${esc(m.name)}</small></div>`).join("") || '<p class="empty">Nobody has joined yet.</p>'}</details></div>`).join("") : '<div class="panel"><p class="empty">You have not created a class yet.</p></div>';
   $("msel").innerHTML = classes.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");

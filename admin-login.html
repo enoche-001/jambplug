@@ -1,14 +1,22 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0d1f3c">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0f5fe"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="theme.js"></script>
 <script>window.__APP="admin";try{if(localStorage.getItem("jp_admin_in")==="1")location.replace("admin.html")}catch(e){}</script>
 <title>Admin sign in</title><link rel="stylesheet" href="portal.css"></head><body>
-<div class="login" id="lw" style="visibility:hidden"><div class="lcard">
-  <div class="logo">🛡️</div><h1>Admin sign in</h1><p>Staff only. Admin accounts are created in Firebase.</p>
-  <div id="cfgwarn" class="warn hide">Setup not finished: open <b>firebase-config.js</b> and paste your Firebase details.</div>
-  <div id="other" class="warn hide">You are signed in with a non-admin account. <a href="#" id="so">Sign out</a> and use your admin account.</div>
-  <input id="email" type="email" placeholder="Admin email" autocomplete="email">
-  <input id="pw" type="password" placeholder="Password" autocomplete="current-password">
-  <button id="go" class="btn gold full">Sign in</button>
-</div></div>
+<div class="auth" id="lw" style="visibility:hidden">
+<aside class="auth-side"><div class="brand"><span class="m" data-logo></span>JambPlug</div>
+  <div><h2>Run the platform.</h2><p>Manage classes, teachers, subjects, exams and grading from one clean dashboard.</p><ul><li><span data-i="school"></span>Classes and teacher approvals</li><li><span data-i="exam"></span>Exams, questions and AI generation</li><li><span data-i="chart"></span>Results, leaderboard and CSV export</li></ul></div><small>More than a game. Practise, compete and grow together.</small></aside>
+<main class="auth-main"><div class="auth-deco"><span class="d1"></span><span class="d2"></span><span class="d3"></span><span class="d4"></span></div><button class="tbtn auth-theme" data-theme-toggle></button>
+<div class="auth-card">
+  <div class="auth-logo alt" data-i="shield"></div>
+  <h1>Admin sign in</h1><div class="sub">Staff only</div>
+  <div id="cfgwarn" class="warn hide"><span data-i="info"></span><span>Setup not finished: open <b>firebase-config.js</b> and paste your Firebase details.</span></div>
+  <div id="other" class="warn hide"><span data-i="info"></span><span>You are signed in with a non-admin account. <a href="#" id="so">Sign out</a> and use your admin account.</span></div>
+  <div class="field " id="f_email"><span data-i="mail"></span><input id="email" type="email" placeholder="Admin email" autocomplete="email"></div>
+  <div class="field " id="f_pw"><span data-i="lock"></span><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><button type="button" class="eye" data-eye="pw" aria-label="Show password"></button></div>
+  <div style="height:10px"></div>
+  <button id="go" class="btn-login"><span>Sign in</span><span class="go" data-i="arrow"></span></button>
+  <p class="auth-switch">Admin accounts are created in Firebase.</p>
+</div></main></div>
 <script type="module">
 import { auth, db, configured, toast } from "./app.js";
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -19,6 +27,7 @@ async function isAdmin(u) { try { return (await getDoc(doc(db, "admins", u.uid))
 onAuthStateChanged(auth, async (u) => { if (!u) { try { localStorage.removeItem("jp_admin_in"); } catch (e) {} $("lw").style.visibility = "visible"; return; }
   if (await isAdmin(u)) { try { localStorage.setItem("jp_admin_in", "1"); } catch (e) {} location.replace("admin.html"); } else { $("lw").style.visibility = "visible"; $("other").classList.remove("hide"); } });
 $("so").onclick = async (e) => { e.preventDefault(); await signOut(auth); location.reload(); };
+$("pw").onkeydown = (e) => { if (e.key === "Enter") $("go").click(); };
 $("go").onclick = async () => {
   const email = $("email").value.trim(), pw = $("pw").value;
   if (!email || !pw) return toast("Enter email and password", true);

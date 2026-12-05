@@ -1,29 +1,42 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0d1f3c"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0f5fe"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="theme.js"></script>
 <script>try{if(localStorage.getItem("jp_in")==="1")location.replace("home.html")}catch(e){}</script>
 <title>Sign in</title><link rel="stylesheet" href="portal.css"></head><body>
-<div class="login" id="lw" style="visibility:hidden"><div class="lcard">
-  <div class="logo">🎓</div><h1 id="appname">Welcome</h1><p>Practise JAMB-style exams, track your progress and climb the leaderboard.</p>
-  <div id="cfgwarn" class="warn hide">Setup not finished: open <b>firebase-config.js</b> and paste your Firebase details.</div>
-  <div class="tabs" style="justify-content:center"><button id="tIn" class="on">Sign in</button><button id="tUp">Create account</button></div>
-  <input id="name" class="hide" placeholder="Full name" autocomplete="name">
-  <input id="email" type="email" placeholder="Email" autocomplete="email">
-  <input id="pw" type="password" placeholder="Password (min 6 characters)" autocomplete="current-password">
-  <button id="go" class="btn gold full">Sign in</button>
-  <div class="or">or</div>
-  <button id="google" class="btn ghost full">Continue with Google</button>
-  <p style="text-align:center;margin:14px 0 0;font-size:.8rem"><a href="#" id="forgot">Forgot password?</a></p>
-</div></div>
+<div class="auth" id="lw" style="visibility:hidden">
+<aside class="auth-side"><div class="brand"><span class="m" data-logo></span>JambPlug</div>
+  <div><h2>Practise smarter. Climb higher.</h2><p>JAMB-style exams, instant grading, daily streaks and a class leaderboard, all in one place.</p><ul><li><span data-i="target"></span>Realistic timed practice exams</li><li><span data-i="flame"></span>Daily streaks and achievement badges</li><li><span data-i="trophy"></span>Compete with your class on the leaderboard</li></ul></div><small>More than a game. Practise, compete and grow together.</small></aside>
+<main class="auth-main"><div class="auth-deco"><span class="d1"></span><span class="d2"></span><span class="d3"></span><span class="d4"></span></div><button class="tbtn auth-theme" data-theme-toggle></button>
+<div class="auth-card">
+  <div class="auth-logo" data-logo></div>
+  <h1 id="ttl">Welcome Back</h1><div class="sub" id="sub">Sign in to continue</div>
+  <div id="cfgwarn" class="warn hide"><span data-i="info"></span><span>Setup not finished: open <b>firebase-config.js</b> and paste your Firebase details.</span></div>
+  <div class="seg2"><button id="tIn" class="on">Sign in</button><button id="tUp">Create account</button></div>
+  <div class="field hide" id="f_name"><span data-i="user"></span><input id="name" type="text" placeholder="Full name" autocomplete="name"></div>
+  <div class="field " id="f_email"><span data-i="mail"></span><input id="email" type="email" placeholder="Email" autocomplete="email"></div>
+  <div class="field " id="f_pw"><span data-i="lock"></span><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><button type="button" class="eye" data-eye="pw" aria-label="Show password"></button></div>
+  <div class="auth-row"><label class="chk"><input type="checkbox" id="rem" checked><i data-i="check"></i>Remember me</label><a href="#" id="forgot">Forgot password?</a></div>
+  <button id="go" class="btn-login"><span id="gol">Login</span><span class="go" data-i="arrow"></span></button>
+  <div class="or" style="margin:22px 0 16px">or continue with</div>
+  <div class="socials"><button class="social" id="google" aria-label="Continue with Google" data-google></button></div>
+  <p class="auth-switch" id="sw">Don't have an account? <a href="#" id="swl">Sign up</a></p>
+  <div class="auth-foot">Practise &bull; Compete &bull; Grow together</div>
+</div></main></div>
 <script type="module">
-import { auth, db, configured, APP_NAME, toast, sendWelcome } from "./app.js";
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, updateProfile, onAuthStateChanged, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { auth, db, configured, APP_NAME, toast, sendWelcome, GOOGLE } from "./app.js";
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, updateProfile, onAuthStateChanged, sendPasswordResetEmail, setPersistence, browserLocalPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
 let mode = "in";
-document.title = APP_NAME; $("appname").textContent = APP_NAME;
+document.title = APP_NAME; $("google").innerHTML = GOOGLE;
 if (!configured) $("cfgwarn").classList.remove("hide");
 function setMode(m){ mode=m; $("tIn").classList.toggle("on",m==="in"); $("tUp").classList.toggle("on",m==="up");
-  $("name").classList.toggle("hide",m==="in"); $("go").textContent = m==="in"?"Sign in":"Create account"; }
-$("tIn").onclick=()=>setMode("in"); $("tUp").onclick=()=>setMode("up");
+  $("f_name").classList.toggle("hide",m==="in"); $("gol").textContent = m==="in"?"Login":"Create account";
+  $("ttl").textContent = m==="in"?"Welcome Back":"Join "+APP_NAME; $("sub").textContent = m==="in"?"Sign in to continue":"Create your free account";
+  $("pw").autocomplete = m==="in"?"current-password":"new-password";
+  $("sw").innerHTML = m==="in"?'Don\'t have an account? <a href="#" id="swl">Sign up</a>':'Already have an account? <a href="#" id="swl">Sign in</a>';
+  $("swl").onclick=(e)=>{e.preventDefault();setMode(mode==="in"?"up":"in");}; }
+$("tIn").onclick=()=>setMode("in"); $("tUp").onclick=()=>setMode("up"); $("swl").onclick=(e)=>{e.preventDefault();setMode("up");};
+const keep = () => setPersistence(auth, $("rem").checked ? browserLocalPersistence : browserSessionPersistence).catch(() => {});
 
 async function ensureProfile(user, name) {
   const ref = doc(db, "users", user.uid);
@@ -38,7 +51,7 @@ $("go").onclick = async () => {
   const email=$("email").value.trim(), pw=$("pw").value, name=$("name").value.trim();
   if (!email || !pw) return toast("Enter email and password", true);
   if (mode==="up" && !name) return toast("Enter your name", true);
-  $("go").disabled = true;
+  $("go").disabled = true; await keep();
   try {
     if (mode==="up") {
       const c = await createUserWithEmailAndPassword(auth, email, pw);
@@ -47,8 +60,10 @@ $("go").onclick = async () => {
     } else { await signInWithEmailAndPassword(auth, email, pw); }
   } catch (e) { toast(nice(e), true); $("go").disabled = false; }
 };
+$("pw").onkeydown = (e) => { if (e.key === "Enter") $("go").click(); };
 $("google").onclick = async () => {
   if (!configured) return toast("Finish firebase-config.js first", true);
+  await keep();
   try { const c = await signInWithPopup(auth, new GoogleAuthProvider()); if (await ensureProfile(c.user)) sendWelcome(c.user); }
   catch (e) { toast(nice(e), true); }
 };
