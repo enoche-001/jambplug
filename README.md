@@ -1,6 +1,14 @@
 # JambPlug — Step 4 (app feel, classes, teachers, usernames, chat, streaks)
 
-## UI upgrade (this version)
+## v3 changes
+- Back button / swipe-back now steps through pages (tabs, exam manager, open sheets) instead of closing the app. On the first page it exits as normal.
+- Loading animation (morphing circles) shows only in the installed app; a normal browser tab shows none.
+- Settings > Profile: change picture (auto-cropped and shrunk before upload) and full name.
+- Class chat is WhatsApp style: profile pictures, grouped bubbles, day labels. Swipe a message right, or tap it then Reply, to answer a specific message. Tap a quote to jump to the original.
+- No Firestore rules change needed. Old chat messages show initials until the sender posts again.
+- sw.js cache bumped to jp-v3.
+
+## UI upgrade (v2)
 - New white and faint-blue theme with a Light / Dark / System setting (Settings page, plus the moon/sun button on every page). Choice is saved on the phone.
 - Every emoji replaced with SVG icons. Streak and achievement badges are now flat SVG medals.
 - New modern login pages (student, teacher, admin) with Remember me, show/hide password and Google sign-in.

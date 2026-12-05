@@ -1,6 +1,6 @@
 // Keeps the app opening instantly. Raise V when you want every phone to drop its old copy.
-const V = "jp-v2";
-self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(["./", "index.html", "home.html", "exam.html", "portal.css", "theme.js", "app.js", "chat.js", "firebase-config.js", "manifest.webmanifest", "icon-192.png"]).catch(() => {})).then(() => self.skipWaiting())); });
+const V = "jp-v4";
+self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(["./", "index.html", "home.html", "exam.html", "portal.css", "theme.js", "app.js", "chat.js", "firebase-config.js", "manifest.webmanifest", "icon-192.png", "icon-maskable-512.png"]).catch(() => {})).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== V).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", (e) => {
   const r = e.request, u = new URL(r.url);

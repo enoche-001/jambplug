@@ -11,5 +11,6 @@
   function set(m) { try { localStorage.setItem(K, m); } catch (e) {} apply(); }
   if (mq && mq.addEventListener) mq.addEventListener("change", function () { if (get() === "system") apply(); });
   window.JPTheme = { get: get, set: set, eff: function () { return eff(get()); }, toggle: function () { set(eff(get()) === "dark" ? "light" : "dark"); } };
+  try { if ((window.matchMedia && matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone) root.classList.add("app"); } catch (e) {}
   apply();
 })();

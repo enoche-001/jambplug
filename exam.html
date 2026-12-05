@@ -53,7 +53,10 @@ onAuthStateChanged(auth, async (u) => {
   } catch (err) { stop("Could not load the exam: " + err.message); }
 });
 $("cancel").onclick = $("again").onclick = () => (location.href = "home.html?tab=exams"); $("lbb").onclick = () => (location.href = "home.html?tab=lb");
+window.addEventListener("popstate", () => { if (done || !startedAt) return;
+  if (confirm("Leave the exam? It will be submitted now with the answers you have.")) finish(false); else history.pushState({ exam: 1 }, ""); });
 $("start").onclick = () => {
+  history.pushState({ exam: 1 }, "");
   $("intro").classList.add("hide"); $("run").classList.remove("hide"); $("timer").classList.remove("hide");
   startedAt = Date.now(); endAt = startedAt + exam.duration * 60000;
   window.onbeforeunload = () => (done ? undefined : "Your exam is still running.");
@@ -75,7 +78,7 @@ $("submit").onclick = () => { const left = qs.filter((q) => !ans[q.id]).length;
   if (confirm(left ? `You have ${left} unanswered question(s). Submit anyway?` : "Submit your exam now?")) finish(false); };
 
 async function finish(auto) {
-  if (done) return; done = true; clearInterval(tick); window.onbeforeunload = null;
+  if (done) return; done = true; clearInterval(tick); window.onbeforeunload = null; if (history.state && history.state.exam) history.back();
   const total = qs.length, score = qs.filter((q) => ans[q.id] === q.correct).length, pct = Math.round((score / total) * 100), g = gradeOf(pct, bands);
   const seconds = Math.min(exam.duration * 60, Math.round((Date.now() - startedAt) / 1000));
   const log = qs.map((q) => ({ t: q.text, o: q.options, c: q.correct, a: ans[q.id] || "", e: q.explanation || "" }));

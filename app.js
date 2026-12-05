@@ -87,8 +87,24 @@ const P = {
   crown: '<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>',
   columns: '<path d="M3 21h18M5 21V10M10 21V10M14 21V10M19 21V10M3 10l9-6 9 6z"/>',
   award: '<circle cx="12" cy="9" r="6"/><path d="M8.500 14L7 22l5-3 5 3-1.500-8"/>',
-  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  send: '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
+  reply: '<path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.500 6.500l4 4"/>'
 };
+/* ---- back button: overlays (modal, sidebar) close first, then pages step back through history ---- */
+const layers = []; let dropped = false;
+export function pushLayer(close) { layers.push(close); history.pushState({ ...(history.state || {}), layer: 1 }, "", location.href); }
+export function closeLayer() { if (layers.length) history.back(); }
+export function dropLayer() { if (!layers.length) return false; layers.pop()(); dropped = true; return true; }
+export function consumeDrop() { const d = dropped; dropped = false; return d; }
+window.addEventListener("popstate", (e) => { if (layers.length) { layers.pop()(); e.stopImmediatePropagation(); } });
+export function openModal() { const m = document.getElementById("modal"), b = document.getElementById("mbox"); m.classList.remove("hide"); pushLayer(() => m.classList.add("hide"));
+  const x = document.getElementById("mx"); if (x) x.onclick = () => closeLayer(); m.onclick = (e) => { if (e.target === m) closeLayer(); }; hydrate(b); }
+export function hideSplash() { const s = document.getElementById("splash"); if (!s) return; const app = document.documentElement.classList.contains("app"), wait = app ? Math.max(0, 1200 - performance.now()) : 0;
+  setTimeout(() => { s.classList.add("off"); setTimeout(() => s.remove(), 450); }, wait); }
 export const ICON = Object.fromEntries(Object.entries(P).map(([k, v]) => [k, svg(v)]));
 export const ic = (n, cls) => (ICON[n] || "").replace('class="i"', 'class="i' + (cls ? " " + cls : "") + '"');
 export const LOGO = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="var(--btn)"/><path d="M24 12l14 7-14 7-14-7z" fill="#fff"/><path d="M17 24v6c0 2 3.500 4 7 4s7-2 7-4v-6" fill="none" stroke="#fff" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 19v9" stroke="#fff" stroke-width="2.400" stroke-linecap="round"/></svg>';
@@ -151,9 +167,10 @@ export function buildNav(el, items, onPick) {
 export function markActive(el, k) { el.querySelectorAll(".nav-item").forEach((n) => n.classList.toggle("active", n.dataset.k === k)); }
 export function wireSidebar() {
   const sb = document.getElementById("sb"), ov = document.getElementById("ov");
-  const close = () => { sb.classList.remove("open"); ov.classList.remove("show"); };
-  document.getElementById("hb").onclick = () => { sb.classList.add("open"); ov.classList.add("show"); };
-  ov.onclick = close; return close;
+  const hide = () => { sb.classList.remove("open"); ov.classList.remove("show"); };
+  document.getElementById("hb").onclick = () => { sb.classList.add("open"); ov.classList.add("show"); pushLayer(hide); };
+  ov.onclick = () => closeLayer();
+  return () => { if (sb.classList.contains("open")) dropLayer(); };
 }
 
 export const DEFAULT_BANDS = [
@@ -196,3 +213,28 @@ export async function loadSubjects() {
 }
 export const subjectsFor = (all, track) => [...new Set([...(all.all || []), ...(all[track] || [])])];
 export async function loadClasses() { try { return (await getDocs(collection(db, "classes"))).docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { return []; } }
+
+// Square-crop and shrink a picture before upload so it is fast on slow data.
+export function shrinkImage(file, size = 480) {
+  return new Promise((res, rej) => { const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { const s = Math.min(img.width, img.height), c = document.createElement("canvas"); c.width = c.height = size;
+      c.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size); URL.revokeObjectURL(url); c.toBlob((b) => (b ? res(b) : rej(new Error("Could not read picture"))), "image/jpeg", 0.85); };
+    img.onerror = () => rej(new Error("Could not read picture")); img.src = url; });
+}
+
+/* ---- install app (student pages) ---- */
+let deferred = null;
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; document.dispatchEvent(new Event("jp-install")); });
+window.addEventListener("appinstalled", () => { deferred = null; document.documentElement.classList.add("app"); document.dispatchEvent(new Event("jp-install")); });
+const isApp = () => document.documentElement.classList.contains("app");
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+export const canInstall = () => !isApp() && (!!deferred || isIOS());
+export async function runInstall() { if (!deferred) return false; deferred.prompt(); const r = await deferred.userChoice.catch(() => ({})); deferred = null; document.dispatchEvent(new Event("jp-install")); return r.outcome === "accepted"; }
+export function installCardHTML() {
+  if (isApp()) return `<div class="panel"><div class="srow" style="cursor:default"><span class="ic">${ic("checkc")}</span><div class="grow"><b>App installed</b><small>You are using JambPlug as an app.</small></div></div></div>`;
+  const body = deferred ? `<button class="btn full" data-install>${ic("download")}Install app</button>`
+    : isIOS() ? `<p style="font-size:.84rem">Tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>.</p>`
+    : `<p style="font-size:.84rem">Open your browser menu and choose <b>Install app</b> or <b>Add to Home screen</b>.</p>`;
+  return `<div class="panel"><div class="panel-h"><h3>${ic("download")}Install JambPlug</h3></div><p style="font-size:.84rem;margin-bottom:12px">Open it from your home screen like a normal app: full screen, faster to start.</p>${body}</div>`;
+}
+export function bindInstall(root = document) { root.querySelectorAll("[data-install]").forEach((b) => { b.onclick = async () => { await runInstall(); }; }); }

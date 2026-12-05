@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0f5fe">
 <script src="theme.js"></script><script>window.__APP="admin"</script>
 <title>Admin</title><link rel="stylesheet" href="portal.css"></head><body>
-<div id="splash"><div class="sp-logo" data-logo></div><div class="sp-name">Admin</div><div class="sp-bar"></div></div>
+<div id="splash"><div class="sp-stage"><i class="sp-ring"></i><i class="sp-dot"></i><i class="sp-dot"></i><i class="sp-dot"></i><div class="sp-core"><svg viewBox="0 0 48 48"><path d="M24 12l14 7-14 7-14-7z" fill="#fff"/><path d="M17 24v6c0 2 3.5 4 7 4s7-2 7-4v-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 19v9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></div></div><div class="sp-name">Admin</div></div>
 <div id="deny" class="login hide"><div class="lcard"><div class="logo" data-i="shield"></div><h1>Not an admin</h1><p>This account is not in the <b>admins</b> collection. Add this UID as a document there, or sign in with the right account.</p>
   <input id="uid" readonly><button id="back" class="btn ghost full">Sign out</button></div></div>
 
@@ -89,7 +89,7 @@
 </div>
 <div id="modal" class="modal hide"><div class="mbox" id="mbox"></div></div>
 <script type="module">
-import { auth, db, API_URL, TRACKS, toast, esc, APP_NAME, ic, hydrate, appearanceHTML, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, DEFAULT_BANDS, loadBands, loadSubjects, subjectsFor, DEFAULT_SUBJECTS } from "./app.js";
+import { auth, db, API_URL, TRACKS, toast, esc, APP_NAME, ic, hydrate, appearanceHTML, hideSplash, openModal, consumeDrop, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, DEFAULT_BANDS, loadBands, loadSubjects, subjectsFor, DEFAULT_SUBJECTS } from "./app.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, orderBy, limit, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
@@ -99,7 +99,7 @@ const ITEMS = [{ label: "Overview" }, { k: "dash", t: "Overview", icon: "home" }
   { k: "subjects", t: "Subjects", icon: "book" }, { k: "exams", t: "Exams", icon: "exam" }, { k: "students", t: "Students", icon: "users" }, { label: "Insights" }, { k: "results", t: "Results", icon: "chart" }, { k: "lb", t: "Leaderboard", icon: "trophy" }, { k: "grading", t: "Grading", icon: "sliders" }, { label: "Account" }, { k: "settings", t: "Settings", icon: "gear" }];
 const TITLES = { dash: ["Overview", "Platform summary"], ann: ["Announcements", "Post news to students"], classes: ["Classes", "Create, fill and manage classes"], teachers: ["Teachers", "Approve teacher accounts"], subjects: ["Subjects", "Standard subjects per category"],
   exams: ["Exams", "Create exams and questions"], students: ["Students", "Accounts and classes"], results: ["Results", "Every exam attempt"], lb: ["Leaderboard", "Who is on top"], grading: ["Grading", "Grade bands for every result"], settings: ["Settings", "Appearance and account"] };
-const ready = () => $("splash").classList.add("off");
+const ready = hideSplash;
 
 onAuthStateChanged(auth, async (u) => {
   if (!u) { try { localStorage.removeItem("jp_admin_in"); } catch (e) {} return location.replace("admin-login.html"); }
@@ -107,14 +107,16 @@ onAuthStateChanged(auth, async (u) => {
   if (!ok) { ready(); $("deny").classList.remove("hide"); $("uid").value = u.uid; return; }
   try { localStorage.setItem("jp_admin_in", "1"); } catch (e) {}
   $("shell").classList.remove("hide"); $("un").textContent = u.email; closeSb = wireSidebar(); buildNav($("nav"), ITEMS, go); ready();
-  await loadAll(); go("dash");
+  await loadAll(); go(new URLSearchParams(location.search).get("tab") || "dash", "init");
 });
 $("back").onclick = $("out").onclick = () => signOut(auth);
 $("reload").onclick = async () => { await loadAll(); go(curTab); toast("Reloaded"); };
-function go(k) {
-  if (!TITLES[k]) k = "dash"; curTab = k;
+window.addEventListener("popstate", (e) => { const st = e.state || {}; if (!$("shell") || $("shell").classList.contains("hide")) return; if (st.mgr) { if (!cur || cur.id !== st.mgr) openMgr(st.mgr, true); } else go(st.tab || "dash", "pop"); });
+function go(k, mode) {
+  if (!TITLES[k]) k = "dash"; const prev = curTab; curTab = k;
   document.querySelectorAll(".section").forEach((s) => s.classList.toggle("active", s.id === "s-" + k));
   $("tt").textContent = TITLES[k][0]; $("ts").textContent = TITLES[k][1]; markActive($("nav"), k); closeSb && closeSb();
+  if (mode === "init") history.replaceState({ tab: k }, "", "?tab=" + k); else if (!mode) { const rep = consumeDrop(); if (k !== prev || rep || (history.state && history.state.mgr)) history[rep ? "replaceState" : "pushState"]({ tab: k }, "", "?tab=" + k); }
   ({ dash: renderDash, ann: renderAnns, classes: renderClasses, teachers: renderTeachers, subjects: renderSubjects, exams: renderExams, students: renderStudents, results: renderResults, lb: renderLb, grading: renderGrading, settings: renderSettings })[k]();
   $("content").scrollTop = 0;
 }
@@ -169,9 +171,8 @@ function renderClasses() {
     if (!confirm("Delete this class?")) return; await deleteDoc(doc(db, "classes", id)); await loadAll(); renderClasses(); }));
   $("clist").querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { const c = classes.find((x) => x.id === b.dataset.v), m = users.filter((u) => u.classId === c.id);
     $("mbox").innerHTML = `<div class="row sp"><h3>${esc(c.name)}</h3><button class="btn ghost sm" id="mx">Close</button></div><p>${m.length} student(s)</p>` + (m.map((u) => `<div class="rev"><b>@${esc(u.username || "?")}</b> · ${esc(u.name)}</div>`).join("") || '<p class="empty">Nobody yet.</p>');
-    $("modal").classList.remove("hide"); $("mx").onclick = () => $("modal").classList.add("hide"); }));
+    openModal(); }));
 }
-$("modal").onclick = (e) => { if (e.target.id === "modal") $("modal").classList.add("hide"); };
 $("cmk").onclick = async () => {
   const name = $("cn").value.trim(); if (!name) return toast("Type a class name", true);
   await addDoc(collection(db, "classes"), { name, track: $("ck").value, teacherUid: "", teacherName: "", full: false, createdAt: serverTimestamp() });
@@ -218,11 +219,12 @@ $("xmk").onclick = async () => {
   await addDoc(collection(db, "exams"), { title, subject, track: $("xk").value, duration, maxAttempts, published: false, qCount: 0, createdAt: serverTimestamp() });
   $("xt").value = $("xs").value = ""; toast("Exam created. Open Questions to add some."); await loadAll(); renderExams();
 };
-function openMgr(id) {
+function openMgr(id, pop) {
+  if (!pop) history.pushState({ tab: "exams", mgr: id }, "", "?tab=exams");
   cur = exams.find((e) => e.id === id); $("exList").classList.add("hide"); $("mgr").classList.remove("hide");
   $("mt").textContent = cur.title; $("mi").textContent = `${cur.subject} · ${cur.track === "all" ? "All classes" : TRACKS[cur.track].label} · ${cur.duration} min`; loadQs();
 }
-$("mback").onclick = async () => { await loadAll(); renderExams(); };
+$("mback").onclick = async () => { if (history.state && history.state.mgr) history.back(); else { await loadAll(); renderExams(); } };
 async function loadQs() {
   const s = await getDocs(collection(db, "exams", cur.id, "questions"));
   qs = s.docs.map((d) => ({ id: d.id, ...d.data() })); $("qcount").textContent = qs.length;
