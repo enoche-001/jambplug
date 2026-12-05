@@ -14,9 +14,30 @@ service cloud.firestore {
       allow update: if isAdmin() || (signedIn() && request.auth.uid == uid && okTrack(request.resource.data.track)
         && (resource.data.track == null || request.resource.data.track == resource.data.track));
     }
-    match /announcements/{id} {
-      allow read: if signedIn();
+
+    match /announcements/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
+
+    match /settings/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
+
+    match /exams/{examId} {
+      allow read: if signedIn() && (resource.data.published == true || isAdmin());
       allow write: if isAdmin();
+      match /questions/{qid} { allow read: if signedIn(); allow write: if isAdmin(); }
+    }
+
+    match /results/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.pct is number && request.resource.data.pct >= 0 && request.resource.data.pct <= 100;
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // One document per student per day: "2026-12-05_<uid>". Everyone signed in can read the board.
+    match /leaderboard/{lbId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.resource.data.uid == request.auth.uid
+        && lbId == request.resource.data.day + '_' + request.auth.uid;
+      allow delete: if isAdmin();
     }
   }
 }

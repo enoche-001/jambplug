@@ -1,28 +1,21 @@
-# JambPlug — Step 1 (lowest working version)
+# JambPlug — Step 3 (portal UI, leaderboard, grading settings)
 
-One repo = website + server. Deploy it once on Vercel and both work together (no CORS, no second link).
+One repo = website + server (Vercel).
 
-Works: email/Google signup, choose Science/Arts/Commercial (admin-only changes after), Cloudinary profile picture,
-class announcements, admin page, welcome email. Next steps: CBT exams, grading, AI exams, results email.
+## What changed
+- New look (navy + gold, sidebar, stat cards) for the student portal and admin dashboard, copied from the school site's style. One shared file: portal.css (style.css is gone).
+- Student portal (home.html): Dashboard, Exams, Leaderboard (today / this week, everyone / my class), My results (with answer review), Announcements, Profile (photo, name, badges).
+- Streak and badges, attempt limits per exam, rank shown after each exam.
+- Admin (admin.html): Overview stats, Announcements, Exams + questions (AI), Students (search, class change), Results (filter + CSV export), Leaderboard, Grading (edit grade bands).
+- Both login pages restyled. Admin login stays at /admin-login.html.
 
-## 1. Firebase
-- Authentication > Sign-in method: enable Email/Password and Google.
-- Firestore Database > Create database > Rules tab > paste firestore.rules > Publish.
+## Update steps (in this order)
+1. Firebase > Firestore > Rules: paste the NEW firestore.rules and Publish (adds leaderboard + settings).
+2. GitHub: delete style.css and grading.js from the repo, upload everything else from this zip (replace old files).
+3. Vercel redeploys by itself. No new environment variables are needed.
+4. Test as admin: Grading tab > Save once. Then as a student: take an exam > Leaderboard.
 
-## 2. GitHub + Vercel
-- Upload ALL these files to a new GitHub repo (index.html at the top level, api/ folder included).
-- vercel.com > Add New Project > import the repo > Deploy (no build settings needed).
-- Project > Settings > Environment Variables (add, then Redeploy):
-  GMAIL_USER, GMAIL_APP_PASSWORD (Google App Password), FIREBASE_API_KEY (the apiKey in firebase-config.js),
-  PORTAL_URL (your https://xxxx.vercel.app address, no slash), APP_NAME = JambPlug
-- Check https://xxxx.vercel.app/api/welcome : every value should say true (allowedOriginSet may be false: fine).
-
-## 3. Allow your domain in Firebase
-Authentication > Settings > Authorized domains > add xxxx.vercel.app (without https://).
-
-## 4. Become admin
-Sign up on the site, open /admin.html, copy the long code, then Firestore > collection `admins` >
-Document ID = that code, field role = admin. Refresh /admin.html.
-
-## 5. Test
-Second account (try Google) > pick a class > welcome email arrives > post an announcement > it shows for that class.
+## Honest limits
+- Marking and leaderboard points are written by the student's browser (rules stop writing for other people, but not a determined cheater). Fine for practice. Server-side marking needs a Firebase service account.
+- Leaderboard day = the student's phone date. Best score per exam per day counts, so retakes cannot be farmed.
+- Not built yet: email to all students for announcements, PWA/install, dark mode.

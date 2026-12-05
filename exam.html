@@ -1,0 +1,112 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exam</title><link rel="stylesheet" href="portal.css">
+<style>.bar{background:var(--navy);color:#fff;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid var(--accent);position:sticky;top:0;z-index:5}
+.bar b{font-size:.95rem}.timer{background:rgba(255,255,255,.12);padding:6px 12px;border-radius:99px;font-weight:700;font-size:.9rem}.timer.low{background:var(--err)}
+.wrap{max-width:720px;margin:0 auto;padding:18px 14px 50px}.dot{width:38px;height:38px;padding:0;display:inline-block;margin:3px;border-radius:9px;background:#fff;color:var(--text);border:1px solid var(--bd2);font:600 .8rem 'DM Sans',sans-serif;cursor:pointer}
+.dot.done{background:var(--accent-l);border-color:var(--accent)}.dot.cur{outline:2px solid var(--navy)}.big{font-size:3rem;font-weight:800;line-height:1}
+.qt{font-size:1.05rem;line-height:1.5;margin:6px 0 14px}</style></head><body>
+<div class="bar"><b id="et">Exam</b><span class="timer hide" id="timer"></span></div>
+<div class="wrap">
+  <div id="msg" class="panel"><p>Loading…</p></div>
+  <div id="intro" class="panel hide"><h2 id="it"></h2><p id="ii" style="margin:6px 0 12px"></p>
+    <p style="color:var(--text);font-size:.9rem">• Answer every question. You can go back and forth.<br>• The timer starts when you press Start.<br>• The exam submits itself when time is up.<br>• Your best score in each exam counts on the daily leaderboard.</p>
+    <div class="wrapb"><button class="btn gold" id="start">Start exam</button><button class="btn ghost" id="cancel">Back</button></div></div>
+  <div id="run" class="hide">
+    <div class="panel"><p id="qn" style="font-size:.78rem;font-weight:600"></p><h3 class="qt" id="qt"></h3><div id="opts"></div>
+      <div class="row" style="margin-top:6px"><button class="btn ghost grow" id="prev">Back</button><button class="btn grow" id="next">Next</button></div></div>
+    <div class="panel"><div id="grid"></div><button id="submit" class="btn red full" style="margin-top:12px">Submit exam</button></div>
+  </div>
+  <div id="res" class="hide">
+    <div class="hero" style="text-align:center"><p style="color:rgba(255,255,255,.6)">Your score</p><div class="big" id="rp"></div><h2 id="rg" style="margin-top:8px"></h2><p id="rs"></p><p id="rr" style="margin-top:6px;color:var(--accent-m)"></p></div>
+    <div class="panel" id="bd"></div>
+    <div class="panel"><h3 style="margin-bottom:6px">Review</h3><div id="rev"></div></div>
+    <div class="wrapb"><button class="btn gold" id="again">More exams</button><button class="btn ghost" id="lbb">Leaderboard</button></div>
+  </div>
+</div>
+<script type="module">
+import { auth, db, API_URL, toast, esc, APP_NAME, BADGES, loadBands, gradeOf, dayKey, getBoard } from "./app.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { doc, getDoc, getDocs, addDoc, collection, query, where, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+const $ = (i) => document.getElementById(i);
+const id = new URLSearchParams(location.search).get("id");
+let user, me, exam, qs = [], ans = {}, idx = 0, endAt = 0, tick, startedAt = 0, done = false, bands = [];
+document.title = APP_NAME;
+const stop = (t) => { $("msg").innerHTML = `<p style="color:var(--text)">${esc(t)}</p><div class="wrapb"><button class="btn" onclick="location.href='home.html'">Back to portal</button></div>`; $("msg").classList.remove("hide"); };
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+onAuthStateChanged(auth, async (u) => {
+  if (!u) return (location.href = "index.html");
+  user = u; if (!id) return stop("No exam selected.");
+  try {
+    me = (await getDoc(doc(db, "users", u.uid))).data() || {};
+    const e = await getDoc(doc(db, "exams", id));
+    if (!e.exists() || !e.data().published) return stop("This exam is not available.");
+    exam = e.data();
+    if (exam.track !== "all" && exam.track !== me.track) return stop("This exam is for another class.");
+    if (exam.maxAttempts > 0) { const r = await getDocs(query(collection(db, "results"), where("uid", "==", u.uid)));
+      if (r.docs.filter((d) => d.data().examId === id).length >= exam.maxAttempts) return stop("You have used all your attempts for this exam."); }
+    qs = (await getDocs(collection(db, "exams", id, "questions"))).docs.map((d) => ({ id: d.id, ...d.data() }));
+    if (!qs.length) return stop("This exam has no questions yet.");
+    shuffle(qs); bands = await loadBands();
+    $("et").textContent = exam.title; $("it").textContent = exam.title; $("ii").textContent = `${exam.subject} · ${qs.length} questions · ${exam.duration} minutes`;
+    $("msg").classList.add("hide"); $("intro").classList.remove("hide");
+  } catch (err) { stop("Could not load the exam: " + err.message); }
+});
+$("cancel").onclick = $("again").onclick = () => (location.href = "home.html?tab=exams"); $("lbb").onclick = () => (location.href = "home.html?tab=lb");
+$("start").onclick = () => {
+  $("intro").classList.add("hide"); $("run").classList.remove("hide"); $("timer").classList.remove("hide");
+  startedAt = Date.now(); endAt = startedAt + exam.duration * 60000;
+  window.onbeforeunload = () => (done ? undefined : "Your exam is still running.");
+  tick = setInterval(() => { const left = endAt - Date.now(); if (left <= 0) return finish(true);
+    const s = Math.ceil(left / 1000); $("timer").textContent = `⏱ ${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; $("timer").classList.toggle("low", s <= 60); }, 500);
+  show(0);
+};
+function show(i) {
+  idx = i; const q = qs[i];
+  $("qn").textContent = `Question ${i + 1} of ${qs.length}`; $("qt").textContent = q.text;
+  $("opts").innerHTML = ["a", "b", "c", "d"].map((k) => `<button class="pick ${ans[q.id] === k ? "on" : ""}" data-k="${k}"><b>${k.toUpperCase()}.</b> ${esc(q.options[k])}</button>`).join("");
+  $("opts").querySelectorAll(".pick").forEach((b) => (b.onclick = () => { ans[q.id] = b.dataset.k; show(idx); }));
+  $("prev").disabled = i === 0; $("next").disabled = i === qs.length - 1;
+  $("grid").innerHTML = qs.map((x, n) => `<button class="dot ${ans[x.id] ? "done" : ""} ${n === i ? "cur" : ""}" data-n="${n}">${n + 1}</button>`).join("");
+  $("grid").querySelectorAll(".dot").forEach((b) => (b.onclick = () => show(+b.dataset.n)));
+}
+$("prev").onclick = () => show(idx - 1); $("next").onclick = () => show(idx + 1);
+$("submit").onclick = () => { const left = qs.filter((q) => !ans[q.id]).length;
+  if (confirm(left ? `You have ${left} unanswered question(s). Submit anyway?` : "Submit your exam now?")) finish(false); };
+
+async function finish(auto) {
+  if (done) return; done = true; clearInterval(tick); window.onbeforeunload = null;
+  const total = qs.length, score = qs.filter((q) => ans[q.id] === q.correct).length, pct = Math.round((score / total) * 100), g = gradeOf(pct, bands);
+  const seconds = Math.min(exam.duration * 60, Math.round((Date.now() - startedAt) / 1000));
+  const log = qs.map((q) => ({ t: q.text, o: q.options, c: q.correct, a: ans[q.id] || "", e: q.explanation || "" }));
+  $("run").classList.add("hide"); $("timer").classList.add("hide"); $("res").classList.remove("hide");
+  $("rp").textContent = pct + "%"; $("rg").textContent = `Grade ${g.grade} · ${g.remark}`; $("rs").textContent = `${score} out of ${total}` + (auto ? " (time ran out)" : "");
+  $("rev").innerHTML = log.map((a, n) => { const right = a.a === a.c;
+    return `<div class="rev"><b>${n + 1}. ${esc(a.t)}</b><br>Your answer: <span class="${right ? "okc" : "noc"}">${a.a ? esc(a.o[a.a]) : "Not answered"}</span>${right ? "" : `<br>Correct: <span class="okc">${esc(a.o[a.c])}</span>`}${a.e ? `<br><small style="color:var(--muted)">💡 ${esc(a.e)}</small>` : ""}</div>`; }).join("");
+  const name = me.name || user.displayName || "Student";
+  try { await addDoc(collection(db, "results"), { uid: user.uid, name, email: user.email, track: me.track || "", examId: id, title: exam.title, subject: exam.subject,
+      score, total, pct, grade: g.grade, remark: g.remark, seconds, answers: log, createdAt: serverTimestamp() });
+  } catch (e) { toast("Could not save your result: " + e.message, true); }
+  // leaderboard + streak + badges (one safe transaction)
+  let newBadges = [];
+  try {
+    const day = dayKey(), lref = doc(db, "leaderboard", day + "_" + user.uid), uref = doc(db, "users", user.uid);
+    await runTransaction(db, async (tx) => {
+      const ls = await tx.get(lref), us = await tx.get(uref);
+      const l = ls.exists() ? ls.data() : { best: {}, exams: 0 }, best = { ...(l.best || {}) };
+      best[id] = Math.max(best[id] || 0, pct);
+      tx.set(lref, { day, uid: user.uid, name, photoURL: me.photoURL || "", track: me.track || "", best, points: Object.values(best).reduce((a, b) => a + b, 0), exams: (l.exams || 0) + 1, updatedAt: serverTimestamp() });
+      const u = us.data() || {}, y = new Date(); y.setDate(y.getDate() - 1);
+      const streak = u.lastDay === day ? (u.streak || 1) : u.lastDay === dayKey(y) ? (u.streak || 0) + 1 : 1, totalExams = (u.totalExams || 0) + 1;
+      const set = new Set(u.badges || []), before = new Set(set);
+      set.add("first_exam"); if (totalExams >= 10) set.add("veteran"); if (pct >= 70) set.add("score70"); if (pct >= 90) set.add("score90"); if (pct === 100) set.add("perfect"); if (streak >= 3) set.add("streak3"); if (streak >= 7) set.add("streak7");
+      newBadges = [...set].filter((b) => !before.has(b));
+      tx.update(uref, { totalExams, sumPct: (u.sumPct || 0) + pct, streak, lastDay: day, badges: [...set] });
+    });
+  } catch (e) { console.warn("leaderboard update failed", e); toast("Result saved, but the leaderboard could not update.", true); }
+  try { const b = await getBoard("day"), i = b.findIndex((x) => x.uid === user.uid); if (i >= 0) $("rr").textContent = `🏆 You are #${i + 1} on today's leaderboard`; } catch (e) {}
+  if (newBadges.length) $("bd").innerHTML = `<h3 style="margin-bottom:8px">New badge${newBadges.length > 1 ? "s" : ""} unlocked!</h3><div class="badges">${newBadges.map((k) => `<div class="bdg"><div class="e">${BADGES[k][0]}</div><small>${BADGES[k][1]}</small></div>`).join("")}</div>`; else $("bd").classList.add("hide");
+  try { fetch(API_URL + "/api/result-email", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (await user.getIdToken()) },
+      body: JSON.stringify({ title: exam.title, subject: exam.subject, score, total, pct, grade: g.grade, remark: g.remark, seconds }) }).catch(() => {}); } catch (e) {}
+}
+</script></body></html>
