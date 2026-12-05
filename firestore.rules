@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function okTrack(t) { return t == null || t in ['science','arts','commercial']; }
+
+    match /admins/{uid} { allow read: if signedIn() && request.auth.uid == uid; }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid && request.resource.data.track == null;
+      // A student can set their class once (null -> a class). After that only the admin can change it.
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == uid && okTrack(request.resource.data.track)
+        && (resource.data.track == null || request.resource.data.track == resource.data.track));
+    }
+    match /announcements/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+  }
+}

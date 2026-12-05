@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in</title><link rel="stylesheet" href="style.css"></head><body>
+<div class="wrap">
+  <h1 id="appname">Welcome</h1><p>Create an account or sign in to start practising.</p>
+  <div id="cfgwarn" class="warn hide">Setup not finished: open <b>firebase-config.js</b> and paste your Firebase details.</div>
+  <div class="tabs"><button id="tIn" class="on">Sign in</button><button id="tUp">Create account</button></div>
+  <div class="card">
+    <input id="name" class="hide" placeholder="Full name" autocomplete="name">
+    <input id="email" type="email" placeholder="Email" autocomplete="email">
+    <input id="pw" type="password" placeholder="Password (min 6 characters)" autocomplete="current-password">
+    <button id="go">Sign in</button>
+    <div class="or">or</div>
+    <button id="google" class="ghost">Continue with Google</button>
+    <p style="text-align:center;margin:12px 0 0"><a href="#" id="forgot" style="color:var(--muted);font-size:13px">Forgot password?</a></p>
+  </div>
+</div>
+<script type="module">
+import { auth, db, configured, APP_NAME, toast, sendWelcome } from "./app.js";
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, updateProfile, onAuthStateChanged, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+const $ = (i) => document.getElementById(i);
+let mode = "in";
+document.title = APP_NAME; $("appname").textContent = APP_NAME;
+if (!configured) $("cfgwarn").classList.remove("hide");
+function setMode(m){ mode=m; $("tIn").classList.toggle("on",m==="in"); $("tUp").classList.toggle("on",m==="up");
+  $("name").classList.toggle("hide",m==="in"); $("go").textContent = m==="in"?"Sign in":"Create account"; }
+$("tIn").onclick=()=>setMode("in"); $("tUp").onclick=()=>setMode("up");
+
+async function ensureProfile(user, name) {
+  const ref = doc(db, "users", user.uid);
+  if ((await getDoc(ref)).exists()) return false;
+  await setDoc(ref, { name: name || user.displayName || "", email: user.email, photoURL: user.photoURL || "", track: null, createdAt: serverTimestamp() });
+  return true;
+}
+const nice = (e) => ({ "auth/invalid-credential":"Wrong email or password","auth/email-already-in-use":"That email already has an account — sign in instead","auth/weak-password":"Password must be at least 6 characters","auth/invalid-email":"That email doesn't look right","auth/popup-closed-by-user":"Google sign-in was closed","auth/unauthorized-domain":"This website address isn't added in Firebase > Authentication > Settings > Authorized domains" }[e.code] || e.message);
+
+$("go").onclick = async () => {
+  if (!configured) return toast("Finish firebase-config.js first", true);
+  const email=$("email").value.trim(), pw=$("pw").value, name=$("name").value.trim();
+  if (!email || !pw) return toast("Enter email and password", true);
+  if (mode==="up" && !name) return toast("Enter your name", true);
+  $("go").disabled = true;
+  try {
+    if (mode==="up") {
+      const c = await createUserWithEmailAndPassword(auth, email, pw);
+      await updateProfile(c.user, { displayName: name });
+      await ensureProfile(c.user, name); sendWelcome(c.user);
+    } else { await signInWithEmailAndPassword(auth, email, pw); }
+  } catch (e) { toast(nice(e), true); $("go").disabled = false; }
+};
+$("google").onclick = async () => {
+  if (!configured) return toast("Finish firebase-config.js first", true);
+  try {
+    const c = await signInWithPopup(auth, new GoogleAuthProvider());
+    if (await ensureProfile(c.user)) sendWelcome(c.user);
+  } catch (e) { toast(nice(e), true); }
+};
+$("forgot").onclick = async (e) => { e.preventDefault(); const em=$("email").value.trim();
+  if(!em) return toast("Type your email above first", true);
+  try{ await sendPasswordResetEmail(auth, em); toast("Reset link sent — check your email"); }catch(x){ toast(nice(x), true); } };
+onAuthStateChanged(auth, (u) => { if (u) location.href = "home.html"; });
+</script></body></html>

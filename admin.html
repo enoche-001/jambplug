@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin</title><link rel="stylesheet" href="style.css"></head><body>
+<div class="wrap wide">
+  <div id="deny" class="card hide"><h2>Not an admin yet</h2>
+    <p>To make this account the admin: Firebase console > Firestore > create collection <b>admins</b> > Document ID = the code below > add field <b>role</b> (string) = <b>admin</b>. Then refresh.</p>
+    <input id="uid" readonly><button id="back" class="ghost">Back</button></div>
+  <div id="app" class="hide">
+    <div class="row sp"><h1>Admin</h1><button class="ghost sm" id="out">Sign out</button></div>
+    <div class="tabs"><button id="tA" class="on">Announcements</button><button id="tS">Students</button></div>
+    <div id="pA">
+      <div class="card"><h2>New announcement</h2>
+        <input id="at" placeholder="Title"><textarea id="ab" rows="3" placeholder="Message"></textarea>
+        <select id="aa"><option value="all">Everyone</option><option value="science">Science class</option><option value="arts">Arts class</option><option value="commercial">Commercial class</option></select>
+        <button id="post">Post</button></div>
+      <div class="card"><h2>Posted</h2><div id="alist"></div></div>
+    </div>
+    <div id="pS" class="hide"><div class="card"><h2>Students <span id="cnt" class="tag"></span></h2><div style="overflow-x:auto"><table><thead><tr><th>Name</th><th>Email</th><th>Class</th></tr></thead><tbody id="slist"></tbody></table></div></div></div>
+  </div>
+</div>
+<script type="module">
+import { auth, db, TRACKS, toast, esc } from "./app.js";
+import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { doc, getDoc, addDoc, updateDoc, deleteDoc, collection, getDocs, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+const $ = (i) => document.getElementById(i);
+onAuthStateChanged(auth, async (u) => {
+  if (!u) return (location.href = "index.html");
+  let ok = false; try { ok = (await getDoc(doc(db, "admins", u.uid))).exists(); } catch (e) {}
+  if (!ok) { $("deny").classList.remove("hide"); $("uid").value = u.uid; return; }
+  $("app").classList.remove("hide"); loadAnns(); loadStudents();
+});
+$("back").onclick = () => (location.href = "home.html"); $("out").onclick = () => signOut(auth);
+const tab = (a) => { $("pA").classList.toggle("hide", !a); $("pS").classList.toggle("hide", a); $("tA").classList.toggle("on", a); $("tS").classList.toggle("on", !a); };
+$("tA").onclick = () => tab(true); $("tS").onclick = () => tab(false);
+async function loadAnns() {
+  const s = await getDocs(query(collection(db, "announcements"), orderBy("createdAt", "desc")));
+  $("alist").innerHTML = s.docs.length ? s.docs.map((d) => { const a = d.data();
+    return `<div class="ann"><div class="row sp"><b>${esc(a.title)} <span class="tag">${a.audience}</span></b><button class="red sm" data-d="${d.id}">Delete</button></div>${esc(a.body)}</div>`; }).join("") : "<p>None yet.</p>";
+  $("alist").querySelectorAll("[data-d]").forEach((b) => b.onclick = async () => { if (!confirm("Delete this announcement?")) return; await deleteDoc(doc(db, "announcements", b.dataset.d)); loadAnns(); });
+}
+$("post").onclick = async () => {
+  const title = $("at").value.trim(), body = $("ab").value.trim(); if (!title || !body) return toast("Add a title and message", true);
+  await addDoc(collection(db, "announcements"), { title, body, audience: $("aa").value, createdAt: serverTimestamp() });
+  $("at").value = $("ab").value = ""; toast("Posted"); loadAnns();
+};
+async function loadStudents() {
+  const s = await getDocs(collection(db, "users")); $("cnt").textContent = s.size;
+  $("slist").innerHTML = s.docs.map((d) => { const u = d.data();
+    return `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td><select data-u="${d.id}"><option value="">— not chosen —</option>${Object.entries(TRACKS).map(([k, t]) => `<option value="${k}" ${u.track === k ? "selected" : ""}>${t.label}</option>`).join("")}</select></td></tr>`; }).join("");
+  $("slist").querySelectorAll("select").forEach((x) => x.onchange = async () => { await updateDoc(doc(db, "users", x.dataset.u), { track: x.value || null }); toast("Class updated"); });
+}
+</script></body></html>
