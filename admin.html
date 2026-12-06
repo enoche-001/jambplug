@@ -1,304 +1,33 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0f5fe">
 <script src="theme.js"></script><script>window.__APP="admin"</script>
-<title>Admin</title><link rel="stylesheet" href="portal.css"></head><body>
+<title>Admin</title><link rel="stylesheet" href="portal.css"></head><body class="adm">
 <div id="splash"><div class="sp-stage"><i class="sp-ring"></i><i class="sp-dot"></i><i class="sp-dot"></i><i class="sp-dot"></i><div class="sp-core"><svg viewBox="0 0 48 48"><path d="M24 12l14 7-14 7-14-7z" fill="#fff"/><path d="M17 24v6c0 2 3.5 4 7 4s7-2 7-4v-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 19v9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></div></div><div class="sp-name">Admin</div></div>
-<div id="deny" class="login hide"><div class="lcard"><div class="logo" data-i="shield"></div><h1>Not an admin</h1><p>This account is not in the <b>admins</b> collection. Add this UID as a document there, or sign in with the right account.</p>
+<div id="deny" class="login hide"><div class="lcard"><div class="logo" data-i="shield"></div><h1>Not an admin</h1><p>Add this UID to the <b>admins</b> collection.</p>
   <input id="uid" readonly><button id="back" class="btn ghost full">Sign out</button></div></div>
 
 <div id="shell" class="shell hide">
   <div id="ov" class="overlay"></div>
   <aside class="sidebar" id="sb">
-    <div class="sb-brand"><div class="sb-mark" data-logo></div><div class="sb-brand-text"><h2 id="bn"></h2><span>Admin dashboard</span></div></div>
+    <div class="sb-brand"><div class="sb-mark" data-logo></div><div class="sb-brand-text"><h2 id="bn"></h2><span>Admin</span></div></div>
     <div class="sb-nav" id="nav"></div>
     <div class="sb-footer"><div class="ucard"><div class="uav">A</div><div class="grow"><div class="un" id="un"></div><div class="ur">Administrator</div></div></div><button class="btn-out" id="out"><span data-i="logout"></span>Sign out</button></div>
   </aside>
   <div class="main">
     <div class="topbar"><div class="row"><div class="hamburger" id="hb"><span></span><span></span><span></span></div><div class="topbar-l"><h1 id="tt"></h1><p id="ts"></p></div></div>
-      <div class="tbar-r"><button class="tbtn sm" id="reload" title="Reload data" aria-label="Reload data" data-i="refresh"></button><button class="tbtn sm" data-theme-toggle></button></div></div>
+      <div class="tbar-r"><button class="tbtn sm" id="reload" title="Reload" aria-label="Reload" data-i="refresh"></button><button class="tbtn sm" data-theme-toggle></button></div></div>
     <div class="content" id="content">
       <section class="section" id="s-dash"></section>
-
-      <section class="section" id="s-ann">
-        <div class="panel"><div class="panel-h"><h3>New announcement</h3></div>
-          <input id="at" placeholder="Title"><textarea id="ab" rows="3" placeholder="Message"></textarea>
-          <select id="aa"><option value="all">Everyone</option><option value="science">Science classes</option><option value="arts">Arts classes</option><option value="commercial">Commercial classes</option></select>
-          <button class="btn gold" id="post">Post announcement</button></div>
-        <div class="panel"><div class="panel-h"><h3>Posted</h3></div><div id="alist"></div></div>
-      </section>
-
-      <section class="section" id="s-classes">
-        <div class="panel"><div class="panel-h"><h3>Create a class</h3></div><p style="font-size:.82rem;margin-bottom:10px">Add a class, mark any class <b>Full</b> (hides it from new students) or delete an empty one.</p>
-          <input id="cn" placeholder="Class name (e.g. SS3 Science A)"><select id="ck"></select><button class="btn gold" id="cmk">Create class</button></div>
-        <div class="panel"><div class="panel-h"><h3>All classes</h3></div><div id="clist"></div></div>
-      </section>
-
-            <section class="section" id="s-subjects"><div class="panel"><div class="panel-h"><h3>Standard subjects</h3></div>
-        <p style="font-size:.82rem;margin-bottom:10px">Set the subjects for each category. "Common" subjects apply to every class. Students see their category's subjects, and you pick from this list when creating exams.</p>
-        <div id="subjBox"></div><button class="btn gold" id="saveSubj" style="margin-top:8px">Save subjects</button></div></section>
-
-      <section class="section" id="s-exams">
-        <div id="exList">
-          <div class="panel"><div class="panel-h"><h3>Create exam</h3></div>
-            <label class="l">Title</label><input id="xt" placeholder="e.g. Biology Practice 1">
-            <div class="cols"><div><label class="l">Category</label><select id="xk"><option value="all">All classes</option><option value="science">Science</option><option value="arts">Arts</option><option value="commercial">Commercial</option></select></div>
-              <div><label class="l">Subject (pick or type)</label><input id="xs" list="subjList" placeholder="e.g. Biology"><datalist id="subjList"></datalist></div></div>
-            <div class="cols"><div><label class="l">Duration (minutes)</label><input id="xd" type="number" min="1" max="180" value="30"></div>
-              <div><label class="l">Attempts per student (0 = unlimited)</label><input id="xa" type="number" min="0" max="20" value="0"></div></div>
-            <button class="btn gold" id="xmk">Create exam</button></div>
-          <div class="panel"><div class="panel-h"><h3>All exams</h3></div><div id="elist"></div></div>
-        </div>
-        <div id="mgr" class="hide">
-          <button class="btn ghost sm" id="mback" style="margin-bottom:12px"><span data-i="back"></span>All exams</button>
-          <div class="panel"><h3 id="mt"></h3><p id="mi"></p></div>
-          <div class="panel"><div class="panel-h"><h3><span data-i="sparkles"></span>Generate with AI</h3></div>
-            <input id="gt" placeholder="Topic (e.g. Photosynthesis)">
-            <div class="cols"><select id="gd"><option value="medium">Medium</option><option value="easy">Easy</option><option value="hard">Hard</option><option value="mixed">Mixed</option></select><input id="gc" type="number" min="1" max="12" value="5" placeholder="How many (1-12)"></div>
-            <button class="btn gold" id="gen">Generate and add</button><p style="margin-top:8px;font-size:.78rem">Questions are added straight away. Read them and delete any you don't like.</p></div>
-          <div class="panel"><div class="panel-h"><h3>Add a question yourself</h3></div>
-            <textarea id="qx" rows="2" placeholder="Question"></textarea>
-            <input id="oa" placeholder="Option A"><input id="ob" placeholder="Option B"><input id="oc" placeholder="Option C"><input id="od" placeholder="Option D">
-            <select id="qc"><option value="a">Correct answer: A</option><option value="b">Correct answer: B</option><option value="c">Correct answer: C</option><option value="d">Correct answer: D</option></select>
-            <input id="qe" placeholder="Explanation (optional)"><button class="btn" id="qadd">Add question</button></div>
-          <div class="panel"><div class="panel-h"><h3>Questions</h3><span class="tag" id="qcount"></span></div><div id="qlist"></div></div>
-        </div>
-      </section>
-
-      <section class="section" id="s-students"><div class="panel"><div class="panel-h"><h3>Students</h3><span class="tag" id="cnt"></span></div>
-        <div id="chips" class="wrapb" style="margin:0 0 10px"></div><input id="ssearch" placeholder="Search by name, username or email">
-        <div class="scroll"><table><thead><tr><th>Student</th><th>Exams</th><th>Avg</th><th>Class</th></tr></thead><tbody id="slist"></tbody></table></div></div></section>
-
-      <section class="section" id="s-results"><div class="panel"><div class="panel-h"><h3>Results <span class="tag" id="rcnt"></span></h3><button class="btn ghost sm" id="csv"><span data-i="download"></span>Export CSV</button></div>
-        <select id="rfilter"><option value="">All exams</option></select>
-        <div class="scroll"><table><thead><tr><th>Student</th><th>Exam</th><th>Score</th><th>Grade</th><th>Date</th></tr></thead><tbody id="rlist"></tbody></table></div></div></section>
-
-      <section class="section" id="s-lb">
-        <div class="tabs" id="lbScope"><button data-v="day" class="on">Today</button><button data-v="week">This week</button></div>
-        <select id="lbClass"><option value="">Everyone</option><option value="science">Science</option><option value="arts">Arts</option><option value="commercial">Commercial</option></select>
-        <div class="panel"><div class="panel-h"><h3 id="lbTitle">Leaderboard</h3></div><div id="lbList"></div></div></section>
-
+      <section class="section" id="s-exams"></section>
+      <section class="section" id="s-questions"></section>
+      <section class="section" id="s-students"></section>
+      <section class="section" id="s-classes"></section>
+      <section class="section" id="s-subjects"></section>
+      <section class="section" id="s-ann"></section>
+      <section class="section" id="s-results"></section>
+      <section class="section" id="s-lb"></section>
       <section class="section" id="s-settings"></section>
-
-      <section class="section" id="s-grading"><div class="panel"><div class="panel-h"><h3>Grade bands</h3></div>
-        <p style="margin-bottom:10px;font-size:.84rem">A student's percentage gets the first band whose minimum it reaches. Keep one band with minimum 0.</p>
-        <div id="bands"></div><div class="wrapb"><button class="btn ghost sm" id="addBand"><span data-i="plus"></span>Add band</button><button class="btn sm" id="saveBands">Save grading</button><button class="btn ghost sm" id="resetBands">Reset to default</button></div></div></section>
     </div>
   </div>
 </div>
 <div id="modal" class="modal hide"><div class="mbox" id="mbox"></div></div>
-<script type="module">
-import { auth, db, API_URL, TRACKS, toast, confirmBox, esc, APP_NAME, ic, hydrate, appearanceHTML, hideSplash, openModal, consumeDrop, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, DEFAULT_BANDS, loadBands, loadSubjects, subjectsFor, DEFAULT_SUBJECTS , askSignOut } from "./app.js";
-import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, orderBy, limit, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-const $ = (i) => document.getElementById(i);
-let exams = [], users = [], results = [], cur = null, qs = [], anns = [], bands = [], classes = [], counts = {}, subj = {}, lbScope = "day", closeSb, curTab = "dash";
-document.title = "Admin · " + APP_NAME; $("bn").textContent = APP_NAME;
-const ITEMS = [{ label: "Overview" }, { k: "dash", t: "Overview", icon: "home" }, { label: "Manage" }, { k: "ann", t: "Announcements", icon: "bell" }, { k: "classes", t: "Classes", icon: "users" },
-  { k: "subjects", t: "Subjects", icon: "book" }, { k: "exams", t: "Exams", icon: "exam" }, { k: "students", t: "Students", icon: "users" }, { label: "Insights" }, { k: "results", t: "Results", icon: "chart" }, { k: "lb", t: "Leaderboard", icon: "trophy" }, { k: "grading", t: "Grading", icon: "sliders" }, { label: "Account" }, { k: "settings", t: "Settings", icon: "gear" }];
-const TITLES = { dash: ["Overview", "Platform summary"], ann: ["Announcements", "Post news to students"], classes: ["Classes", "Create, fill and manage classes"], subjects: ["Subjects", "Standard subjects per category"],
-  exams: ["Exams", "Create exams and questions"], students: ["Students", "Accounts and classes"], results: ["Results", "Every exam attempt"], lb: ["Leaderboard", "Who is on top"], grading: ["Grading", "Grade bands for every result"], settings: ["Settings", "Appearance and account"] };
-const ready = hideSplash;
-
-onAuthStateChanged(auth, async (u) => {
-  if (!u) { try { localStorage.removeItem("jp_admin_in"); } catch (e) {} return location.replace("admin-login.html"); }
-  let ok = false; try { ok = (await getDoc(doc(db, "admins", u.uid))).exists(); } catch (e) {}
-  if (!ok) { ready(); $("deny").classList.remove("hide"); $("uid").value = u.uid; return; }
-  try { localStorage.setItem("jp_admin_in", "1"); } catch (e) {}
-  $("shell").classList.remove("hide"); $("un").textContent = u.email; closeSb = wireSidebar(); buildNav($("nav"), ITEMS, go); ready();
-  await loadAll(); go(new URLSearchParams(location.search).get("tab") || "dash", "init");
-});
-$("back").onclick = $("out").onclick = () => askSignOut(() => signOut(auth));
-$("reload").onclick = async () => { await loadAll(); go(curTab); toast("Reloaded"); };
-window.addEventListener("popstate", (e) => { const st = e.state || {}; if (!$("shell") || $("shell").classList.contains("hide")) return; if (st.mgr) { if (!cur || cur.id !== st.mgr) openMgr(st.mgr, true); } else go(st.tab || "dash", "pop"); });
-function go(k, mode) {
-  if (!TITLES[k]) k = "dash"; const prev = curTab; curTab = k;
-  document.querySelectorAll(".section").forEach((s) => s.classList.toggle("active", s.id === "s-" + k));
-  $("tt").textContent = TITLES[k][0]; $("ts").textContent = TITLES[k][1]; markActive($("nav"), k); closeSb && closeSb();
-  if (mode === "init") history.replaceState({ tab: k }, "", "?tab=" + k); else if (!mode) { const rep = consumeDrop(); if (k !== prev || rep || (history.state && history.state.mgr)) history[rep ? "replaceState" : "pushState"]({ tab: k }, "", "?tab=" + k); }
-  ({ dash: renderDash, ann: renderAnns, classes: renderClasses, subjects: renderSubjects, exams: renderExams, students: renderStudents, results: renderResults, lb: renderLb, grading: renderGrading, settings: renderSettings })[k]();
-  $("content").scrollTop = 0;
-}
-async function loadAll() {
-  const g = async (q) => { try { return (await getDocs(q)).docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { console.warn(e); return []; } };
-  [users, exams, results, anns, classes] = await Promise.all([g(collection(db, "users")), g(query(collection(db, "exams"), orderBy("createdAt", "desc"))),
-    g(query(collection(db, "results"), orderBy("createdAt", "desc"), limit(500))), g(query(collection(db, "announcements"), orderBy("createdAt", "desc"))), g(collection(db, "classes"))]);
-  [bands, subj] = await Promise.all([loadBands(), loadSubjects()]);
-  counts = {}; users.forEach((u) => { if (u.classId) counts[u.classId] = (counts[u.classId] || 0) + 1; });
-  $("ck").innerHTML = Object.entries(TRACKS).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join("");
-}
-
-/* ---------- overview ---------- */
-async function renderDash() {
-  const today = dayKey(), todayN = results.filter((r) => r.createdAt && r.createdAt.toDate && dayKey(r.createdAt.toDate()) === today).length;
-  const avg = results.length ? Math.round(results.reduce((a, r) => a + (r.pct || 0), 0) / results.length) : 0;
-  $("s-dash").innerHTML = `<div class="hero"><h2>Admin dashboard</h2><p>${esc(APP_NAME)} · ${users.length} student${users.length === 1 ? "" : "s"} · ${classes.length} class${classes.length === 1 ? "" : "es"}</p></div>
-    <div class="stats"><div class="stat"><div class="stat-ic">${ic("users")}</div><div class="stat-num">${users.length}</div><div class="stat-label">Students</div></div>
-      <div class="stat"><div class="stat-ic">${ic("school")}</div><div class="stat-num">${classes.length}</div><div class="stat-label">Classes (${classes.filter((c) => c.full).length} full)</div></div>
-      <div class="stat"><div class="stat-ic">${ic("exam")}</div><div class="stat-num">${exams.filter((e) => e.published).length}<small style="font-size:.9rem;color:var(--muted)"> / ${exams.length}</small></div><div class="stat-label">Exams published</div></div>
-      <div class="stat"><div class="stat-ic">${ic("bolt")}</div><div class="stat-num">${todayN}</div><div class="stat-label">Attempts today</div></div>
-      <div class="stat"><div class="stat-ic">${ic("target")}</div><div class="stat-num">${avg}%</div><div class="stat-label">Average score</div></div></div>
-    <div class="cols"><div class="panel"><div class="panel-h"><h3>${ic("trophy")}Top today</h3></div><div id="dLb"><p class="empty">Loading…</p></div></div>
-      <div class="panel"><div class="panel-h"><h3>Latest results</h3></div>${results.slice(0, 5).map((r) => `<div class="item"><div class="row sp"><b>${esc(r.username ? "@" + r.username : r.name || r.email)}</b><span class="tag ${r.pct >= 50 ? "ok" : "err"}">${esc(r.grade)}</span></div><small>${esc(r.title)} · ${r.pct}% · ${fmtDate(r.createdAt)}</small></div>`).join("") || '<p class="empty">No results yet.</p>'}</div></div>`;
-  try { $("dLb").innerHTML = boardHTML(await getBoard("day"), "", 5); } catch (e) { $("dLb").innerHTML = '<p class="empty">Could not load.</p>'; }
-}
-
-/* ---------- announcements ---------- */
-function renderSettings() {
-  $("s-settings").innerHTML = appearanceHTML() + `<div class="panel"><div class="panel-h"><h3>${ic("shield")}Account</h3></div><p style="font-size:.86rem;margin-bottom:12px">Signed in as <b>${esc(auth.currentUser?.email || "")}</b></p><button class="btn ghost full" id="out3">${ic("logout")}Sign out</button></div>`;
-  hydrate($("s-settings")); $("out3").onclick = () => askSignOut(() => signOut(auth));
-}
-function renderAnns() {
-  $("alist").innerHTML = anns.length ? anns.map((a) => `<div class="item gold"><div class="row sp"><b>${esc(a.title)}</b><span class="tag">${a.audience === "all" ? "Everyone" : TRACKS[a.audience].label}</span></div><p style="margin:4px 0;color:var(--text);font-size:.88rem">${esc(a.body)}</p>
-    <div class="row sp"><small>${fmtDate(a.createdAt)}</small><button class="btn red sm" data-d="${a.id}">Delete</button></div></div>`).join("") : '<p class="empty">None yet.</p>';
-  $("alist").querySelectorAll("[data-d]").forEach((b) => (b.onclick = async () => { if (!(await confirmBox({ title: "Delete announcement?", message: "Students will no longer see it.", confirmText: "Delete", danger: true }))) return; await deleteDoc(doc(db, "announcements", b.dataset.d)); await loadAll(); renderAnns(); }));
-}
-$("post").onclick = async () => {
-  const title = $("at").value.trim(), body = $("ab").value.trim(); if (!title || !body) return toast("Add a title and message", true);
-  await addDoc(collection(db, "announcements"), { title, body, audience: $("aa").value, createdAt: serverTimestamp() });
-  $("at").value = $("ab").value = ""; toast("Posted"); await loadAll(); renderAnns();
-};
-
-/* ---------- classes ---------- */
-function renderClasses() {
-  $("clist").innerHTML = classes.length ? classes.map((c) => `<div class="item"><div class="row sp"><b>${esc(c.name)}</b><span class="tag ${c.full ? "err" : "ok"}">${c.full ? "Full" : "Open"}</span></div>
-    <small>${TRACKS[c.track] ? TRACKS[c.track].label : ""} · ${counts[c.id] || 0} student${(counts[c.id] || 0) === 1 ? "" : "s"}</small>
-    <div class="wrapb"><button class="btn sm ${c.full ? "gold" : ""}" data-f="${c.id}">${c.full ? "Reopen class" : "Mark as full"}</button><button class="btn ghost sm" data-v="${c.id}">Students</button><button class="btn red sm" data-x="${c.id}">Delete</button></div></div>`).join("") : '<p class="empty">No classes yet. Create one above.</p>';
-  $("clist").querySelectorAll("[data-f]").forEach((b) => (b.onclick = async () => { const c = classes.find((x) => x.id === b.dataset.f); await updateDoc(doc(db, "classes", c.id), { full: !c.full }); c.full = !c.full; toast(c.full ? "Marked as full" : "Class reopened"); renderClasses(); }));
-  $("clist").querySelectorAll("[data-x]").forEach((b) => (b.onclick = async () => { const id = b.dataset.x; if (counts[id]) return toast("Move the students out first, then delete.", true);
-    if (!(await confirmBox({ title: "Delete class?", message: "The class will be removed. Students in it will need a new class.", confirmText: "Delete", danger: true }))) return; await deleteDoc(doc(db, "classes", id)); await loadAll(); renderClasses(); }));
-  $("clist").querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { const c = classes.find((x) => x.id === b.dataset.v), m = users.filter((u) => u.classId === c.id);
-    $("mbox").innerHTML = `<div class="row sp"><h3>${esc(c.name)}</h3><button class="btn ghost sm" id="mx">Close</button></div><p>${m.length} student(s)</p>` + (m.map((u) => `<div class="rev"><b>@${esc(u.username || "?")}</b> · ${esc(u.name)}</div>`).join("") || '<p class="empty">Nobody yet.</p>');
-    openModal(); }));
-}
-$("cmk").onclick = async () => {
-  const name = $("cn").value.trim(); if (!name) return toast("Type a class name", true);
-  await addDoc(collection(db, "classes"), { name, track: $("ck").value, full: false, createdAt: serverTimestamp() });
-  $("cn").value = ""; toast("Class created"); await loadAll(); renderClasses();
-};
-
-
-/* ---------- subjects ---------- */
-const GROUPS = [["all", "Common (every class)", "bulb"], ["science", "Science", "flask"], ["arts", "Arts", "book"], ["commercial", "Commercial", "trend"]];
-function renderSubjects() {
-  $("subjBox").innerHTML = GROUPS.map(([k, t, gi]) => `<div style="margin-bottom:16px"><label class="l">${ic(gi)}${t}</label><div class="streakrow" style="margin:0 0 8px">${(subj[k] || []).map((s, i) => `<span class="tag">${esc(s)} <a href="#" data-k="${k}" data-i="${i}" style="color:var(--err);text-decoration:none">${ic("x")}</a></span>`).join("") || '<span class="empty">None</span>'}</div>
-    <div class="row"><input id="sn-${k}" placeholder="Add a subject" style="margin:0"><button class="btn ghost sm" data-add="${k}">Add</button></div></div>`).join("");
-  $("subjBox").querySelectorAll("[data-i]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); subj[a.dataset.k].splice(+a.dataset.i, 1); renderSubjects(); }));
-  $("subjBox").querySelectorAll("[data-add]").forEach((b) => (b.onclick = () => { const k = b.dataset.add, v = $("sn-" + k).value.trim(); if (!v) return; if (!subj[k].includes(v)) subj[k].push(v); renderSubjects(); }));
-}
-$("saveSubj").onclick = async () => { try { await setDoc(doc(db, "settings", "subjects"), { ...subj, updatedAt: serverTimestamp() }); toast("Subjects saved"); } catch (e) { toast(e.message, true); } };
-
-/* ---------- exams ---------- */
-function fillSubjList() { const k = $("xk").value; $("subjList").innerHTML = (k === "all" ? [...new Set(Object.values(subj).flat())] : subjectsFor(subj, k)).map((s) => `<option value="${esc(s)}">`).join(""); }
-$("xk").onchange = fillSubjList;
-function renderExams() {
-  $("mgr").classList.add("hide"); $("exList").classList.remove("hide"); fillSubjList();
-  $("elist").innerHTML = exams.length ? exams.map((e) => `<div class="item"><div class="row sp"><b>${esc(e.title)}</b><span class="tag ${e.published ? "ok" : "gray"}">${e.published ? "Published" : "Draft"}</span></div>
-    <small>${esc(e.subject)} · ${e.track === "all" ? "All classes" : TRACKS[e.track].label} · ${e.duration} min · ${e.qCount || 0} questions${e.maxAttempts ? " · " + e.maxAttempts + " attempt(s)" : ""}</small>
-    <div class="wrapb"><button class="btn sm" data-m="${e.id}">Questions</button><button class="btn ghost sm" data-p="${e.id}">${e.published ? "Unpublish" : "Publish"}</button><button class="btn red sm" data-x="${e.id}">Delete</button></div></div>`).join("") : '<p class="empty">No exams yet.</p>';
-  $("elist").querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => openMgr(b.dataset.m)));
-  $("elist").querySelectorAll("[data-p]").forEach((b) => (b.onclick = async () => { const e = exams.find((x) => x.id === b.dataset.p);
-    if (!e.published && !(e.qCount > 0)) return toast("Add questions before publishing", true);
-    await updateDoc(doc(db, "exams", e.id), { published: !e.published }); await loadAll(); renderExams(); }));
-  $("elist").querySelectorAll("[data-x]").forEach((b) => (b.onclick = async () => { if (!(await confirmBox({ title: "Delete exam?", message: "The exam and all its questions will be deleted. This cannot be undone.", confirmText: "Delete", danger: true }))) return;
-    const id = b.dataset.x, s = await getDocs(collection(db, "exams", id, "questions")), bt = writeBatch(db);
-    s.docs.forEach((d) => bt.delete(d.ref)); bt.delete(doc(db, "exams", id)); await bt.commit(); await loadAll(); renderExams(); }));
-}
-$("xmk").onclick = async () => {
-  const title = $("xt").value.trim(), subject = $("xs").value.trim(), duration = parseInt($("xd").value, 10), maxAttempts = Math.max(0, parseInt($("xa").value, 10) || 0);
-  if (!title || !subject || !(duration > 0)) return toast("Fill title, subject and duration", true);
-  await addDoc(collection(db, "exams"), { title, subject, track: $("xk").value, duration, maxAttempts, published: false, qCount: 0, createdAt: serverTimestamp() });
-  $("xt").value = $("xs").value = ""; toast("Exam created. Open Questions to add some."); await loadAll(); renderExams();
-};
-function openMgr(id, pop) {
-  if (!pop) history.pushState({ tab: "exams", mgr: id }, "", "?tab=exams");
-  cur = exams.find((e) => e.id === id); $("exList").classList.add("hide"); $("mgr").classList.remove("hide");
-  $("mt").textContent = cur.title; $("mi").textContent = `${cur.subject} · ${cur.track === "all" ? "All classes" : TRACKS[cur.track].label} · ${cur.duration} min`; loadQs();
-}
-$("mback").onclick = async () => { if (history.state && history.state.mgr) history.back(); else { await loadAll(); renderExams(); } };
-async function loadQs() {
-  const s = await getDocs(collection(db, "exams", cur.id, "questions"));
-  qs = s.docs.map((d) => ({ id: d.id, ...d.data() })); $("qcount").textContent = qs.length;
-  $("qlist").innerHTML = qs.length ? qs.map((q, n) => `<div class="item"><div class="row sp" style="align-items:flex-start"><b>${n + 1}. ${esc(q.text)}</b><button class="btn red sm" data-q="${q.id}">Delete</button></div>
-    ${["a", "b", "c", "d"].map((k) => `<div style="font-size:.85rem;margin-top:3px"><span class="inl" style="${k === q.correct ? "color:var(--ok);font-weight:600" : ""}">${k === q.correct ? ic("checkc") : ""}${k.toUpperCase()}. ${esc(q.options[k])}</span></div>`).join("")}${q.explanation ? `<small class="inl">${ic("bulb")} ${esc(q.explanation)}</small>` : ""}</div>`).join("") : '<p class="empty">No questions yet.</p>';
-  $("qlist").querySelectorAll("[data-q]").forEach((b) => (b.onclick = async () => { if (!(await confirmBox({ title: "Delete question?", message: "This question will be removed from the exam.", confirmText: "Delete", danger: true }))) return; await deleteDoc(doc(db, "exams", cur.id, "questions", b.dataset.q)); loadQs(); }));
-  if ((cur.qCount || 0) !== qs.length) { cur.qCount = qs.length; await updateDoc(doc(db, "exams", cur.id), { qCount: qs.length }); }
-}
-$("qadd").onclick = async () => {
-  const text = $("qx").value.trim(), o = { a: $("oa").value.trim(), b: $("ob").value.trim(), c: $("oc").value.trim(), d: $("od").value.trim() };
-  if (!text || Object.values(o).some((v) => !v)) return toast("Fill the question and all four options", true);
-  await addDoc(collection(db, "exams", cur.id, "questions"), { text, options: o, correct: $("qc").value, explanation: $("qe").value.trim(), createdAt: serverTimestamp() });
-  ["qx", "oa", "ob", "oc", "od", "qe"].forEach((i) => ($(i).value = "")); toast("Question added"); loadQs();
-};
-$("gen").onclick = async () => {
-  const topic = $("gt").value.trim(); if (!topic) return toast("Type a topic", true);
-  $("gen").disabled = true; $("gen").textContent = "Generating… please wait";
-  try {
-    const r = await fetch(API_URL + "/api/ai-generate", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (await auth.currentUser.getIdToken()) },
-      body: JSON.stringify({ subject: cur.subject, topic, className: cur.track === "all" ? "" : TRACKS[cur.track].label, difficulty: $("gd").value, count: parseInt($("gc").value, 10) || 5, style: "JAMB UTME style", avoid: qs.slice(0, 40).map((q) => q.text.slice(0, 70)) }) });
-    let j; try { j = await r.json(); } catch (e) { throw new Error("Server did not answer. Check that the server is deployed and GEMINI_API_KEY is set."); }
-    if (!j.ok) throw new Error(j.message || "AI failed");
-    const bt = writeBatch(db);
-    j.questions.forEach((q) => bt.set(doc(collection(db, "exams", cur.id, "questions")), { text: q.questionText, options: q.options, correct: q.correctAnswer, explanation: q.explanation || "", createdAt: serverTimestamp() }));
-    await bt.commit(); toast(j.questions.length + " questions added. Please review them."); loadQs();
-  } catch (e) { toast(e.message, true); }
-  $("gen").disabled = false; $("gen").textContent = "Generate and add";
-};
-
-/* ---------- students ---------- */
-function renderStudents() {
-  const by = {}; classes.forEach((c) => (by[c.id] = counts[c.id] || 0)); const none = users.filter((u) => !u.classId).length;
-  $("cnt").textContent = users.length;
-  $("chips").innerHTML = classes.map((c) => `<span class="tag">${esc(c.name)}: ${by[c.id]}</span>`).join("") + `<span class="tag gray">No class yet: ${none}</span>`;
-  const term = $("ssearch").value.trim().toLowerCase();
-  $("slist").innerHTML = users.filter((u) => !term || ((u.name || "") + " " + (u.username || "") + " " + u.email).toLowerCase().includes(term)).map((u) => `<tr><td><div class="row">${avatar(u.photoURL, u.username || u.name)}<div><b>${u.username ? "@" + esc(u.username) : esc(u.name)}</b><br><small style="color:var(--muted)">${esc(u.name)} · ${esc(u.email)}</small></div></div></td>
-    <td>${u.totalExams || 0}</td><td>${u.totalExams ? Math.round((u.sumPct || 0) / u.totalExams) + "%" : "–"}</td>
-    <td><select data-u="${u.id}"><option value="">— none —</option>${classes.map((c) => `<option value="${c.id}" ${u.classId === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></td></tr>`).join("") || "<tr><td colspan='4'>No students found.</td></tr>";
-  $("slist").querySelectorAll("select").forEach((x) => (x.onchange = async () => {
-    const u = users.find((y) => y.id === x.dataset.u), c = classes.find((y) => y.id === x.value), bt = writeBatch(db);
-    if (u.classId) bt.delete(doc(db, "classes", u.classId, "members", u.id));
-    bt.update(doc(db, "users", u.id), c ? { classId: c.id, className: c.name, track: c.track } : { classId: null, className: "", track: null });
-    if (c) bt.set(doc(db, "classes", c.id, "members", u.id), { username: u.username || "", name: u.name || "", joinedAt: serverTimestamp() });
-    try { await bt.commit(); Object.assign(u, c ? { classId: c.id, className: c.name, track: c.track } : { classId: null, className: "", track: null }); counts = {}; users.forEach((v) => { if (v.classId) counts[v.classId] = (counts[v.classId] || 0) + 1; }); toast("Class updated"); renderStudents(); } catch (e) { toast(e.message, true); }
-  }));
-}
-$("ssearch").oninput = renderStudents;
-
-/* ---------- results ---------- */
-function renderResults() {
-  const f = $("rfilter"), keep = f.value; f.innerHTML = '<option value="">All exams</option>' + exams.map((e) => `<option value="${e.id}" ${e.id === keep ? "selected" : ""}>${esc(e.title)}</option>`).join("");
-  const list = results.filter((r) => !f.value || r.examId === f.value); $("rcnt").textContent = list.length;
-  $("rlist").innerHTML = list.map((r) => `<tr><td>${esc(r.name || r.email)}${r.username ? `<br><small style="color:var(--muted)">@${esc(r.username)}</small>` : ""}</td><td>${esc(r.title)}</td><td>${r.score}/${r.total} (${r.pct}%)</td><td><span class="tag ${r.pct >= 50 ? "ok" : "err"}">${esc(r.grade)}</span></td><td>${fmtDate(r.createdAt)}</td></tr>`).join("") || "<tr><td colspan='5'>No results yet.</td></tr>";
-}
-$("rfilter").onchange = renderResults;
-$("csv").onclick = () => {
-  const f = $("rfilter").value, list = results.filter((r) => !f || r.examId === f); if (!list.length) return toast("Nothing to export", true);
-  const q = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
-  const rows = [["Name", "Username", "Email", "Category", "Exam", "Subject", "Score", "Total", "Percent", "Grade", "Date"]].concat(list.map((r) => [r.name, r.username, r.email, r.track, r.title, r.subject, r.score, r.total, r.pct, r.grade, r.createdAt?.toDate ? r.createdAt.toDate().toISOString().slice(0, 10) : ""]));
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.map((r) => r.map(q).join(",")).join("\n")], { type: "text/csv" })); a.download = "results.csv"; a.click();
-};
-
-/* ---------- leaderboard ---------- */
-async function renderLb() {
-  $("lbTitle").textContent = lbScope === "day" ? "Top students today" : "Top students this week"; $("lbList").innerHTML = '<p class="empty">Loading…</p>';
-  try { $("lbList").innerHTML = boardHTML(await getBoard(lbScope, { track: $("lbClass").value || null }), "", 30); } catch (e) { $("lbList").innerHTML = '<p class="empty">Could not load.</p>'; }
-}
-document.querySelectorAll("#lbScope button").forEach((b) => (b.onclick = () => { lbScope = b.dataset.v; document.querySelectorAll("#lbScope button").forEach((x) => x.classList.toggle("on", x === b)); renderLb(); }));
-$("lbClass").onchange = renderLb;
-
-/* ---------- grading ---------- */
-function renderGrading() {
-  $("bands").innerHTML = bands.map((b, i) => `<div class="row" style="margin-bottom:8px"><input style="width:80px;margin:0" data-f="grade" data-i="${i}" value="${esc(b.grade)}" placeholder="A1"><input style="width:90px;margin:0" type="number" min="0" max="100" data-f="min" data-i="${i}" value="${b.min}" placeholder="min %">
-    <input class="grow" style="margin:0" data-f="remark" data-i="${i}" value="${esc(b.remark)}" placeholder="Remark"><button class="btn red sm" data-r="${i}">${ic("x")}</button></div>`).join("");
-  $("bands").querySelectorAll("input").forEach((x) => (x.oninput = () => { const b = bands[+x.dataset.i]; b[x.dataset.f] = x.dataset.f === "min" ? Number(x.value) : x.value; }));
-  $("bands").querySelectorAll("[data-r]").forEach((x) => (x.onclick = () => { bands.splice(+x.dataset.r, 1); renderGrading(); }));
-}
-$("addBand").onclick = () => { bands.push({ grade: "", min: 0, remark: "" }); renderGrading(); };
-$("resetBands").onclick = () => { bands = DEFAULT_BANDS.map((b) => ({ ...b })); renderGrading(); toast("Defaults loaded. Press Save to keep them."); };
-$("saveBands").onclick = async () => {
-  const clean = bands.map((b) => ({ grade: String(b.grade).trim(), min: Number(b.min), remark: String(b.remark).trim() }));
-  if (!clean.length || clean.some((b) => !b.grade || !(b.min >= 0 && b.min <= 100))) return toast("Every band needs a grade and a minimum between 0 and 100", true);
-  if (!clean.some((b) => b.min === 0)) return toast("One band must have minimum 0", true);
-  if (new Set(clean.map((b) => b.grade)).size !== clean.length) return toast("Each grade name must be different", true);
-  clean.sort((a, b) => b.min - a.min);
-  try { await setDoc(doc(db, "settings", "grading"), { bands: clean, updatedAt: serverTimestamp() }); bands = clean; renderGrading(); toast("Grading saved"); } catch (e) { toast(e.message, true); }
-};
-</script></body></html>
+<script type="module" src="admin.js"></script></body></html>

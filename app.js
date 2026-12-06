@@ -118,7 +118,16 @@ const P = {
   reply: '<path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
-  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.500 6.500l4 4"/>'
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.500 6.500l4 4"/>',
+  chev: '<path d="M6 9l6 6 6-6"/>',
+  upload: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 9"/>',
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  sheet: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5M3 17.500l9 5 9-5"/>',
+  plus2: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>'
 };
 /* ---- back button: overlays (modal, sidebar) close first, then pages step back through history ---- */
 const layers = []; let dropped = false;
@@ -199,19 +208,6 @@ export function wireSidebar() {
   return () => { if (sb.classList.contains("open")) dropLayer(); };
 }
 
-export const DEFAULT_BANDS = [
-  { grade: "A1", min: 80, remark: "Excellent" }, { grade: "B2", min: 70, remark: "Very Good" }, { grade: "B3", min: 65, remark: "Good" },
-  { grade: "C4", min: 60, remark: "Credit" }, { grade: "C5", min: 55, remark: "Credit" }, { grade: "C6", min: 50, remark: "Credit" },
-  { grade: "D7", min: 45, remark: "Pass" }, { grade: "E8", min: 40, remark: "Pass" }, { grade: "F9", min: 0, remark: "Fail" }
-];
-export async function loadBands() {
-  try { const s = await getDoc(doc(db, "settings", "grading"));
-    if (s.exists() && Array.isArray(s.data().bands) && s.data().bands.length) return s.data().bands.map((b) => ({ grade: String(b.grade), min: Number(b.min), remark: String(b.remark || "") })).sort((a, b) => b.min - a.min);
-  } catch (e) {}
-  return DEFAULT_BANDS;
-}
-export function gradeOf(pct, bands) { return bands.find((b) => pct >= b.min) || bands[bands.length - 1]; }
-
 // Leaderboard: scope "day" (today) or "week" (Monday to now). Points = sum of your BEST score per exam per day.
 export async function getBoard(scope, f) {
   f = typeof f === "string" ? { track: f } : f || {};
@@ -223,7 +219,7 @@ export async function getBoard(scope, f) {
   return arr.sort((a, b) => b.points - a.points || b.exams - a.exams || String(a.name).localeCompare(String(b.name)));
 }
 export function boardHTML(list, myUid, max = 20) {
-  if (!list.length) return '<p class="empty">Nobody has taken an exam yet. Be the first on the board!</p>';
+  if (!list.length) return '<p class="empty">No scores yet.</p>';
     return list.slice(0, max).map((e, i) => `<div class="lb ${e.uid === myUid ? "me" : ""}"><div class="rk">${rankSVG(i)}</div>${avatar(e.photoURL, e.name)}
     <div class="grow"><b>${esc(e.name || "Student")}${e.uid === myUid ? " (you)" : ""}</b><br><small style="color:var(--muted)">${esc(e.className || (TRACKS[e.track] ? TRACKS[e.track].label : ""))} · ${e.exams} exam${e.exams === 1 ? "" : "s"}</small></div><div class="pt">${e.points}</div></div>`).join("");
 }
@@ -257,12 +253,48 @@ const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.
 export const canInstall = () => !isApp() && (!!deferred || isIOS());
 export async function runInstall() { if (!deferred) return false; deferred.prompt(); const r = await deferred.userChoice.catch(() => ({})); deferred = null; document.dispatchEvent(new Event("jp-install")); return r.outcome === "accepted"; }
 export function installCardHTML() {
-  if (isApp()) return `<div class="panel"><div class="srow" style="cursor:default"><span class="ic">${ic("checkc")}</span><div class="grow"><b>App installed</b><small>You are using JambPlug as an app.</small></div></div></div>`;
+  if (isApp()) return `<div class="panel"><div class="srow" style="cursor:default"><span class="ic">${ic("checkc")}</span><div class="grow"><b>App installed</b></div></div></div>`;
   const body = deferred ? `<button class="btn full" data-install>${ic("download")}Install app</button>`
-    : isIOS() ? `<p style="font-size:.84rem">Tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>.</p>`
-    : `<p style="font-size:.84rem">Open your browser menu and choose <b>Install app</b> or <b>Add to Home screen</b>.</p>`;
-  return `<div class="panel"><div class="panel-h"><h3>${ic("download")}Install JambPlug</h3></div><p style="font-size:.84rem;margin-bottom:12px">Open it from your home screen like a normal app: full screen, faster to start.</p>${body}</div>`;
+    : isIOS() ? `<p style="font-size:.84rem">Tap <b>Share</b>, then <b>Add to Home Screen</b>.</p>`
+    : `<p style="font-size:.84rem">Browser menu, then <b>Install app</b>.</p>`;
+  return `<div class="panel"><div class="panel-h"><h3>${ic("download")}Install JambPlug</h3></div>${body}</div>`;
 }
 export function bindInstall(root = document) { root.querySelectorAll("[data-install]").forEach((b) => { b.onclick = async () => { await runInstall(); }; }); }
 
-export async function askSignOut(doIt) { if (await confirmBox({ title: "Sign out?", message: "You will need to sign in again to continue.", confirmText: "Sign out", icon: "logout" })) doIt(); }
+export async function askSignOut(doIt) { if (await confirmBox({ title: "Sign out?", confirmText: "Sign out", icon: "logout" })) doIt(); }
+
+/* ---- collapsible panels: fold(id, title, bodyHTML, {icon, sub, open, badge}); clicks are handled for the whole page ---- */
+export function fold(title, body, o = {}) {
+  return `<div class="fold${o.open ? " open" : ""}"><button type="button" class="fold-h" aria-expanded="${!!o.open}">${o.icon ? `<span class="fi">${ic(o.icon)}</span>` : ""}<span class="grow"><b>${title}</b>${o.sub ? `<small>${o.sub}</small>` : ""}</span>${o.badge != null && o.badge !== "" ? `<span class="tag gray">${o.badge}</span>` : ""}<span class="chev">${ic("chev")}</span></button><div class="fold-b"><div><div class="fold-in">${body}</div></div></div></div>`;
+}
+document.addEventListener("click", (e) => { const h = e.target.closest && e.target.closest(".fold-h"); if (!h) return; const f = h.parentElement; f.classList.toggle("open"); h.setAttribute("aria-expanded", f.classList.contains("open")); });
+export function hydrateFolds(root = document) { root.querySelectorAll("[data-fold]").forEach((el) => { if (el.dataset.b) return; el.dataset.b = 1;
+  const t = el.dataset.title || "", ico = el.dataset.icon || "", sub = el.dataset.sub || "", open = el.hasAttribute("data-open"), inner = el.innerHTML;
+  el.className = "fold" + (open ? " open" : ""); el.removeAttribute("data-fold");
+  el.innerHTML = `<button type="button" class="fold-h" aria-expanded="${open}">${ico ? `<span class="fi">${ic(ico)}</span>` : ""}<span class="grow"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="chev">${ic("chev")}</span></button><div class="fold-b"><div><div class="fold-in">${inner}</div></div></div>`; }); }
+
+/* ---- loading overlay: const L = loader("Title", ["Step 1", "Step 2"]); L.step(1, "message"); L.pct(60); L.done(); ---- */
+export function loader(title, steps = []) {
+  let el = document.getElementById("ld"); if (el) el.remove();
+  el = document.createElement("div"); el.id = "ld"; el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite");
+  el.innerHTML = `<div class="ld-card"><div class="ld-stage"><i class="ld-core"></i><i class="ld-dot"></i><i class="ld-dot"></i><i class="ld-dot"></i></div><h3>${esc(title)}</h3><p id="ld-m"></p><div class="ld-bar"><i id="ld-b"></i></div>${steps.length ? `<div class="ld-steps">${steps.map((t) => `<div><i></i>${esc(t)}</div>`).join("")}</div>` : ""}</div>`;
+  document.body.appendChild(el);
+  let cur = 0, p = 4, cap = 90, t; const rows = [...el.querySelectorAll(".ld-steps div")], bar = el.querySelector("#ld-b"), msg = el.querySelector("#ld-m");
+  const paint = () => { bar.style.width = Math.min(100, p) + "%"; rows.forEach((r, i) => { r.className = i < cur ? "ok" : i === cur ? "on" : ""; }); };
+  t = setInterval(() => { if (p < cap) { p += (cap - p) * 0.045; paint(); } }, 400); paint();
+  return {
+    step(i, m) { cur = i; if (m != null) msg.textContent = m; p = Math.max(p, Math.round((i / Math.max(1, steps.length)) * 85) + 4); cap = Math.min(94, p + 22); paint(); },
+    msg(m) { msg.textContent = m; },
+    pct(v) { p = Math.max(p, v); cap = Math.max(cap, Math.min(96, v + 10)); paint(); },
+    done() { clearInterval(t); cur = steps.length; p = 100; paint(); setTimeout(() => el.remove(), 260); },
+    fail() { clearInterval(t); el.remove(); }
+  };
+}
+
+/* ---- spreadsheet (xlsx) support, loaded only when needed ---- */
+let _x; export function loadXLSX() { if (window.XLSX) return Promise.resolve(window.XLSX); if (_x) return _x;
+  return (_x = new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload = () => res(window.XLSX); s.onerror = () => { _x = null; rej(new Error("Could not load the spreadsheet tool. Check your internet.")); }; document.head.appendChild(s); })); }
+export async function saveXLSX(name, sheets) { const X = await loadXLSX(), wb = X.utils.book_new();
+  sheets.forEach(([title, rows]) => { const ws = X.utils.aoa_to_sheet(rows); ws["!cols"] = (rows[0] || []).map((_, c) => ({ wch: Math.min(40, Math.max(8, ...rows.map((r) => String(r[c] ?? "").length)) + 2) })); X.utils.book_append_sheet(wb, ws, title.slice(0, 31)); });
+  X.writeFile(wb, name); }
+export const fmtMarks = (n) => String(Math.round((Number(n) || 0) * 100) / 100);

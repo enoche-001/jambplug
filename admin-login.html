@@ -4,18 +4,17 @@
 <title>Admin sign in</title><link rel="stylesheet" href="portal.css"></head><body>
 <div class="auth" id="lw" style="visibility:hidden">
 <aside class="auth-side"><div class="brand"><span class="m" data-logo></span>JambPlug</div>
-  <div><h2>Run the platform.</h2><p>Manage classes, subjects, exams and grading from one clean dashboard.</p><ul><li><span data-i="school"></span>Classes and student management</li><li><span data-i="exam"></span>Exams, questions and AI generation</li><li><span data-i="chart"></span>Results, leaderboard and CSV export</li></ul></div><small>More than a game. Practise, compete and grow together.</small></aside>
+  <div><h2>Admin</h2><ul><li><span data-i="school"></span>Classes and students</li><li><span data-i="exam"></span>Exams and questions</li><li><span data-i="chart"></span>Results and exports</li></ul></div><small></small></aside>
 <main class="auth-main"><div class="auth-deco"><span class="d1"></span><span class="d2"></span><span class="d3"></span><span class="d4"></span></div><button class="tbtn auth-theme" data-theme-toggle></button>
 <div class="auth-card">
   <div class="auth-logo alt" data-i="shield"></div>
-  <h1>Admin sign in</h1><div class="sub">Staff only</div>
-  <div id="cfgwarn" class="warn hide"><span data-i="info"></span><span>Setup not finished: open <b>firebase-config.js</b> and paste your Firebase details.</span></div>
-  <div id="other" class="warn hide"><span data-i="info"></span><span>You are signed in with a non-admin account. <a href="#" id="so">Sign out</a> and use your admin account.</span></div>
+  <h1>Admin sign in</h1><div class="sub">Sign in</div>
+  <div id="cfgwarn" class="warn hide"><span data-i="info"></span><span>Add your Firebase details in <b>firebase-config.js</b>.</span></div>
+  <div id="other" class="warn hide"><span data-i="info"></span><span>Not an admin account. <a href="#" id="so">Sign out</a></span></div>
   <div class="field " id="f_email"><span data-i="mail"></span><input id="email" type="email" placeholder="Admin email" autocomplete="email"></div>
   <div class="field " id="f_pw"><span data-i="lock"></span><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><button type="button" class="eye" data-eye="pw" aria-label="Show password"></button></div>
   <div style="height:10px"></div>
   <button id="go" class="btn-login"><span>Sign in</span><span class="go" data-i="arrow"></span></button>
-  <p class="auth-switch">Admin accounts are created in Firebase.</p>
 </div></main></div>
 <script type="module">
 import { auth, db, configured, toast } from "./app.js";

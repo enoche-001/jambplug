@@ -1,0 +1,527 @@
+import { auth, db, API_URL, TRACKS, toast, confirmBox, esc, APP_NAME, ic, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, consumeDrop, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, loadSubjects, subjectsFor, askSignOut, fold, loader, saveXLSX, loadXLSX, fmtMarks, liveStreak, badgeSVG, BADGES, skel } from "./app.js";
+import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, orderBy, limit, where, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const $ = (i) => document.getElementById(i);
+let exams = [], users = [], results = [], anns = [], classes = [], counts = {}, subj = {}, lbScope = "day", closeSb, curTab = "dash";
+let cur = null, qs = [], tgt = "", pv = null, pfiles = [], sQuery = "", sClass = "";
+document.title = "Admin · " + APP_NAME; $("bn").textContent = APP_NAME;
+
+const ITEMS = [{ label: "Overview" }, { k: "dash", t: "Overview", icon: "home" }, { label: "Manage" }, { k: "exams", t: "Exams", icon: "exam" }, { k: "questions", t: "Questions", icon: "help" }, { k: "students", t: "Students", icon: "users" },
+  { k: "classes", t: "Classes", icon: "school" }, { k: "subjects", t: "Subjects", icon: "book" }, { k: "ann", t: "Announcements", icon: "bell" }, { label: "Insights" }, { k: "results", t: "Results", icon: "chart" }, { k: "lb", t: "Leaderboard", icon: "trophy" }, { label: "Account" }, { k: "settings", t: "Settings", icon: "gear" }];
+const TITLES = { dash: "Overview", exams: "Exams", questions: "Questions", students: "Students", classes: "Classes", subjects: "Subjects", ann: "Announcements", results: "Results", lb: "Leaderboard", settings: "Settings" };
+
+/* ---------- helpers ---------- */
+const trackName = (t) => (!t || t === "all" ? "All classes" : TRACKS[t] ? TRACKS[t].label : t);
+const subjNames = (e) => (e.grouped ? (e.subjects || []).map((s) => s.name) : [e.subject]);
+const totalOf = (e) => Number(e.totalMarks) || e.qCount || 0;
+const ts = (x) => (x && x.toDate ? x.toDate() : null);
+const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const safe = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { console.warn(e); toast(e.message || "Something went wrong", true); } };
+const markOf = (e, name) => { if (!e.grouped) return totalOf(e); const s = (e.subjects || []).find((x) => x.name === name); return s ? Number(s.marks) || 0 : 0; };
+const countOf = (e, name) => (e.subjCounts && e.subjCounts[name]) || 0;
+const eachMark = (e, name) => { const n = e.grouped ? countOf(e, name) : e.qCount || 0; return n ? fmtMarks(markOf(e, name) / n) : "–"; };
+const examReady = (e) => (e.grouped ? (e.subjects || []).length > 0 && e.subjects.every((s) => countOf(e, s.name) > 0) : (e.qCount || 0) > 0);
+const statusTag = (e) => `<span class="tag ${e.published ? "ok" : "gray"}">${e.published ? "Published" : "Draft"}</span>`;
+const examMeta = (e) => `${e.grouped ? subjNames(e).map(esc).join(" · ") : esc(e.subject)} · ${trackName(e.track)} · ${e.duration} min · ${e.qCount || 0} questions · ${fmtMarks(totalOf(e))} marks${e.maxAttempts ? " · " + e.maxAttempts + " attempt" + (e.maxAttempts > 1 ? "s" : "") : ""}`;
+const empty = (t) => `<p class="empty">${t}</p>`;
+const ready = hideSplash;
+
+/* ---------- sign in + load ---------- */
+onAuthStateChanged(auth, async (u) => {
+  if (!u) { try { localStorage.removeItem("jp_admin_in"); } catch (e) {} return location.replace("admin-login.html"); }
+  let ok = false; try { ok = (await getDoc(doc(db, "admins", u.uid))).exists(); } catch (e) {}
+  if (!ok) { ready(); $("deny").classList.remove("hide"); $("uid").value = u.uid; return; }
+  try { localStorage.setItem("jp_admin_in", "1"); } catch (e) {}
+  $("shell").classList.remove("hide"); $("un").textContent = u.email; closeSb = wireSidebar(); buildNav($("nav"), ITEMS, (k) => go(k)); ready();
+  await loadAll(true); const p = new URLSearchParams(location.search); go(p.get("tab") || "dash", "init");
+});
+$("back").onclick = $("out").onclick = () => askSignOut(() => signOut(auth));
+$("reload").onclick = safe(async () => { await loadAll(true); go(curTab, "pop", cur && cur.id); toast("Reloaded"); });
+window.addEventListener("popstate", (e) => { if ($("shell").classList.contains("hide")) return; const st = e.state || {}; go(st.tab || "dash", "pop", st.ex); });
+
+function go(k, mode, ex) {
+  if (!TITLES[k]) k = "dash"; const prev = curTab, prevEx = prev === "questions" && cur ? cur.id : null; curTab = k;
+  if (k === "questions") { cur = ex ? exams.find((e) => e.id === ex) || null : null; if (!cur || cur.id !== prevEx) { pv = null; pfiles = []; qs = []; tgt = ""; } }
+  document.querySelectorAll(".section").forEach((s) => s.classList.toggle("active", s.id === "s-" + k));
+  $("tt").textContent = TITLES[k]; $("ts").textContent = ""; markActive($("nav"), k); closeSb && closeSb();
+  const st = { tab: k, ex: k === "questions" && cur ? cur.id : null };
+  if (mode === "init") history.replaceState(st, "", "?tab=" + k);
+  else if (!mode) { const rep = consumeDrop(); if (k !== prev || rep || st.ex !== prevEx) history[rep ? "replaceState" : "pushState"](st, "", "?tab=" + k); }
+  ({ dash: renderDash, exams: renderExams, questions: renderQuestions, students: renderStudents, classes: renderClasses, subjects: renderSubjects, ann: renderAnns, results: renderResults, lb: renderLb, settings: renderSettings })[k]();
+  $("content").scrollTop = 0;
+}
+const openQuestions = (id) => go("questions", null, id);
+
+async function loadAll(show) {
+  const L = show ? loader("Loading", ["Students and classes", "Exams", "Results and settings"]) : null; let n = 0;
+  const g = async (q) => { try { return (await getDocs(q)).docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { console.warn(e); return []; } };
+  const step = (v) => { if (L) L.step(++n); return v; };
+  try {
+    [users, classes] = await Promise.all([g(collection(db, "users")), g(collection(db, "classes"))]); step();
+    exams = await g(query(collection(db, "exams"), orderBy("createdAt", "desc"))); step();
+    [results, anns, subj] = await Promise.all([g(query(collection(db, "results"), orderBy("createdAt", "desc"), limit(500))), g(query(collection(db, "announcements"), orderBy("createdAt", "desc"))), loadSubjects()]); step();
+    counts = {}; users.forEach((u) => { if (u.classId) counts[u.classId] = (counts[u.classId] || 0) + 1; });
+  } finally { if (L) L.done(); }
+}
+
+/* ---------- overview ---------- */
+function renderDash() {
+  const today = dayKey(), at = (r) => ts(r.createdAt), todayN = results.filter((r) => at(r) && dayKey(at(r)) === today).length;
+  const avg = results.length ? Math.round(results.reduce((a, r) => a + (r.pct || 0), 0) / results.length) : 0;
+  const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return d; });
+  const per = days.map((d) => results.filter((r) => at(r) && dayKey(at(r)) === dayKey(d)).length), mx = Math.max(1, ...per);
+  const qTotal = exams.reduce((a, e) => a + (e.qCount || 0), 0);
+  $("s-dash").innerHTML = `<div class="hero"><h2>Hello, admin</h2><p>${users.length} student${users.length === 1 ? "" : "s"} · ${exams.length} exam${exams.length === 1 ? "" : "s"} · ${qTotal} question${qTotal === 1 ? "" : "s"}</p></div>
+    <div class="qa"><button data-go="exams"><span class="ic">${ic("plus2")}</span>New exam</button><button data-go="questions"><span class="ic">${ic("help")}</span>Add questions</button><button data-go="students"><span class="ic">${ic("users")}</span>Students</button><button data-go="results"><span class="ic">${ic("chart")}</span>Results</button></div>
+    <div class="stats"><div class="stat"><div class="stat-ic">${ic("users")}</div><div class="stat-num">${users.length}</div><div class="stat-label">Students</div></div>
+      <div class="stat"><div class="stat-ic">${ic("exam")}</div><div class="stat-num">${exams.filter((e) => e.published).length}<small style="font-size:.9rem;color:var(--muted)"> / ${exams.length}</small></div><div class="stat-label">Published</div></div>
+      <div class="stat"><div class="stat-ic">${ic("bolt")}</div><div class="stat-num">${todayN}</div><div class="stat-label">Attempts today</div></div>
+      <div class="stat"><div class="stat-ic">${ic("target")}</div><div class="stat-num">${avg}%</div><div class="stat-label">Average score</div></div></div>
+    <div class="panel"><div class="panel-h"><h3>${ic("chart")}Attempts, last 7 days</h3></div><div class="bars">${days.map((d, i) => `<div class="${i === 6 ? "today" : ""}"><em>${per[i] || ""}</em><i style="height:${Math.round((per[i] / mx) * 78)}px"></i><small>${d.toLocaleDateString(undefined, { weekday: "short" }).slice(0, 3)}</small></div>`).join("")}</div></div>
+    <div class="cols"><div class="panel"><div class="panel-h"><h3>${ic("trophy")}Top today</h3></div><div id="dLb">${skel(3)}</div></div>
+      <div class="panel"><div class="panel-h"><h3>Latest results</h3></div>${results.slice(0, 5).map((r) => `<div class="item"><div class="row sp"><b>${esc(r.username ? "@" + r.username : r.name || r.email)}</b><span class="tag ${r.pct >= 50 ? "ok" : "err"}">${r.pct}%</span></div><small>${esc(r.title)} · ${fmtMarks(r.score)}/${fmtMarks(r.total)} · ${fmtDate(r.createdAt)}</small></div>`).join("") || empty("No results yet.")}</div></div>`;
+  $("s-dash").querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go)));
+  getBoard("day").then((b) => { if ($("dLb")) $("dLb").innerHTML = boardHTML(b, "", 5); }).catch(() => { if ($("dLb")) $("dLb").innerHTML = empty("Could not load."); });
+}
+
+/* ---------- exams ---------- */
+const splitMarks = (t, n) => { const base = Math.floor((t / n) * 100) / 100, a = Array(n).fill(base); a[0] = Math.round((t - base * (n - 1)) * 100) / 100; return a; };
+const sumMarks = (subs) => Math.round(subs.reduce((a, s) => a + (Number(s.marks) || 0), 0) * 100) / 100;
+
+// One form for both "create" and "edit". onSave(data) gets the finished exam fields.
+function mountExamForm(box, ex, onSave, label) {
+  const edit = !!ex; let grouped = edit ? !!ex.grouped : false, total = edit ? Number(ex.totalMarks) || ex.qCount || 100 : 100;
+  let subs = edit && ex.grouped ? (ex.subjects || []).map((s) => ({ name: s.name, marks: Number(s.marks) || 0 })) : [];
+  const locked = (edit && ex.subjCounts) || {}, dl = "dl" + Math.random().toString(36).slice(2, 7);
+  box.innerHTML = `<label class="l">Title</label><input data-f="title" value="${esc(edit ? ex.title : "")}" maxlength="80">
+    ${edit ? "" : `<div class="seg3" data-f="mode"><button type="button" data-m="single" class="on">One subject</button><button type="button" data-m="group">Grouped (JAMB style)</button></div>`}
+    <div data-f="single"><label class="l">Subject</label><input data-f="subject" list="${dl}" value="${esc(edit && !ex.grouped ? ex.subject : "")}" maxlength="60"><datalist id="${dl}"></datalist></div>
+    <div data-f="group" class="hide"><label class="l">Subjects and their marks</label><div data-f="subs"></div>
+      <div class="row" style="gap:8px"><input data-f="newsub" list="${dl}" placeholder="Add subject" style="margin:0" maxlength="60"><button type="button" class="btn ghost sm" data-f="addsub">Add</button></div><div class="drop" data-f="sugg" style="margin-top:10px"></div></div>
+    <div class="cols"><div><label class="l">Category</label><select data-f="track"><option value="all">All classes</option>${Object.entries(TRACKS).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join("")}</select></div>
+      <div><label class="l">Total marks</label><input data-f="total" type="number" min="1" max="10000" step="any" value="${total}"></div></div>
+    <div class="cols"><div><label class="l">Minutes</label><input data-f="dur" type="number" min="1" max="360" value="${edit ? ex.duration : 30}"></div>
+      <div><label class="l">Attempts (0 = unlimited)</label><input data-f="att" type="number" min="0" max="99" value="${edit ? ex.maxAttempts || 0 : 0}"></div></div>
+    <button type="button" class="btn full" data-f="save">${label}</button>`;
+  const q = (n) => box.querySelector('[data-f="' + n + '"]');
+  q("track").value = edit ? ex.track || "all" : "all";
+  const pool = () => { const k = q("track").value; return (k === "all" ? [...new Set(Object.values(subj).flat())] : subjectsFor(subj, k)); };
+  const paint = () => {
+    q("single").classList.toggle("hide", grouped); q("group").classList.toggle("hide", !grouped);
+    box.querySelector("#" + dl).innerHTML = pool().map((s) => `<option value="${esc(s)}">`).join("");
+    q("subs").innerHTML = subs.length ? subs.map((s, i) => `<div class="subrow"><b>${esc(s.name)}</b><input type="number" min="0.01" step="any" data-sm="${i}" value="${s.marks}" aria-label="Marks for ${esc(s.name)}">${locked[s.name] ? "" : `<button type="button" class="btn red sm" data-rm="${i}" aria-label="Remove">${ic("x")}</button>`}</div>`).join("") : empty("No subject yet.");
+    q("sugg").innerHTML = pool().filter((s) => !subs.some((x) => x.name === s)).map((s) => `<button type="button" class="fchip" data-sg="${esc(s)}">${ic("plus")}<span>${esc(s)}</span></button>`).join("");
+    q("total").value = total;
+    q("subs").querySelectorAll("[data-sm]").forEach((x) => (x.oninput = () => { subs[+x.dataset.sm].marks = Number(x.value) || 0; total = sumMarks(subs); q("total").value = total; }));
+    q("subs").querySelectorAll("[data-rm]").forEach((x) => (x.onclick = () => { subs.splice(+x.dataset.rm, 1); total = sumMarks(subs); paint(); }));
+    q("sugg").querySelectorAll("[data-sg]").forEach((x) => (x.onclick = () => addSub(x.dataset.sg)));
+  };
+  const addSub = (name) => { name = String(name || "").trim(); if (!name) return; if (subs.some((s) => s.name.toLowerCase() === name.toLowerCase())) return toast("Already added", true);
+    subs.push({ name, marks: subs.length ? subs[0].marks : 100 }); total = sumMarks(subs); q("newsub").value = ""; paint(); };
+  q("addsub").onclick = () => addSub(q("newsub").value); q("newsub").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); addSub(q("newsub").value); } };
+  q("track").onchange = paint;
+  q("total").oninput = () => { total = Number(q("total").value) || 0; if (grouped && subs.length && total > 0) { splitMarks(total, subs.length).forEach((m, i) => (subs[i].marks = m)); q("subs").querySelectorAll("[data-sm]").forEach((x, i) => (x.value = subs[i].marks)); } };
+  if (q("mode")) q("mode").querySelectorAll("button").forEach((b) => (b.onclick = () => { grouped = b.dataset.m === "group"; q("mode").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    if (grouped && !subs.length) { const first = (subj.all || [])[0]; if (first) { subs.push({ name: first, marks: 100 }); total = 100; } } paint(); }));
+  if (edit && ex.grouped) grouped = true;
+  q("save").onclick = safe(async () => {
+    const title = q("title").value.trim(), duration = parseInt(q("dur").value, 10), maxAttempts = Math.max(0, parseInt(q("att").value, 10) || 0), tm = grouped ? sumMarks(subs) : Number(q("total").value);
+    if (!title) return toast("Add a title", true);
+    if (!(duration >= 1 && duration <= 360)) return toast("Minutes must be 1 to 360", true);
+    if (!(tm > 0 && tm <= 10000)) return toast("Total marks must be more than 0", true);
+    let data = { title, track: q("track").value, duration, maxAttempts, totalMarks: tm, grouped };
+    if (grouped) { if (subs.length < 2) return toast("Add at least 2 subjects", true); if (subs.some((s) => !(s.marks > 0))) return toast("Every subject needs marks", true); data.subjects = subs.map((s) => ({ name: s.name, marks: Number(s.marks) })); data.subject = subs.map((s) => s.name).join(" · "); }
+    else { const s = q("subject").value.trim(); if (!s) return toast("Add a subject", true); data.subject = s; data.subjects = []; }
+    q("save").disabled = true; try { await onSave(data); } finally { q("save").disabled = false; }
+  });
+  paint();
+}
+
+function renderExams() {
+  $("s-exams").innerHTML = fold("New exam", '<div id="exForm"></div>', { icon: "plus2", open: !exams.length }) + `<div class="panel-h" style="margin:14px 2px 10px"><h3>All exams</h3><span class="tag gray">${exams.length}</span></div><div id="elist"></div>`;
+  mountExamForm($("exForm"), null, async (data) => {
+    const L = loader("Creating exam"); try { await addDoc(collection(db, "exams"), { ...data, published: false, qCount: 0, subjCounts: {}, createdAt: serverTimestamp() }); await loadAll(); L.done(); }
+    catch (e) { L.fail(); throw e; }
+    toast("Exam created"); renderExams();
+  }, "Create exam");
+  $("elist").innerHTML = exams.length ? exams.map((e) => `<div class="item"><div class="row sp"><b>${esc(e.title)}</b>${statusTag(e)}</div><small>${examMeta(e)}</small>
+    <div class="wrapb"><button class="btn sm" data-m="${e.id}">${ic("plus")}Questions</button><button class="btn ghost sm" data-e="${e.id}">${ic("edit")}Edit</button><button class="btn ghost sm" data-p="${e.id}">${e.published ? "Unpublish" : "Publish"}</button><button class="btn red sm" data-x="${e.id}">${ic("trash")}</button></div></div>`).join("") : empty("No exams yet.");
+  $("elist").querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => openQuestions(b.dataset.m)));
+  $("elist").querySelectorAll("[data-e]").forEach((b) => (b.onclick = () => editExam(exams.find((x) => x.id === b.dataset.e))));
+  $("elist").querySelectorAll("[data-p]").forEach((b) => (b.onclick = safe(async () => { const e = exams.find((x) => x.id === b.dataset.p);
+    if (!e.published && !examReady(e)) return toast(e.grouped ? "Every subject needs at least one question" : "Add questions first", true);
+    await updateDoc(doc(db, "exams", e.id), { published: !e.published }); e.published = !e.published; toast(e.published ? "Published" : "Unpublished"); renderExams(); })));
+  $("elist").querySelectorAll("[data-x]").forEach((b) => (b.onclick = safe(async () => { const e = exams.find((x) => x.id === b.dataset.x);
+    if (!(await confirmBox({ title: "Delete this exam?", message: e.title + " and its questions.", confirmText: "Delete", danger: true }))) return;
+    const L = loader("Deleting exam", ["Questions", "Exam"]); try { const s = await getDocs(collection(db, "exams", e.id, "questions")); L.step(1);
+      for (let i = 0; i < s.docs.length; i += 400) { const bt = writeBatch(db); s.docs.slice(i, i + 400).forEach((d) => bt.delete(d.ref)); await bt.commit(); }
+      await deleteDoc(doc(db, "exams", e.id)); await loadAll(); L.done(); } catch (er) { L.fail(); throw er; } renderExams(); })));
+}
+function editExam(e) {
+  $("mbox").innerHTML = `<div class="row sp" style="margin-bottom:12px"><h3>Edit exam</h3><button class="btn ghost sm" id="mx">Close</button></div><div id="edForm"></div>`;
+  openModal();
+  mountExamForm($("edForm"), e, async (data) => { await updateDoc(doc(db, "exams", e.id), data); Object.assign(e, data); if (cur && cur.id === e.id) cur = e; closeLayer(); toast("Saved"); go(curTab, "pop", cur && cur.id); }, "Save changes");
+}
+
+/* ---------- questions ---------- */
+const okSvg = (s) => typeof s === "string" && /^<svg[\s>]/i.test(s.trim()) && !/<\s*(script|style|foreignObject|image|use|a|iframe)\b|\son\w+\s*=|javascript:|href\s*=|xlink/i.test(s);
+const ordKey = (q) => q.ord || (q.createdAt && q.createdAt.seconds ? q.createdAt.seconds * 1000 : 9e15);
+const LET = ["a", "b", "c", "d"];
+
+function renderQuestions() {
+  if (cur) return renderWs();
+  $("s-questions").innerHTML = exams.length ? `<div class="xgrid">${exams.map((e) => `<button class="xcard" data-x="${e.id}"><div class="row sp"><b>${esc(e.title)}</b>${statusTag(e)}</div><small>${e.grouped ? subjNames(e).map(esc).join(" · ") : esc(e.subject)}</small>
+      <div class="row sp"><small>${e.qCount || 0} questions · ${fmtMarks(totalOf(e))} marks</small><span style="color:var(--primary)">${ic("arrow")}</span></div></button>`).join("")}</div>`
+    : `<div class="panel"><p class="empty">No exams yet.</p><button class="btn" id="goNew">${ic("plus")}Create an exam</button></div>`;
+  $("s-questions").querySelectorAll("[data-x]").forEach((b) => (b.onclick = () => openQuestions(b.dataset.x)));
+  if ($("goNew")) $("goNew").onclick = () => go("exams");
+}
+
+async function renderWs() {
+  const e = cur, g = e.grouped; tgt = g ? (subjNames(e).includes(tgt) ? tgt : subjNames(e)[0]) : e.subject;
+  $("s-questions").innerHTML = `<button class="btn ghost sm" id="qback" style="margin-bottom:12px">${ic("back")}Exams</button><div class="panel" id="wsSum"></div>${g ? '<div class="tabs sub" id="wsTabs"></div>' : ""}<div id="wsPv"></div>
+    ${fold("Add one question", toolAdd(), { icon: "plus2" })}
+    ${fold("Generate with AI", toolAI(), { icon: "sparkles", sub: "From a topic" })}
+    ${fold("Pictures or PDF", toolFile(), { icon: "camera", sub: "Snap or upload, AI makes the questions" })}
+    ${fold("Bulk import", toolBulk(), { icon: "upload", sub: "Paste text, CSV or Excel" })}
+    <div id="wsList">${skel(4)}</div>`;
+  $("qback").onclick = () => (history.state && history.state.ex ? history.back() : go("questions"));
+  wireAdd(); wireAI(); wireFile(); wireBulk(); paintSum(); paintTabs(); paintPv();
+  try { await reloadQs(true); } catch (er) { $("wsList").innerHTML = empty("Could not load questions."); return; }
+  if (cur !== e) return; paintSum(); paintTabs(); paintList();
+}
+async function reloadQs(sync) {
+  const s = await getDocs(collection(db, "exams", cur.id, "questions"));
+  qs = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ordKey(a) - ordKey(b));
+  const sc = {}; qs.forEach((q) => { const k = cur.grouped ? q.subject : cur.subject; if (k) sc[k] = (sc[k] || 0) + 1; });
+  if (sync && (cur.qCount !== qs.length || JSON.stringify(cur.subjCounts || {}) !== JSON.stringify(sc))) { await updateDoc(doc(db, "exams", cur.id), { qCount: qs.length, subjCounts: sc }); cur.qCount = qs.length; cur.subjCounts = sc; }
+}
+function paintSum() {
+  const e = cur, g = e.grouped; if (!$("wsSum")) return;
+  $("wsSum").innerHTML = `<div class="row sp"><h3 style="font-size:1.02rem">${esc(e.title)}</h3>${statusTag(e)}</div><p style="font-size:.82rem;margin-top:4px">${e.qCount || 0} question${e.qCount === 1 ? "" : "s"} · ${fmtMarks(totalOf(e))} marks${g ? "" : " · " + eachMark(e, e.subject) + " each"} · ${e.duration} min</p>
+    ${g ? `<div class="bk">${subjNames(e).map((n) => `<div><span>${esc(n)}</span><span>${countOf(e, n)} q · ${fmtMarks(markOf(e, n))} marks · ${eachMark(e, n)} each</span></div>`).join("")}</div>` : ""}`;
+}
+function paintTabs() {
+  const box = $("wsTabs"); if (!box) return;
+  box.innerHTML = subjNames(cur).map((n) => `<button data-s="${esc(n)}" class="${n === tgt ? "on" : ""}">${esc(n)} <span style="opacity:.7">${countOf(cur, n)}</span></button>`).join("");
+  box.querySelectorAll("button").forEach((b) => (b.onclick = () => { tgt = b.dataset.s; paintTabs(); paintList(); }));
+}
+function paintList() {
+  const box = $("wsList"); if (!box) return; const g = cur.grouped, list = g ? qs.filter((q) => q.subject === tgt) : qs;
+  box.innerHTML = `<div class="panel-h" style="margin:14px 2px 10px"><h3>${g ? esc(tgt) : "Questions"}</h3><span class="tag gray">${list.length}</span></div>` + (list.length ? list.map((q, n) => `<div class="qrow" data-q="${q.id}"><div class="qrow-h"><span class="n">${n + 1}</span><span class="t">${esc(q.text)}</span><span class="tag ok">${String(q.correct).toUpperCase()}</span></div>
+    <div class="qrow-b">${okSvg(q.diagramSvg) ? q.diagramSvg.replace("<svg", '<svg class="dg"') : ""}${LET.map((k) => `<div class="o ${k === q.correct ? "c" : ""}">${k.toUpperCase()}. ${esc(q.options[k])}</div>`).join("")}${q.explanation ? `<div class="o inl">${ic("bulb")} ${esc(q.explanation)}</div>` : ""}
+      <div class="wrapb"><button class="btn ghost sm" data-ed="${q.id}">${ic("edit")}Edit</button><button class="btn red sm" data-dl="${q.id}">${ic("trash")}</button></div></div></div>`).join("") : empty("Nothing here yet."));
+  box.querySelectorAll(".qrow-h").forEach((h) => (h.onclick = () => h.parentElement.classList.toggle("open")));
+  box.querySelectorAll("[data-ed]").forEach((b) => (b.onclick = () => editQ(qs.find((x) => x.id === b.dataset.ed))));
+  box.querySelectorAll("[data-dl]").forEach((b) => (b.onclick = safe(async () => { if (!(await confirmBox({ title: "Delete question?", confirmText: "Delete", danger: true }))) return;
+    const L = loader("Deleting"); try { await deleteDoc(doc(db, "exams", cur.id, "questions", b.dataset.dl)); await reloadQs(true); L.done(); } catch (e) { L.fail(); throw e; } paintSum(); paintTabs(); paintList(); })));
+}
+function editQ(q) {
+  const g = cur.grouped;
+  $("mbox").innerHTML = `<div class="row sp" style="margin-bottom:12px"><h3>Edit question</h3><button class="btn ghost sm" id="mx">Close</button></div>
+    <textarea id="eq" rows="3">${esc(q.text)}</textarea>${LET.map((k) => `<input id="eo-${k}" value="${esc(q.options[k])}" aria-label="Option ${k.toUpperCase()}">`).join("")}
+    <div class="cols"><select id="ec">${LET.map((k) => `<option value="${k}" ${q.correct === k ? "selected" : ""}>Answer: ${k.toUpperCase()}</option>`).join("")}</select>
+    ${g ? `<select id="es">${subjNames(cur).map((n) => `<option ${q.subject === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>` : "<span></span>"}</div>
+    <input id="ee" value="${esc(q.explanation || "")}" placeholder="Explanation"><button class="btn full" id="esv">Save</button>`;
+  openModal();
+  $("esv").onclick = safe(async () => {
+    const text = $("eq").value.trim(), o = {}; LET.forEach((k) => (o[k] = $("eo-" + k).value.trim()));
+    if (!text || Object.values(o).some((v) => !v)) return toast("Fill the question and four options", true);
+    const L = loader("Saving"); try { await updateDoc(doc(db, "exams", cur.id, "questions", q.id), { text, options: o, correct: $("ec").value, explanation: $("ee").value.trim(), subject: g ? $("es").value : cur.subject }); await reloadQs(true); L.done(); } catch (e) { L.fail(); throw e; }
+    closeLayer(); toast("Saved"); paintSum(); paintTabs(); paintList();
+  });
+}
+
+/* ----- preview (review before anything is saved) ----- */
+function setPreview(items, source, errors = []) {
+  const seen = new Set(qs.map((q) => norm(q.text))), out = []; let dups = 0;
+  items.forEach((it) => { const k = norm(it.text); if (!k || seen.has(k)) { dups++; return; } seen.add(k); out.push({ ...it, subject: cur.grouped ? it.subject || tgt : cur.subject }); });
+  pv = out.length ? { source, items: out, errors, dups } : null; paintPv();
+  if (!out.length) toast(dups ? "Already in this exam" : "No questions found", true); else $("wsPv").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function paintPv() {
+  const box = $("wsPv"); if (!box) return; if (!pv) { box.innerHTML = ""; return; }
+  const g = cur.grouped, names = subjNames(cur), guess = pv.items.filter((i) => i.guess).length, n = pv.items.length;
+  box.innerHTML = `<div class="panel"><div class="panel-h"><h3>${ic("checkc")}Review ${n} question${n === 1 ? "" : "s"}</h3><button class="btn ghost sm" id="pvX">Discard</button></div>
+    ${guess ? `<p style="font-size:.8rem;margin-bottom:10px;color:var(--warn)">${guess} answer${guess > 1 ? "s" : ""} picked by AI. Check the marked ones.</p>` : ""}${pv.dups ? `<p style="font-size:.78rem;margin-bottom:10px">${pv.dups} already in this exam, skipped.</p>` : ""}
+    ${pv.errors.length ? fold(pv.errors.length + " skipped", `<div style="font-size:.8rem;color:var(--muted);line-height:1.6">${pv.errors.map(esc).join("<br>")}</div>`, { icon: "warn" }) : ""}
+    ${pv.items.map((it, i) => `<div class="pv ${it.guess ? "guess" : ""}"><div class="row"><div class="t"><b>${i + 1}.</b> ${esc(it.text)}</div><button class="btn ghost sm" data-r="${i}" aria-label="Remove">${ic("x")}</button></div>
+      ${okSvg(it.diagramSvg) ? `<div class="qfig">${it.diagramSvg}</div>` : ""}${LET.map((k) => `<div class="o ${k === it.correct ? "c" : ""}">${k.toUpperCase()}. ${esc(it.options[k])}</div>`).join("")}
+      <div><select data-pc="${i}">${LET.map((k) => `<option value="${k}" ${it.correct === k ? "selected" : ""}>Answer ${k.toUpperCase()}</option>`).join("")}</select>${g ? `<select data-ps="${i}">${names.map((s) => `<option ${it.subject === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>` : ""}${it.guess ? '<span class="tag">AI picked</span>' : ""}</div></div>`).join("")}
+    <button class="btn full" id="pvAdd">Add ${n} question${n === 1 ? "" : "s"}</button></div>`;
+  $("pvX").onclick = () => { pv = null; paintPv(); };
+  box.querySelectorAll("[data-r]").forEach((b) => (b.onclick = () => { pv.items.splice(+b.dataset.r, 1); if (!pv.items.length) pv = null; paintPv(); }));
+  box.querySelectorAll("[data-pc]").forEach((s) => (s.onchange = () => { const it = pv.items[+s.dataset.pc]; it.correct = s.value; it.guess = false; paintPv(); }));
+  box.querySelectorAll("[data-ps]").forEach((s) => (s.onchange = () => { pv.items[+s.dataset.ps].subject = s.value; }));
+  $("pvAdd").onclick = safe(async () => { const items = pv.items; await saveItems(items); pv = null; paintPv(); toast(items.length + " question" + (items.length === 1 ? "" : "s") + " added"); });
+}
+async function saveItems(items) {
+  const L = loader("Saving", ["Preparing", "Saving questions", "Updating exam"]);
+  try {
+    L.step(0); const base = Date.now(), col = collection(db, "exams", cur.id, "questions"); L.step(1, items.length + " question" + (items.length === 1 ? "" : "s"));
+    for (let i = 0; i < items.length; i += 400) {
+      const bt = writeBatch(db);
+      items.slice(i, i + 400).forEach((it, j) => { const d = { text: String(it.text).slice(0, 2000), options: it.options, correct: it.correct, explanation: String(it.explanation || "").slice(0, 600), subject: cur.grouped ? it.subject || tgt : cur.subject, ord: base + i + j, createdAt: serverTimestamp() };
+        if (okSvg(it.diagramSvg)) d.diagramSvg = it.diagramSvg; bt.set(doc(col), d); });
+      await bt.commit(); L.pct(30 + Math.round((Math.min(items.length, i + 400) / items.length) * 50));
+    }
+    L.step(2); await reloadQs(true); L.done();
+  } catch (e) { L.fail(); throw e; }
+  paintSum(); paintTabs(); paintList();
+}
+const mapAI = (q) => ({ text: q.questionText, options: q.options, correct: q.correctAnswer, explanation: q.explanation || "", subject: q.subject || "", diagramSvg: q.diagramSvg, guess: q.fromSource === false });
+
+/* ----- tool 1: add one ----- */
+const toolAdd = () => `<textarea id="qx" rows="2" placeholder="Question"></textarea>${LET.map((k) => `<input id="o${k}" placeholder="Option ${k.toUpperCase()}">`).join("")}
+  <div class="cols"><select id="qc">${LET.map((k) => `<option value="${k}">Answer: ${k.toUpperCase()}</option>`).join("")}</select><input id="qe" placeholder="Explanation (optional)"></div><button class="btn full" id="qadd">Add question</button>`;
+function wireAdd() {
+  $("qadd").onclick = safe(async () => {
+    const text = $("qx").value.trim(), o = {}; LET.forEach((k) => (o[k] = $("o" + k).value.trim()));
+    if (!text || Object.values(o).some((v) => !v)) return toast("Fill the question and four options", true);
+    if (qs.some((q) => norm(q.text) === norm(text))) return toast("That question is already in this exam", true);
+    await saveItems([{ text, options: o, correct: $("qc").value, explanation: $("qe").value.trim(), subject: tgt }]);
+    $("qx").value = $("qe").value = ""; LET.forEach((k) => ($("o" + k).value = "")); toast("Question added"); $("qx").focus();
+  });
+}
+
+/* ----- tool 2: AI from a topic ----- */
+const toolAI = () => `<input id="gt" placeholder="Topic"><div class="cols"><select id="gd"><option value="medium">Medium</option><option value="easy">Easy</option><option value="hard">Hard</option><option value="mixed">Mixed</option></select><input id="gc" type="number" min="1" max="12" value="5" aria-label="How many"></div><button class="btn full" id="gen">${ic("sparkles")}Generate</button>`;
+async function callAI(payload) {
+  const r = await fetch(API_URL + "/api/ai-generate", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (await auth.currentUser.getIdToken()) }, body: JSON.stringify(payload) });
+  let j; try { j = await r.json(); } catch (e) { throw new Error(r.status === 413 ? "Files are too big. Send fewer pages at a time." : "The server did not answer. Check the deployment and GEMINI_API_KEY."); }
+  if (!j.ok) throw new Error(j.message || "AI failed"); return j;
+}
+function wireAI() {
+  $("gen").onclick = safe(async () => {
+    const topic = $("gt").value.trim(); if (!topic) return toast("Type a topic", true);
+    const L = loader("Writing questions", ["Sending request", "Writing questions", "Checking answers"]);
+    try { L.step(0); const mine = cur.grouped ? qs.filter((q) => q.subject === tgt) : qs; L.step(1, "This can take a moment");
+      const j = await callAI({ subject: tgt, topic, className: TRACKS[cur.track] ? TRACKS[cur.track].label : "", difficulty: $("gd").value, count: Math.max(1, Math.min(12, parseInt($("gc").value, 10) || 5)), style: "JAMB UTME style", avoid: mine.slice(-40).map((q) => q.text.slice(0, 70)) });
+      L.step(2); L.done(); setPreview(j.questions.map(mapAI), "AI");
+    } catch (e) { L.fail(); throw e; }
+  });
+}
+
+/* ----- tool 3: pictures or PDF ----- */
+const toolFile = () => `<div class="wrapb" style="margin:0 0 12px"><label class="btn ghost" for="pf-img">${ic("camera")}Pictures</label><label class="btn ghost" for="pf-pdf">${ic("file")}PDF</label></div>
+  <input type="file" id="pf-img" class="hide" accept="image/*" multiple><input type="file" id="pf-pdf" class="hide" accept="application/pdf" multiple>
+  <div class="drop" id="fl"></div><label class="chk2"><input type="checkbox" id="fdg">Redraw diagrams</label><button class="btn full" id="fgo" disabled>${ic("sparkles")}Make questions</button>`;
+const fileB64 = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = () => rej(new Error("Could not read " + f.name)); r.readAsDataURL(f); });
+function toJPEG(file, max = 1800) {
+  return new Promise((res, rej) => { const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), w = Math.round(img.width * k), h = Math.round(img.height * k), c = document.createElement("canvas"); c.width = w; c.height = h;
+      const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", 0.82).split(",")[1]); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("Could not read " + (file.name || "that picture") + ". Try a JPG or PNG.")); }; img.src = url; });
+}
+function makeBatches(files) {
+  const out = []; let b = [], sz = 0;
+  for (const f of files) { if (f.kind === "pdf") { if (b.length) out.push(b); b = []; sz = 0; out.push([f]); continue; }
+    if (b.length >= 6 || sz + f.b64.length > 3400000) { out.push(b); b = []; sz = 0; } b.push(f); sz += f.b64.length; }
+  if (b.length) out.push(b); return out;
+}
+function pfPaint() {
+  if (!$("fl")) return;
+  $("fl").innerHTML = pfiles.map((f, i) => `<span class="fchip">${ic(f.kind === "pdf" ? "file" : "image")}<span>${esc(f.name)}</span><button type="button" data-fr="${i}" aria-label="Remove">${ic("x")}</button></span>`).join("");
+  $("fl").querySelectorAll("[data-fr]").forEach((b) => (b.onclick = () => { pfiles.splice(+b.dataset.fr, 1); pfPaint(); })); $("fgo").disabled = !pfiles.length;
+}
+function wireFile() {
+  pfPaint();
+  $("pf-img").onchange = safe(async (ev) => {
+    const list = [...ev.target.files].filter((f) => f.type.startsWith("image/")); ev.target.value = ""; if (!list.length) return;
+    if (pfiles.length + list.length > 24) return toast("Up to 24 files at a time", true);
+    const L = loader("Preparing pictures"); try { for (let i = 0; i < list.length; i++) { pfiles.push({ kind: "img", mime: "image/jpeg", name: list[i].name || "picture " + (pfiles.length + 1), b64: await toJPEG(list[i]) }); L.pct(Math.round(((i + 1) / list.length) * 95)); } L.done(); } catch (e) { L.fail(); pfPaint(); throw e; }
+    pfPaint();
+  });
+  $("pf-pdf").onchange = safe(async (ev) => {
+    const list = [...ev.target.files]; ev.target.value = ""; if (!list.length) return;
+    const L = loader("Preparing PDF"); try { for (const f of list) { if (f.size > 3.2 * 1024 * 1024) { toast(f.name + " is over 3 MB. Split it or snap its pages.", true); continue; } pfiles.push({ kind: "pdf", mime: "application/pdf", name: f.name, b64: await fileB64(f) }); } L.done(); } catch (e) { L.fail(); throw e; }
+    pfPaint();
+  });
+  $("fgo").onclick = safe(async () => {
+    if (!pfiles.length) return; const batches = makeBatches(pfiles), all = [], errs = [];
+    const L = loader("Reading your files", ["Preparing", "Reading questions", "Checking answers", "Building the list"]);
+    try {
+      L.step(0, pfiles.length + " file" + (pfiles.length === 1 ? "" : "s")); L.step(1, "This can take up to a minute");
+      for (let i = 0; i < batches.length; i++) {
+        if (batches.length > 1) L.msg("Part " + (i + 1) + " of " + batches.length);
+        try { const j = await callAI({ mode: "import", subject: cur.grouped ? tgt : cur.subject, subjects: cur.grouped ? subjNames(cur) : [], diagrams: $("fdg").checked, files: batches[i].map((f) => ({ mime: f.mime, data: f.b64 })) }); all.push(...j.questions); }
+        catch (e) { errs.push((batches.length > 1 ? "Part " + (i + 1) + ": " : "") + e.message); }
+        L.pct(Math.round(((i + 1) / batches.length) * 80));
+      }
+      if (!all.length) throw new Error(errs[0] || "No questions found. Try a clearer picture.");
+      L.step(2); L.step(3); L.done(); pfiles = []; pfPaint(); setPreview(all.map(mapAI), "Pictures", errs);
+    } catch (e) { L.fail(); throw e; }
+  });
+}
+
+/* ----- tool 4: bulk import ----- */
+const BULK_GUIDE = `<div class="guide"><ul><li>Number each question, then put A to D on their own lines.</li><li>Add <b>Answer: B</b>. An <b>Explanation:</b> line is optional.</li><li>Leave a blank line between questions.</li><li>Grouped exam: put <b>Subject: Physics</b> on its own line before that subject's questions.</li><li>Excel or CSV columns: <b>Question, A, B, C, D, Answer, Explanation, Subject</b>. Answer is a letter A to D. Subject is optional.</li></ul>
+<pre>1. What is the SI unit of force?
+A. Joule
+B. Newton
+C. Watt
+D. Pascal
+Answer: B
+Explanation: Force is measured in newtons.</pre></div>`;
+const toolBulk = () => fold("Import guide", BULK_GUIDE, { icon: "info" }) + `<textarea id="bk" rows="7" placeholder="Paste questions"></textarea>
+  <div class="wrapb" style="margin:0 0 10px"><label class="btn ghost" for="bkfile">${ic("sheet")}CSV or Excel</label><button class="btn ghost" id="bktpl">${ic("download")}Template</button></div><input type="file" id="bkfile" class="hide" accept=".csv,.xlsx,.xls"><button class="btn full" id="bkgo">Preview</button>`;
+const TEMPLATE = [["Question", "A", "B", "C", "D", "Answer", "Explanation", "Subject"], ["What is the SI unit of force?", "Joule", "Newton", "Watt", "Pascal", "B", "Force is measured in newtons.", "Physics"], ["Which gas do plants take in for photosynthesis?", "Oxygen", "Nitrogen", "Carbon dioxide", "Hydrogen", "C", "", "Biology"]];
+const pickSubject = (name) => { if (!cur.grouped) return cur.subject; const n = String(name || "").trim().toLowerCase(); return subjNames(cur).find((s) => s.toLowerCase() === n) || (n && subjNames(cur).find((s) => s.toLowerCase().includes(n) || n.includes(s.toLowerCase()))) || tgt; };
+function parseBulk(text) {
+  const lines = String(text).replace(/\r/g, "").split("\n"), items = [], errors = []; let c = null, mode = "", subjectNow = "", n = 0;
+  const optRe = /^\s*\(?([A-Da-d])[.):]\s*(.*)$/, ansRe = /^\s*(?:answer|ans|correct(?:\s+answer)?)\s*[:=\-]?\s*\(?([A-Da-d])\)?(?:[.\s]|$)/i, expRe = /^\s*(?:explanation|exp|reason|solution)\s*[:=\-]\s*(.*)$/i, subRe = /^\s*subject\s*[:=]\s*(.+)$/i, numRe = /^\s*(?:q(?:uestion)?\s*)?(\d{1,3})\s*[.):\-]\s*(.+)$/i;
+  const flush = () => { if (!c) return; n++; const miss = LET.filter((k) => !c.options[k]);
+    if (!c.text) errors.push("Question " + n + ": no question text"); else if (miss.length) errors.push("Question " + n + ": missing option " + miss.join(", ").toUpperCase()); else if (!c.correct) errors.push("Question " + n + ": no Answer line");
+    else items.push({ text: c.text, options: c.options, correct: c.correct, explanation: c.explanation, subject: pickSubject(c.subject), guess: false }); c = null; mode = ""; };
+  for (const raw of lines) {
+    const line = raw.trim(); if (!line) { mode = ""; continue; } let m;
+    if ((m = subRe.exec(line))) { flush(); subjectNow = m[1].trim(); continue; }
+    if (c && (m = expRe.exec(line))) { c.explanation = m[1].trim(); mode = "exp"; continue; }
+    if (c && (m = ansRe.exec(line))) { c.correct = m[1].toLowerCase(); mode = ""; continue; }
+    if (c && (m = optRe.exec(line))) { c.options[m[1].toLowerCase()] = m[2].trim(); mode = "opt:" + m[1].toLowerCase(); continue; }
+    const nm = numRe.exec(line), started = c && (c.correct || Object.keys(c.options).length);
+    if (c && mode === "exp" && !nm) { c.explanation += " " + line; continue; }
+    if (c && mode.startsWith("opt:") && !nm) { c.options[mode.slice(4)] += " " + line; continue; }
+    if (c && !started) { c.text += " " + line; continue; }
+    flush(); c = { text: nm ? nm[2].trim() : line, options: {}, correct: "", explanation: "", subject: subjectNow }; mode = "";
+  }
+  flush(); return { items, errors };
+}
+function rowsToItems(rows) {
+  if (!rows.length) return { items: [], errors: ["The file is empty."] };
+  const head = rows[0].map((x) => String(x).trim().toLowerCase()), at = (...n) => { for (const k of n) { const i = head.indexOf(k); if (i >= 0) return i; } return -1; };
+  let ix = { q: at("question", "questions"), a: at("a"), b: at("b"), c: at("c"), d: at("d"), ans: at("answer", "ans", "correct"), exp: at("explanation", "exp"), s: at("subject") }, body = rows;
+  if (ix.q >= 0 && ix.a >= 0 && ix.d >= 0 && ix.ans >= 0) body = rows.slice(1); else ix = { q: 0, a: 1, b: 2, c: 3, d: 4, ans: 5, exp: 6, s: 7 };
+  const items = [], errors = [];
+  body.forEach((r, i) => { const v = (k) => (ix[k] >= 0 && r[ix[k]] != null ? String(r[ix[k]]).trim() : ""), row = i + 1 + (body === rows ? 0 : 1); if (!r.some((x) => String(x).trim())) return;
+    const o = { a: v("a"), b: v("b"), c: v("c"), d: v("d") }, text = v("q"), raw = v("ans"); let correct = /^[a-d]$/i.test(raw) ? raw.toLowerCase() : /^[1-4]$/.test(raw) ? LET[+raw - 1] : LET.find((k) => o[k] && norm(o[k]) === norm(raw)) || "";
+    if (!text) return errors.push("Row " + row + ": no question"); if (LET.some((k) => !o[k])) return errors.push("Row " + row + ": needs options A to D"); if (!correct) return errors.push("Row " + row + ": Answer must be A, B, C or D");
+    items.push({ text, options: o, correct, explanation: v("exp"), subject: pickSubject(v("s")), guess: false }); });
+  return { items, errors };
+}
+function wireBulk() {
+  $("bkgo").onclick = safe(() => { const t = $("bk").value.trim(); if (!t) return toast("Paste questions or choose a file", true); const L = loader("Checking questions"); let r; try { r = parseBulk(t); L.done(); } catch (e) { L.fail(); throw e; } setPreview(r.items, "Bulk", r.errors); });
+  $("bkfile").onchange = safe(async (ev) => { const f = ev.target.files[0]; ev.target.value = ""; if (!f) return;
+    const L = loader("Reading file", ["Opening", "Checking questions"]); let r; try { L.step(0); const X = await loadXLSX(); L.step(1); const wb = X.read(await f.arrayBuffer(), { type: "array" }); r = rowsToItems(X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "", blankrows: false })); L.done(); } catch (e) { L.fail(); throw e; }
+    setPreview(r.items, "File", r.errors); });
+  $("bktpl").onclick = safe(async () => { const L = loader("Preparing template"); try { await saveXLSX("jambplug-questions-template.xlsx", [["Questions", TEMPLATE]]); L.done(); } catch (e) { L.fail(); throw e; } });
+}
+
+/* ---------- students ---------- */
+const avgOf = (u) => (u.totalExams ? Math.round((u.sumPct || 0) / u.totalExams) : 0);
+const studentRows = (u) => [u.name || "", u.username || "", u.email || "", u.className || "", trackName(u.track), u.totalExams || 0, u.totalExams ? avgOf(u) : "", liveStreak(u), u.bestStreak || 0, ts(u.createdAt) ? ts(u.createdAt).toISOString().slice(0, 10) : ""];
+const STUDENT_HEAD = ["Name", "Username", "Email", "Class", "Category", "Exams taken", "Average %", "Current streak", "Best streak", "Joined"];
+const filteredUsers = () => { const t = sQuery.trim().toLowerCase(); return users.filter((u) => (!sClass || (sClass === "none" ? !u.classId : u.classId === sClass)) && (!t || ((u.name || "") + " " + (u.username || "") + " " + (u.email || "")).toLowerCase().includes(t))).sort((a, b) => String(a.name || a.username).localeCompare(String(b.name || b.username))); };
+function renderStudents() {
+  $("s-students").innerHTML = `<div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap"><input id="ssearch" placeholder="Search" value="${esc(sQuery)}" style="margin:0;flex:1;min-width:150px"><select id="sclass" style="margin:0;width:auto;max-width:190px"><option value="">All classes</option>${classes.map((c) => `<option value="${c.id}" ${sClass === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}<option value="none" ${sClass === "none" ? "selected" : ""}>No class</option></select><button class="btn" id="sx">${ic("sheet")}XLSX</button></div>
+    <div class="panel-h" style="margin:0 2px 10px"><h3>Students</h3><span class="tag gray" id="scnt"></span></div><div id="slist"></div>`;
+  $("ssearch").oninput = () => { sQuery = $("ssearch").value; paintStudents(); }; $("sclass").onchange = () => { sClass = $("sclass").value; paintStudents(); };
+  $("sx").onclick = safe(async () => { const list = filteredUsers(); if (!list.length) return toast("No students to export", true);
+    const L = loader("Preparing file"); try { await saveXLSX("students.xlsx", [["Students", [STUDENT_HEAD, ...list.map(studentRows)]]]); L.done(); } catch (e) { L.fail(); throw e; } toast("Exported " + list.length + " student" + (list.length === 1 ? "" : "s")); });
+  paintStudents();
+}
+function paintStudents() {
+  const list = filteredUsers(); $("scnt").textContent = list.length;
+  $("slist").innerHTML = list.length ? list.map((u) => `<button class="sprow" data-u="${u.id}">${avatar(u.photoURL, u.name || u.username)}<span class="grow"><b>${esc(u.name || "@" + u.username)}</b><small>${u.username ? "@" + esc(u.username) + " · " : ""}${esc(u.className || "No class")}</small></span><span class="num"><b>${u.totalExams ? avgOf(u) + "%" : "–"}</b><small>${u.totalExams || 0} exam${u.totalExams === 1 ? "" : "s"}</small></span></button>`).join("") : empty("No students found.");
+  $("slist").querySelectorAll("[data-u]").forEach((b) => (b.onclick = () => openStudent(b.dataset.u)));
+}
+async function moveStudent(u, classId) {
+  const c = classes.find((y) => y.id === classId), bt = writeBatch(db), patch = c ? { classId: c.id, className: c.name, track: c.track } : { classId: null, className: "", track: null };
+  if (u.classId) bt.delete(doc(db, "classes", u.classId, "members", u.id));
+  bt.update(doc(db, "users", u.id), patch);
+  if (c) bt.set(doc(db, "classes", c.id, "members", u.id), { username: u.username || "", name: u.name || "", joinedAt: serverTimestamp() });
+  await bt.commit(); Object.assign(u, patch); counts = {}; users.forEach((v) => { if (v.classId) counts[v.classId] = (counts[v.classId] || 0) + 1; });
+}
+function openStudent(id) {
+  const u = users.find((x) => x.id === id); if (!u) return; let rs = [];
+  const have = new Set(u.badges || []), ra = (r) => `<div class="item"><div class="row sp"><b>${esc(r.title)}</b><span class="tag ${r.pct >= 50 ? "ok" : "err"}">${r.pct}%</span></div><small>${fmtMarks(r.score)}/${fmtMarks(r.total)} · ${fmtDate(r.createdAt)}</small></div>`;
+  $("mbox").innerHTML = `<div class="row sp" style="margin-bottom:12px"><h3>Student</h3><button class="btn ghost sm" id="mx">Close</button></div>
+    <div class="pbig">${avatar(u.photoURL, u.name || u.username)}<div class="grow"><h3 style="font-size:1.1rem">${esc(u.name || "@" + u.username)}</h3><p style="font-size:.84rem">${u.username ? "@" + esc(u.username) : ""}</p><p style="font-size:.78rem;word-break:break-all">${esc(u.email || "")}</p></div></div>
+    <div class="chipsrow"><span class="tag">${esc(u.className || "No class")}</span>${u.track ? `<span class="tag gray">${esc(trackName(u.track))}</span>` : ""}${ts(u.createdAt) ? `<span class="tag gray">Joined ${fmtDate(u.createdAt)}</span>` : ""}</div>
+    <div class="kv"><div><b>${u.totalExams || 0}</b><small>Exams</small></div><div><b>${u.totalExams ? avgOf(u) + "%" : "–"}</b><small>Average</small></div><div><b>${liveStreak(u)}</b><small>Streak</small></div><div><b>${u.bestStreak || 0}</b><small>Best streak</small></div></div>
+    ${have.size ? `<div class="scrollrow" style="margin-bottom:12px">${[...have].filter((k) => BADGES[k]).map((k) => `<span class="mb" title="${esc(BADGES[k][1])}">${badgeSVG(k, "mini")}</span>`).join("")}</div>` : ""}
+    <label class="l">Class</label><div class="row" style="gap:8px"><select id="pcl" style="margin:0"><option value="">No class</option>${classes.map((c) => `<option value="${c.id}" ${u.classId === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select><button class="btn sm" id="pcs">Save</button></div>
+    <div class="panel-h" style="margin:16px 0 8px"><h3>Results</h3><button class="btn ghost sm" id="pcx">${ic("sheet")}XLSX</button></div><div id="pcr">${skel(2)}</div>`;
+  openModal();
+  $("pcs").onclick = safe(async () => { const L = loader("Saving"); try { await moveStudent(u, $("pcl").value); L.done(); } catch (e) { L.fail(); throw e; } toast("Class updated"); if (curTab === "students") paintStudents(); else if (curTab === "classes") renderClasses(); });
+  getDocs(query(collection(db, "results"), where("uid", "==", id))).then((s) => { rs = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    if ($("pcr")) $("pcr").innerHTML = rs.length ? rs.slice(0, 6).map(ra).join("") + (rs.length > 6 ? `<p class="empty">+ ${rs.length - 6} more in the export</p>` : "") : empty("No exams taken yet."); })
+    .catch(() => { if ($("pcr")) $("pcr").innerHTML = empty("Could not load results."); });
+  $("pcx").onclick = safe(async () => { const L = loader("Preparing file"); try { await saveXLSX((u.username || "student") + ".xlsx", [["Profile", [["Field", "Value"], ...STUDENT_HEAD.map((h, i) => [h, studentRows(u)[i]])]], ["Results", [RESULT_HEAD, ...rs.map(resultRow)]]]); L.done(); } catch (e) { L.fail(); throw e; } toast("Exported"); });
+}
+
+/* ---------- classes ---------- */
+function renderClasses() {
+  $("s-classes").innerHTML = fold("New class", `<input id="cn" placeholder="Class name" maxlength="40"><select id="ck">${Object.entries(TRACKS).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join("")}</select><button class="btn full" id="cmk">Create class</button>`, { icon: "plus2", open: !classes.length })
+    + `<div class="panel-h" style="margin:14px 2px 10px"><h3>All classes</h3><span class="tag gray">${classes.length}</span></div><div id="clist"></div>`;
+  $("clist").innerHTML = classes.length ? classes.map((c) => `<div class="item"><div class="row sp"><b>${esc(c.name)}</b><span class="tag ${c.full ? "err" : "ok"}">${c.full ? "Full" : "Open"}</span></div>
+    <small>${trackName(c.track)} · ${counts[c.id] || 0} student${(counts[c.id] || 0) === 1 ? "" : "s"}</small>
+    <div class="wrapb"><button class="btn ghost sm" data-v="${c.id}">${ic("users")}Students</button><button class="btn ghost sm" data-f="${c.id}">${c.full ? "Reopen" : "Mark full"}</button><button class="btn red sm" data-x="${c.id}">${ic("trash")}</button></div></div>`).join("") : empty("No classes yet.");
+  $("clist").querySelectorAll("[data-f]").forEach((b) => (b.onclick = safe(async () => { const c = classes.find((x) => x.id === b.dataset.f); await updateDoc(doc(db, "classes", c.id), { full: !c.full }); c.full = !c.full; toast(c.full ? "Marked full" : "Reopened"); renderClasses(); })));
+  $("clist").querySelectorAll("[data-x]").forEach((b) => (b.onclick = safe(async () => { const id = b.dataset.x; if (counts[id]) return toast("Move the students out first", true);
+    if (!(await confirmBox({ title: "Delete class?", confirmText: "Delete", danger: true }))) return; await deleteDoc(doc(db, "classes", id)); classes = classes.filter((c) => c.id !== id); toast("Deleted"); renderClasses(); })));
+  $("clist").querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { const c = classes.find((x) => x.id === b.dataset.v), m = users.filter((u) => u.classId === c.id);
+    $("mbox").innerHTML = `<div class="row sp" style="margin-bottom:10px"><h3>${esc(c.name)}</h3><button class="btn ghost sm" id="mx">Close</button></div>` + (m.map((u) => `<button class="sprow" data-u="${u.id}">${avatar(u.photoURL, u.name || u.username)}<span class="grow"><b>${esc(u.name || "@" + u.username)}</b><small>${u.username ? "@" + esc(u.username) : ""}</small></span></button>`).join("") || empty("Nobody yet."));
+    openModal(); $("mbox").querySelectorAll("[data-u]").forEach((r) => (r.onclick = () => openStudent(r.dataset.u))); }));
+  $("cmk").onclick = safe(async () => { const name = $("cn").value.trim(); if (!name) return toast("Type a class name", true);
+    const L = loader("Creating class"); try { await addDoc(collection(db, "classes"), { name, track: $("ck").value, full: false, createdAt: serverTimestamp() }); await loadAll(); L.done(); } catch (e) { L.fail(); throw e; } toast("Class created"); renderClasses(); });
+}
+
+/* ---------- subjects ---------- */
+const GROUPS = [["all", "Common (every class)", "bulb"], ["science", "Science", "flask"], ["arts", "Arts", "book"], ["commercial", "Commercial", "trend"]];
+function renderSubjects() {
+  $("s-subjects").innerHTML = GROUPS.map(([k, t, gi]) => fold(t, `<div class="drop" id="ch-${k}"></div><div class="row" style="gap:8px"><input id="sn-${k}" placeholder="Add subject" style="margin:0" maxlength="60"><button class="btn ghost sm" data-add="${k}">Add</button></div>`, { icon: gi, badge: `<span id="bd-${k}"></span>` })).join("") + `<button class="btn full" id="saveSubj">Save subjects</button>`;
+  GROUPS.forEach(([k]) => paintChips(k));
+  const add = (k) => { const v = $("sn-" + k).value.trim(); if (!v) return; subj[k] = subj[k] || []; if (!subj[k].includes(v)) subj[k].push(v); $("sn-" + k).value = ""; paintChips(k); };
+  $("s-subjects").querySelectorAll("[data-add]").forEach((b) => (b.onclick = () => add(b.dataset.add)));
+  GROUPS.forEach(([k]) => ($("sn-" + k).onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); add(k); } }));
+  $("saveSubj").onclick = safe(async () => { const L = loader("Saving subjects"); try { await setDoc(doc(db, "settings", "subjects"), { ...subj, updatedAt: serverTimestamp() }); L.done(); } catch (e) { L.fail(); throw e; } toast("Saved"); });
+}
+function paintChips(k) {
+  $("bd-" + k).textContent = (subj[k] || []).length;
+  $("ch-" + k).innerHTML = (subj[k] || []).map((s, i) => `<span class="fchip"><span>${esc(s)}</span><button type="button" data-i="${i}" aria-label="Remove ${esc(s)}">${ic("x")}</button></span>`).join("") || empty("None");
+  $("ch-" + k).querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { subj[k].splice(+b.dataset.i, 1); paintChips(k); }));
+}
+
+/* ---------- announcements ---------- */
+function renderAnns() {
+  $("s-ann").innerHTML = fold("New announcement", `<input id="at" placeholder="Title" maxlength="80"><textarea id="ab" rows="3" placeholder="Message"></textarea>
+    <select id="aa"><option value="all">Everyone</option>${Object.entries(TRACKS).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join("")}</select><button class="btn full" id="post">Post</button>`, { icon: "megaphone", open: !anns.length })
+    + `<div class="panel-h" style="margin:14px 2px 10px"><h3>Posted</h3><span class="tag gray">${anns.length}</span></div><div id="alist"></div>`;
+  $("alist").innerHTML = anns.length ? anns.map((a) => `<div class="item gold"><div class="row sp"><b>${esc(a.title)}</b><span class="tag">${a.audience === "all" ? "Everyone" : trackName(a.audience)}</span></div><p style="margin:4px 0;color:var(--text);font-size:.88rem">${esc(a.body)}</p>
+    <div class="row sp"><small>${fmtDate(a.createdAt)}</small><button class="btn red sm" data-d="${a.id}">${ic("trash")}</button></div></div>`).join("") : empty("None yet.");
+  $("alist").querySelectorAll("[data-d]").forEach((b) => (b.onclick = safe(async () => { if (!(await confirmBox({ title: "Delete announcement?", confirmText: "Delete", danger: true }))) return; await deleteDoc(doc(db, "announcements", b.dataset.d)); anns = anns.filter((a) => a.id !== b.dataset.d); renderAnns(); })));
+  $("post").onclick = safe(async () => { const title = $("at").value.trim(), body = $("ab").value.trim(); if (!title || !body) return toast("Add a title and message", true);
+    const L = loader("Posting"); try { await addDoc(collection(db, "announcements"), { title, body, audience: $("aa").value, createdAt: serverTimestamp() }); await loadAll(); L.done(); } catch (e) { L.fail(); throw e; } toast("Posted"); renderAnns(); });
+}
+
+/* ---------- results ---------- */
+const RESULT_HEAD = ["Name", "Username", "Email", "Category", "Exam", "Subject", "Marks", "Out of", "Percent", "By subject", "Date"];
+const resultRow = (r) => [r.name || "", r.username || "", r.email || "", r.track || "", r.title || "", r.subject || "", Math.round((r.score || 0) * 100) / 100, Math.round((r.total || 0) * 100) / 100, r.pct, (r.breakdown || []).map((b) => b.subject + " " + fmtMarks(b.got) + "/" + fmtMarks(b.out)).join(" · "), ts(r.createdAt) ? ts(r.createdAt).toISOString().slice(0, 10) : ""];
+const shownResults = () => { const f = $("rfilter") ? $("rfilter").value : ""; return results.filter((r) => !f || r.examId === f); };
+function renderResults() {
+  $("s-results").innerHTML = `<div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap"><select id="rfilter" style="margin:0;flex:1;min-width:160px"><option value="">All exams</option>${exams.map((e) => `<option value="${e.id}">${esc(e.title)}</option>`).join("")}</select><button class="btn" id="rxl">${ic("sheet")}XLSX</button><button class="btn ghost" id="csv">${ic("download")}CSV</button></div>
+    <div class="panel"><div class="panel-h"><h3>Results</h3><span class="tag gray" id="rcnt"></span></div><div class="scroll"><table><thead><tr><th>Student</th><th>Exam</th><th>Marks</th><th>%</th><th>Date</th></tr></thead><tbody id="rlist"></tbody></table></div></div>`;
+  const paint = () => { const l = shownResults(); $("rcnt").textContent = l.length;
+    $("rlist").innerHTML = l.map((r) => `<tr><td>${esc(r.name || r.email)}${r.username ? `<br><small style="color:var(--muted)">@${esc(r.username)}</small>` : ""}</td><td>${esc(r.title)}</td><td>${fmtMarks(r.score)}/${fmtMarks(r.total)}</td><td><span class="tag ${r.pct >= 50 ? "ok" : "err"}">${r.pct}%</span></td><td>${fmtDate(r.createdAt)}</td></tr>`).join("") || "<tr><td colspan='5'>No results yet.</td></tr>"; };
+  $("rfilter").onchange = paint; paint();
+  $("rxl").onclick = safe(async () => { const l = shownResults(); if (!l.length) return toast("Nothing to export", true); const L = loader("Preparing file"); try { await saveXLSX("results.xlsx", [["Results", [RESULT_HEAD, ...l.map(resultRow)]]]); L.done(); } catch (e) { L.fail(); throw e; } toast("Exported"); });
+  $("csv").onclick = () => { const l = shownResults(); if (!l.length) return toast("Nothing to export", true);
+    const q = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"'; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([[RESULT_HEAD, ...l.map(resultRow)].map((r) => r.map(q).join(",")).join("\n")], { type: "text/csv" })); a.download = "results.csv"; a.click(); };
+}
+
+/* ---------- leaderboard ---------- */
+function renderLb() {
+  $("s-lb").innerHTML = `<div class="tabs" id="lbScope"><button data-v="day" class="${lbScope === "day" ? "on" : ""}">Today</button><button data-v="week" class="${lbScope === "week" ? "on" : ""}">This week</button></div>
+    <select id="lbClass"><option value="">Everyone</option>${Object.entries(TRACKS).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join("")}</select><div class="panel"><div id="lbList">${skel(5)}</div></div>`;
+  const paint = async () => { $("lbList").innerHTML = skel(5); try { $("lbList").innerHTML = boardHTML(await getBoard(lbScope, { track: $("lbClass").value || null }), "", 30); } catch (e) { $("lbList").innerHTML = empty("Could not load."); } };
+  document.querySelectorAll("#lbScope button").forEach((b) => (b.onclick = () => { lbScope = b.dataset.v; document.querySelectorAll("#lbScope button").forEach((x) => x.classList.toggle("on", x === b)); paint(); }));
+  $("lbClass").onchange = paint; paint();
+}
+
+/* ---------- settings ---------- */
+function renderSettings() {
+  $("s-settings").innerHTML = appearanceHTML() + `<div class="panel"><div class="panel-h"><h3>${ic("shield")}Account</h3></div><p style="font-size:.86rem;margin-bottom:12px">${esc(auth.currentUser?.email || "")}</p><button class="btn ghost full" id="out3">${ic("logout")}Sign out</button></div>`;
+  hydrate($("s-settings")); $("out3").onclick = () => askSignOut(() => signOut(auth));
+}

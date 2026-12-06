@@ -2,7 +2,7 @@
  "id": "./index.html",
  "name": "JambPlug",
  "short_name": "JambPlug",
- "description": "Practise JAMB-style exams, track your progress and climb the leaderboard.",
+ "description": "JAMB practice exams.",
  "start_url": "./index.html",
  "scope": "./",
  "display": "standalone",

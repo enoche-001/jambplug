@@ -22,7 +22,7 @@
         <div class="tabs" id="lbScope"><button data-v="day" class="on">Today</button><button data-v="week">This week</button></div>
         <div class="tabs" id="lbWho"><button data-v="all" class="on">Everyone</button><button data-v="mine">My class</button></div>
         <div class="panel"><div class="panel-h"><h3 id="lbTitle">Top students today</h3><button class="btn ghost sm" id="lbRef">Refresh</button></div><div id="lbList"></div>
-          <p style="font-size:.76rem;margin-top:8px">Points = your best score in each exam, added up. Resets daily.</p></div>
+          <p style="font-size:.76rem;margin-top:8px">Points = best score per exam, per day.</p></div>
       </section>
       <section class="section" id="s-results"><div id="rslist"></div></section>
       <section class="section" id="s-ann"><div id="anlist"></div></section>
@@ -35,7 +35,7 @@
 <div id="modal" class="modal hide"><div class="mbox" id="mbox"></div></div>
 
 <script type="module">
-import { auth, db, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses , askSignOut } from "./app.js";
+import { auth, db, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses, askSignOut, fmtMarks } from "./app.js";
 import { mountChat } from "./chat.js";
 import { CLOUDINARY } from "./firebase-config.js";
 import { onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -49,8 +49,7 @@ const ready = hideSplash;
 const ITEMS = [{ label: "Learn" }, { k: "dash", t: "Dashboard", icon: "home" }, { k: "exams", t: "Exams", icon: "exam" }, { k: "chat", t: "Class chat", icon: "chat" }, { k: "lb", t: "Leaderboard", icon: "trophy" },
   { label: "Me" }, { k: "results", t: "My results", icon: "chart" }, { k: "ann", t: "Announcements", icon: "bell" }, { k: "profile", t: "Profile", icon: "user" }, { k: "settings", t: "Settings", icon: "gear" }];
 const BN = [["dash", "Home", "home"], ["exams", "Exams", "exam"], ["chat", "Chat", "chat"], ["lb", "Board", "trophy"], ["profile", "Me", "user"]];
-const TITLES = { dash: ["Dashboard", "Your progress at a glance"], exams: ["Exams", "Pick an exam and start practising"], chat: ["Class chat", "Talk with your classmates"], lb: ["Leaderboard", "See who is on top"],
-  results: ["My results", "Every attempt you have made"], ann: ["Announcements", "News for your class"], profile: ["Profile", "Your details and badges"], settings: ["Settings", "Profile, picture and appearance"] };
+const TITLES = { dash: ["Home", ""], exams: ["Exams", ""], chat: ["Class chat", ""], lb: ["Leaderboard", ""], results: ["My results", ""], ann: ["Announcements", ""], profile: ["Profile", ""], settings: ["Settings", ""] };
 
 onAuthStateChanged(auth, async (u) => {
   if (!u) { try { localStorage.removeItem("jp_in"); } catch (e) {} return location.replace("index.html"); }
@@ -67,9 +66,8 @@ function next() { if (!me.username) showUsername(); else if (!me.classId) showCl
 const steps = (n, label) => `<div class="steps" aria-hidden="true"><span class="${n >= 1 ? "on" : ""}">${n > 1 ? ic("check") : 1}</span><i class="${n > 1 ? "on" : ""}"></i><span class="${n >= 2 ? "on" : ""}">2</span></div><div class="step-l">Step ${n} of 2 · ${label}</div>`;
 function showUsername() {
   ready(); $("setup").classList.remove("hide");
-  $("setupCard").innerHTML = `${steps(1, "Username")}<div class="logo">${ic("idcard")}</div><h1>Pick a username</h1><p>Welcome to JambPlug. Choose a name to use on the leaderboard and in your class chat.</p>
-    <ul class="tips"><li>${ic("users")}Classmates will see it</li><li>${ic("lock")}You can't change it later</li></ul>
-    <input id="un1" placeholder="e.g. cruz_09" maxlength="20" autocapitalize="off" autocomplete="off" spellcheck="false"><p id="unmsg" style="font-size:.8rem;min-height:1.3em;margin:-4px 0 10px">3 to 20 letters, numbers or _</p>
+  $("setupCard").innerHTML = `${steps(1, "Username")}<div class="logo">${ic("idcard")}</div><h1>Pick a username</h1><p>Shown on the leaderboard and in chat. Can't be changed later.</p>
+    <input id="un1" aria-label="Username" placeholder="username" maxlength="20" autocapitalize="off" autocomplete="off" spellcheck="false"><p id="unmsg" style="font-size:.8rem;min-height:1.3em;margin:-4px 0 10px">3 to 20 letters, numbers or _</p>
     <button id="unsave" class="btn gold full" disabled>Continue</button>`;
   let t;
   $("un1").oninput = () => {
@@ -91,14 +89,14 @@ function showUsername() {
 }
 async function showClassPick() {
   ready(); $("setup").classList.remove("hide");
-  $("setupCard").innerHTML = `${steps(2, "Class")}<div class="logo">${ic("target")}</div><h1>Choose your class</h1><p>Hi @${esc(me.username)}! Pick the class you belong to. <b>You can only choose your class once.</b></p><div id="cl">${skel(4)}</div>`;
+  $("setupCard").innerHTML = `${steps(2, "Class")}<div class="logo">${ic("target")}</div><h1>Choose your class</h1><p>You can't change it later.</p><div id="cl">${skel(4)}</div>`;
   const [all, sj] = await Promise.all([loadClasses(), loadSubjects()]); const open = all.filter((c) => !c.full);
-  if (!open.length) { $("cl").innerHTML = `<p class="empty">There are no classes available yet. Please check back soon.</p><button class="btn gold full" onclick="location.reload()">Refresh</button><button class="btn ghost full" id="so2" style="margin-top:8px">Sign out</button>`; $("so2").onclick = () => askSignOut(() => signOut(auth)); return; }
+  if (!open.length) { $("cl").innerHTML = `<p class="empty">No class is open yet.</p><button class="btn gold full" onclick="location.reload()">Refresh</button><button class="btn ghost full" id="so2" style="margin-top:8px">Sign out</button>`; $("so2").onclick = () => askSignOut(() => signOut(auth)); return; }
   $("cl").innerHTML = Object.keys(TRACKS).map((k) => { const l = open.filter((c) => c.track === k); if (!l.length) return "";
     return `<div class="group-l">${ic(TRACKS[k].icon)} ${TRACKS[k].label}</div>` + l.map((c) => `<button class="pick" data-c="${c.id}"><b>${esc(c.name)}</b><small>${esc(subjectsFor(sj, k).slice(0, 5).join(", "))}</small></button>`).join(""); }).join("") + '<button id="so2" class="btn ghost full" style="margin-top:6px">Sign out</button>';
   $("so2").onclick = () => askSignOut(() => signOut(auth));
   $("cl").querySelectorAll(".pick").forEach((b) => (b.onclick = async () => { const c = open.find((x) => x.id === b.dataset.c);
-    if (!(await confirmBox({ title: `Join ${c.name}?`, message: "You can only choose your class once, so make sure it is the right one.", confirmText: "Join class", icon: "school" }))) return;
+    if (!(await confirmBox({ title: `Join ${c.name}?`, message: "This can't be changed later.", confirmText: "Join", icon: "school" }))) return;
     try { const bt = writeBatch(db); bt.update(doc(db, "users", user.uid), { classId: c.id, className: c.name, track: c.track });
       bt.set(doc(db, "classes", c.id, "members", user.uid), { username: me.username, name: me.name || "", joinedAt: serverTimestamp() }); await bt.commit();
       Object.assign(me, { classId: c.id, className: c.name, track: c.track }); next();
@@ -138,60 +136,62 @@ async function loadResults() { try { const s = await getDocs(query(collection(db
 
 /* ---------- sections ---------- */
 const annItem = (a) => `<div class="item gold"><b>${esc(a.title)}</b><p style="margin:4px 0;color:var(--text);font-size:.88rem">${esc(a.body).replace(/\n/g, "<br>")}</p><small>${fmtDate(a.createdAt)}</small></div>`;
-const resItem = (r) => `<div class="item"><div class="row sp"><b>${esc(r.title)}</b><span class="tag ${r.pct >= 50 ? "ok" : "err"}">${esc(r.grade)}</span></div>
-  <small>${esc(r.subject)} · ${r.score}/${r.total} (${r.pct}%) · ${fmtDate(r.createdAt)}</small><div class="wrapb"><button class="btn ghost sm" data-rv="${r.id}">Review answers</button></div></div>`;
+const resItem = (r) => `<div class="item"><div class="row sp"><b>${esc(r.title)}</b><span class="tag ${r.pct >= 50 ? "ok" : "err"}">${r.pct}%</span></div>
+  <small>${fmtMarks(r.score)}/${fmtMarks(r.total)} marks · ${fmtDate(r.createdAt)}</small><div class="wrapb"><button class="btn ghost sm" data-rv="${r.id}">Review answers</button></div></div>`;
 async function renderDash() {
   const n = me.totalExams || 0, avg = n ? Math.round((me.sumPct || 0) / n) : 0, st = liveStreak(me), nt = nextTier(st), prev = [...STREAK_TIERS].reverse().find((t) => t[0] <= st);
   const pctBar = nt ? Math.round(((st - (prev ? prev[0] : 0)) / (nt[0] - (prev ? prev[0] : 0))) * 100) : 100, an = anns[0];
   $("s-dash").innerHTML = `<div class="hero"><h2>Hi, @${esc(me.username)}</h2><p>${esc(me.className || "")}</p>
-      <button class="btn light" style="margin-top:16px" id="goEx">Start practising ${ic("arrow")}</button></div>
-    ${canInstall() && !localStorage.getItem("jp_noinst") ? `<div class="banner" id="inst">${ic("download")}<span><b>Install JambPlug</b> · open it like an app</span><button class="btn sm" id="instGo" style="margin-left:auto">Install</button></div>` : ""}
+      <button class="btn light" style="margin-top:16px" id="goEx">Practise ${ic("arrow")}</button></div>
+    ${canInstall() && !localStorage.getItem("jp_noinst") ? `<div class="banner" id="inst">${ic("download")}<span><b>Install the app</b></span><button class="btn sm" id="instGo" style="margin-left:auto">Install</button></div>` : ""}
     ${an ? `<div class="banner" id="goAn">${ic("megaphone")}<span><b>${esc(an.title)}</b> · ${esc(an.body)}</span></div>` : ""}
     <div class="stats"><div class="stat"><div class="stat-ic">${ic("exam")}</div><div class="stat-num">${n}</div><div class="stat-label">Exams</div></div>
       <div class="stat"><div class="stat-ic">${ic("target")}</div><div class="stat-num">${avg}%</div><div class="stat-label">Average</div></div>
       <div class="stat"><div class="stat-ic">${ic("trophy")}</div><div class="stat-num" id="myRank">–</div><div class="stat-label">Rank today</div></div></div>
     <div class="panel"><div class="panel-h"><h3>${ic("flame")}${st} day streak</h3><span class="tag gray">Best ${Math.max(me.bestStreak || 0, st)}</span></div>
       <div class="prog"><i style="width:${pctBar}%"></i></div>
-      <p style="margin:8px 0 10px;font-size:.84rem">${nt ? (st ? `${nt[0] - st} more day${nt[0] - st === 1 ? "" : "s"} to the <b>${nt[2]}</b> badge` : "Take an exam today to start a streak") : "You reached the top: 2 years of daily practice"}</p>
+      <p style="margin:8px 0 10px;font-size:.84rem">${nt ? (st ? `${nt[0] - st} more day${nt[0] - st === 1 ? "" : "s"} to the <b>${nt[2]}</b> badge` : "Take an exam to start a streak") : "Top badge reached"}</p>
       <div class="scrollrow">${STREAK_TIERS.map((t) => `<span class="mb ${(me.badges || []).includes(t[3]) ? "" : "off"}" title="${t[2]} streak">${badgeSVG(t[3], "mini")}</span>`).join("")}</div></div>
     <div class="cols"><div class="panel"><div class="panel-h"><h3>${ic("trophy")}Top today</h3><button class="btn ghost sm" id="goLb">See all</button></div><div id="miniLb">${skel(3)}</div></div>
       <div class="panel"><div class="panel-h"><h3>${ic("chart")}Recent results</h3><button class="btn ghost sm" id="goRs">See all</button></div>${results.slice(0, 2).map(resItem).join("") || '<p class="empty">No exams taken yet.</p>'}</div></div>`;
   $("goEx").onclick = () => go("exams"); $("goLb").onclick = () => go("lb"); $("goRs").onclick = () => go("results"); if ($("goAn")) $("goAn").onclick = () => go("ann");
   if ($("instGo")) $("instGo").onclick = async () => { if (await runInstall()) return; try { localStorage.setItem("jp_noinst", "1"); } catch (e) {} go("settings"); }; bindReview($("s-dash"));
   try { const b = await getBoard("day"); if (cur !== "dash") return; $("miniLb").innerHTML = boardHTML(b, user.uid, 4); const i = b.findIndex((e) => e.uid === user.uid); $("myRank").textContent = i >= 0 ? "#" + (i + 1) : "–"; }
-  catch (e) { if ($("miniLb")) $("miniLb").innerHTML = '<p class="empty">Could not load the leaderboard.</p>'; }
+  catch (e) { if ($("miniLb")) $("miniLb").innerHTML = '<p class="empty">Could not load.</p>'; }
 }
+const subLabel = (e) => (e.grouped ? "Grouped" : e.subject);
 function renderExams() {
-  const subs = [...new Set(exams.map((e) => e.subject))];
+  const subs = [...new Set(exams.map(subLabel))];
   $("exchips").innerHTML = subs.length > 1 ? ['<button data-v="" class="' + (exSub ? "" : "on") + '">All</button>'].concat(subs.map((s) => `<button data-v="${esc(s)}" class="${exSub === s ? "on" : ""}">${esc(s)}</button>`)).join("") : "";
   $("exchips").querySelectorAll("button").forEach((b) => (b.onclick = () => { exSub = b.dataset.v; renderExams(); }));
-  const list = exams.filter((e) => !exSub || e.subject === exSub);
-  $("exlist").innerHTML = list.length ? `<div class="grid2">${list.map((e) => { const taken = results.filter((r) => r.examId === e.id).length, max = e.maxAttempts || 0, locked = max > 0 && taken >= max;
-    return `<div class="ex"><div class="row sp"><b>${esc(e.title)}</b><span class="tag gray">${esc(e.subject)}</span></div><div class="meta">${ic("clock")} ${e.duration} min <span style="opacity:.4">|</span> ${ic("help")} ${e.qCount || 0} questions</div>
-      <small style="color:var(--muted)">${max ? `Attempts: ${taken}/${max}` : taken ? `Taken ${taken} time${taken > 1 ? "s" : ""}` : "Not taken yet"}</small>
-      <button class="btn full" style="margin-top:6px" data-s="${e.id}" ${locked ? "disabled" : ""}>${locked ? "No attempts left" : taken ? "Try again" : "Start exam"}</button></div>`; }).join("")}</div>` : '<div class="panel"><p class="empty">No exams for your class yet. Check back soon.</p></div>';
+  const list = exams.filter((e) => !exSub || subLabel(e) === exSub);
+  $("exlist").innerHTML = list.length ? `<div class="grid2">${list.map((e) => { const taken = results.filter((r) => r.examId === e.id).length, max = e.maxAttempts || 0, locked = max > 0 && taken >= max, marks = Number(e.totalMarks) || e.qCount || 0;
+    return `<div class="ex"><div class="row sp"><b>${esc(e.title)}</b><span class="tag gray">${esc(subLabel(e))}</span></div>${e.grouped ? `<small style="color:var(--muted)">${(e.subjects || []).map((x) => esc(x.name)).join(" · ")}</small>` : ""}<div class="meta">${ic("clock")} ${e.duration} min <span style="opacity:.4">|</span> ${ic("help")} ${e.qCount || 0} <span style="opacity:.4">|</span> ${ic("target")} ${fmtMarks(marks)} marks</div>
+      <small style="color:var(--muted)">${max ? `Attempts: ${taken}/${max}` : taken ? `Taken ${taken} time${taken > 1 ? "s" : ""}` : "Not taken"}</small>
+      <button class="btn full" style="margin-top:6px" data-s="${e.id}" ${locked ? "disabled" : ""}>${locked ? "No attempts left" : taken ? "Try again" : "Start"}</button></div>`; }).join("")}</div>` : '<div class="panel"><p class="empty">No exams yet.</p></div>';
   $("exlist").querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => (location.href = "exam.html?id=" + b.dataset.s)));
 }
 function renderChat() { unChat = mountChat($("chatbox"), { db, classId: me.classId, className: me.className, uid: user.uid, username: me.username, role: "student", canMod: false, photoURL: me.photoURL || "", full: matchMedia("(max-width:768px)").matches, onBack: () => (depth > 0 ? history.back() : go("dash", "init")) }); }
 async function renderLb() {
   $("lbTitle").textContent = (lbScope === "day" ? "Top students today" : "Top students this week") + (lbWho === "mine" ? " · " + (me.className || "") : ""); $("lbList").innerHTML = skel(5);
-  try { const b = await getBoard(lbScope, lbWho === "mine" ? { classId: me.classId } : null); if (cur === "lb") $("lbList").innerHTML = boardHTML(b, user.uid, 30); } catch (e) { $("lbList").innerHTML = '<p class="empty">Could not load the leaderboard.</p>'; }
+  try { const b = await getBoard(lbScope, lbWho === "mine" ? { classId: me.classId } : null); if (cur === "lb") $("lbList").innerHTML = boardHTML(b, user.uid, 30); } catch (e) { $("lbList").innerHTML = '<p class="empty">Could not load.</p>'; }
 }
 document.querySelectorAll("#lbScope button").forEach((b) => (b.onclick = () => { lbScope = b.dataset.v; document.querySelectorAll("#lbScope button").forEach((x) => x.classList.toggle("on", x === b)); renderLb(); }));
 document.querySelectorAll("#lbWho button").forEach((b) => (b.onclick = () => { lbWho = b.dataset.v; document.querySelectorAll("#lbWho button").forEach((x) => x.classList.toggle("on", x === b)); renderLb(); }));
 $("lbRef").onclick = renderLb;
-function renderResults() { $("rslist").innerHTML = results.length ? results.map(resItem).join("") : '<div class="panel"><p class="empty">You have not taken an exam yet.</p></div>'; bindReview($("rslist")); }
-function renderAnn() { $("anlist").innerHTML = anns.length ? anns.map(annItem).join("") : '<div class="panel"><p class="empty">No announcements yet.</p></div>'; }
+function renderResults() { $("rslist").innerHTML = results.length ? results.map(resItem).join("") : '<div class="panel"><p class="empty">No exams taken yet.</p></div>'; bindReview($("rslist")); }
+function renderAnn() { $("anlist").innerHTML = anns.length ? anns.map(annItem).join("") : '<div class="panel"><p class="empty">Nothing yet.</p></div>'; }
 function bindReview(root) { root.querySelectorAll("[data-rv]").forEach((b) => (b.onclick = () => openReview(results.find((r) => r.id === b.dataset.rv)))); }
 function openReview(r) {
-  $("mbox").innerHTML = `<div class="row sp"><h3>${esc(r.title)}</h3><button class="btn ghost sm" id="mx">Close</button></div><p>${r.score}/${r.total} · ${r.pct}% · Grade ${esc(r.grade)}</p>` +
-    (r.answers || []).map((a, n) => { const right = a.a === a.c; return `<div class="rev"><b>${n + 1}. ${esc(a.t)}</b><br>Your answer: <span class="${right ? "okc" : "noc"}">${a.a ? esc(a.o[a.a]) : "Not answered"}</span>${right ? "" : `<br>Correct: <span class="okc">${esc(a.o[a.c])}</span>`}${a.e ? `<br><small class="inl" style="color:var(--muted)">${ic("bulb")} ${esc(a.e)}</small>` : ""}</div>`; }).join("");
+  const bk = (r.breakdown || []).length ? `<div class="bk">${r.breakdown.map((b) => `<div><span>${esc(b.subject)}</span><b>${fmtMarks(b.got)}/${fmtMarks(b.out)}</b></div>`).join("")}</div>` : "";
+  $("mbox").innerHTML = `<div class="row sp"><h3>${esc(r.title)}</h3><button class="btn ghost sm" id="mx">Close</button></div><p>${fmtMarks(r.score)}/${fmtMarks(r.total)} marks · ${r.pct}%</p>${bk}` +
+    (r.answers || []).map((a, n) => { const right = a.a === a.c; return `<div class="rev"><b>${n + 1}. ${esc(a.t)}</b>${a.s ? ` <span class="tag gray">${esc(a.s)}</span>` : ""}<br>Your answer: <span class="${right ? "okc" : "noc"}">${a.a ? esc(a.o[a.a]) : "Not answered"}</span>${right ? "" : `<br>Correct: <span class="okc">${esc(a.o[a.c])}</span>`}${a.e ? `<br><small class="inl" style="color:var(--muted)">${ic("bulb")} ${esc(a.e)}</small>` : ""}</div>`; }).join("");
   openModal();
 }
 function renderSettings() {
   $("s-settings").innerHTML = `<div class="panel"><div class="panel-h"><h3>${ic("user")}Profile</h3></div>
       <div class="pedit"><label class="pav" for="file" id="pav"><span id="pavw">${avatar(me.photoURL, me.username, "av xl")}</span><span class="cam">${ic("camera")}</span></label><input id="file" type="file" accept="image/*" class="hide">
-        <div class="grow"><b>@${esc(me.username)}</b><small>Tap the camera to change your picture.</small>${me.photoURL ? '<button class="btn ghost sm" id="rmPhoto">Remove picture</button>' : ""}</div></div>
+        <div class="grow"><b>@${esc(me.username)}</b><small>Tap the camera to change</small>${me.photoURL ? '<button class="btn ghost sm" id="rmPhoto">Remove picture</button>' : ""}</div></div>
       <label class="l">Full name</label><input id="pn" maxlength="40" value="${esc(me.name || "")}" autocomplete="name">
       <label class="l">Email</label><input value="${esc(user.email)}" disabled>
       <label class="l">Class</label><input value="${esc(me.className || "")}" disabled>
@@ -200,7 +200,7 @@ function renderSettings() {
   hydrate($("s-settings")); bindInstall($("s-settings")); $("out3").onclick = () => askSignOut(() => signOut(auth));
   $("saveProf").onclick = async () => { const name = $("pn").value.trim(); if (!name) return toast("Enter your name", true); $("saveProf").disabled = true;
     try { await updateDoc(doc(db, "users", user.uid), { name }); await updateProfile(user, { displayName: name }); me.name = name; syncMember(); toast("Profile saved"); } catch (x) { toast(x.message, true); } $("saveProf").disabled = false; };
-  if ($("rmPhoto")) $("rmPhoto").onclick = async () => { if (!(await confirmBox({ title: "Remove picture?", message: "Your classmates will see your initial instead.", confirmText: "Remove", danger: true }))) return; try { await updateDoc(doc(db, "users", user.uid), { photoURL: "" }); await updateProfile(user, { photoURL: null }); me.photoURL = ""; syncMember(); paintUser(); renderSettings(); toast("Picture removed"); } catch (x) { toast(x.message, true); } };
+  if ($("rmPhoto")) $("rmPhoto").onclick = async () => { if (!(await confirmBox({ title: "Remove picture?", message: "", confirmText: "Remove", danger: true }))) return; try { await updateDoc(doc(db, "users", user.uid), { photoURL: "" }); await updateProfile(user, { photoURL: null }); me.photoURL = ""; syncMember(); paintUser(); renderSettings(); toast("Picture removed"); } catch (x) { toast(x.message, true); } };
   $("file").onchange = async (ev) => {
     const f = ev.target.files[0]; if (!f) return;
     if (!f.type.startsWith("image/")) return toast("Choose an image file", true);

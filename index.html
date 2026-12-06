@@ -4,12 +4,12 @@
 <title>Sign in</title><link rel="stylesheet" href="portal.css"></head><body>
 <div class="auth" id="lw" style="visibility:hidden">
 <aside class="auth-side"><div class="brand"><span class="m" data-logo></span>JambPlug</div>
-  <div><h2>Practise smarter. Climb higher.</h2><p>JAMB-style exams, instant grading, daily streaks and a class leaderboard, all in one place.</p><ul><li><span data-i="target"></span>Realistic timed practice exams</li><li><span data-i="flame"></span>Daily streaks and achievement badges</li><li><span data-i="trophy"></span>Compete with your class on the leaderboard</li></ul></div><small>More than a game. Practise, compete and grow together.</small></aside>
+  <div><h2>Practise. Compete. Grow.</h2><ul><li><span data-i="target"></span>Timed practice exams</li><li><span data-i="flame"></span>Daily streaks and badges</li><li><span data-i="trophy"></span>Class leaderboard</li></ul></div><small></small></aside>
 <main class="auth-main"><div class="auth-deco"><span class="d1"></span><span class="d2"></span><span class="d3"></span><span class="d4"></span></div><button class="tbtn auth-theme" data-theme-toggle></button>
 <div class="auth-card">
   <div class="auth-logo" data-logo></div>
-  <h1 id="ttl">Welcome Back</h1><div class="sub" id="sub">Sign in to continue</div>
-  <div id="cfgwarn" class="warn hide"><span data-i="info"></span><span>Setup not finished: open <b>firebase-config.js</b> and paste your Firebase details.</span></div>
+  <h1 id="ttl">Welcome Back</h1><div class="sub" id="sub">Sign in</div>
+  <div id="cfgwarn" class="warn hide"><span data-i="info"></span><span>Add your Firebase details in <b>firebase-config.js</b>.</span></div>
   <div class="seg2"><button id="tIn" class="on">Sign in</button><button id="tUp">Create account</button></div>
   <form id="frm" novalidate>
   <div class="field hide" id="f_name"><span data-i="user"></span><input id="name" type="text" placeholder="Full name" autocomplete="name" aria-label="Full name"></div><div class="ferr" id="e_name" role="alert"></div>
@@ -18,9 +18,8 @@
   <div class="hint hide" id="pwhint">At least 6 characters</div>
   <div class="auth-row" id="inrow"><label class="chk"><input type="checkbox" id="rem" checked><i data-i="check"></i>Remember me</label><a href="#" id="forgot">Forgot password?</a></div>
   <button id="go" class="btn-login" type="submit"><span id="gol" class="inlsp">Login</span><span class="go" data-i="arrow"></span></button></form>
-  <div class="or" style="margin:22px 0 16px">or continue with</div>
+  <div class="or" style="margin:22px 0 16px">or</div>
   <div class="socials"><button class="social" id="google" aria-label="Continue with Google" data-google></button></div>
-  <div class="auth-foot">Practise &bull; Compete &bull; Grow together</div>
 </div></main></div>
 <script type="module">
 import { auth, db, configured, APP_NAME, toast, sendWelcome, GOOGLE, SPINNER } from "./app.js";
@@ -36,7 +35,7 @@ function fieldErr(k, msg) { const e = $("e_" + k), f = $("f_" + k); e.textConten
 function setMode(m){ mode=m; $("tIn").classList.toggle("on",m==="in"); $("tUp").classList.toggle("on",m==="up");
   $("tIn").setAttribute("aria-pressed", m==="in"); $("tUp").setAttribute("aria-pressed", m==="up");
   $("f_name").classList.toggle("hide",m==="in"); $("gol").textContent = m==="in"?"Login":"Create account";
-  $("ttl").textContent = m==="in"?"Welcome Back":"Join "+APP_NAME; $("sub").textContent = m==="in"?"Sign in to continue":"Create your free account";
+  $("ttl").textContent = m==="in"?"Welcome Back":"Join "+APP_NAME; $("sub").textContent = m==="in"?"Sign in":"Create your account";
   $("pw").autocomplete = m==="in"?"current-password":"new-password";
   $("inrow").classList.toggle("hide", m==="up"); $("pwhint").classList.toggle("hide", m==="in");
   fieldErr("name"); fieldErr("pw"); $("pw").value = ""; }
@@ -50,7 +49,7 @@ async function ensureProfile(user, name) {
   await setDoc(ref, { name: name || user.displayName || "", email: user.email, photoURL: user.photoURL || "", track: null, classId: null, totalExams: 0, sumPct: 0, streak: 0, bestStreak: 0, lastDay: "", badges: [], createdAt: serverTimestamp() });
   return true;
 }
-const nice = (e) => ({ "auth/invalid-credential":"Wrong email or password","auth/email-already-in-use":"That email already has an account — sign in instead","auth/weak-password":"Password must be at least 6 characters","auth/invalid-email":"That email doesn't look right","auth/popup-closed-by-user":"Google sign-in was closed","auth/unauthorized-domain":"This website address isn't added in Firebase > Authentication > Settings > Authorized domains" }[e.code] || e.message);
+const nice = (e) => ({ "auth/invalid-credential":"Wrong email or password","auth/email-already-in-use":"That email already has an account","auth/weak-password":"Password must be at least 6 characters","auth/invalid-email":"That email doesn't look right","auth/popup-closed-by-user":"Google sign-in was closed","auth/unauthorized-domain":"Add this site in Firebase > Authentication > Authorized domains" }[e.code] || e.message);
 
 $("frm").onsubmit = async (ev) => {
   ev.preventDefault(); if ($("go").disabled) return;
@@ -76,8 +75,8 @@ $("google").onclick = async () => {
   catch (e) { toast(nice(e), true); }
 };
 $("forgot").onclick = async (e) => { e.preventDefault(); const em=$("email").value.trim();
-  if(!em) return toast("Type your email above first", true);
-  try{ await sendPasswordResetEmail(auth, em); toast("Reset link sent — check your email"); }catch(x){ toast(nice(x), true); } };
+  if(!em) return toast("Type your email first", true);
+  try{ await sendPasswordResetEmail(auth, em); toast("Reset link sent"); }catch(x){ toast(nice(x), true); } };
 onAuthStateChanged(auth, (u) => { if (u) { try { localStorage.setItem("jp_in", "1"); } catch (e) {} location.replace("home.html"); } else { try { localStorage.removeItem("jp_in"); } catch (e) {} $("lw").style.visibility = "visible"; } });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script></body></html>
