@@ -24,7 +24,7 @@
   </div>
 </div>
 <script type="module">
-import { auth, db, API_URL, toast, esc, APP_NAME, ic, hydrate, badgeSVG, BADGES, loadBands, gradeOf, dayKey, getBoard, earnBadges } from "./app.js";
+import { auth, db, API_URL, toast, confirmBox, esc, APP_NAME, ic, hydrate, badgeSVG, BADGES, loadBands, gradeOf, dayKey, getBoard, earnBadges } from "./app.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, getDocs, addDoc, collection, query, where, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
@@ -53,8 +53,8 @@ onAuthStateChanged(auth, async (u) => {
   } catch (err) { stop("Could not load the exam: " + err.message); }
 });
 $("cancel").onclick = $("again").onclick = () => (location.href = "home.html?tab=exams"); $("lbb").onclick = () => (location.href = "home.html?tab=lb");
-window.addEventListener("popstate", () => { if (done || !startedAt) return;
-  if (confirm("Leave the exam? It will be submitted now with the answers you have.")) finish(false); else history.pushState({ exam: 1 }, ""); });
+window.addEventListener("popstate", async () => { if (done || !startedAt) return;
+  if (await confirmBox({ title: "Leave the exam?", message: "It will be submitted now with the answers you have.", confirmText: "Submit and leave", cancelText: "Keep going", danger: true })) finish(false); else history.pushState({ exam: 1 }, ""); });
 $("start").onclick = () => {
   history.pushState({ exam: 1 }, "");
   $("intro").classList.add("hide"); $("run").classList.remove("hide"); $("timer").classList.remove("hide");
@@ -74,8 +74,8 @@ function show(i) {
   $("grid").querySelectorAll(".dot").forEach((b) => (b.onclick = () => show(+b.dataset.n)));
 }
 $("prev").onclick = () => show(idx - 1); $("next").onclick = () => show(idx + 1);
-$("submit").onclick = () => { const left = qs.filter((q) => !ans[q.id]).length;
-  if (confirm(left ? `You have ${left} unanswered question(s). Submit anyway?` : "Submit your exam now?")) finish(false); };
+$("submit").onclick = async () => { const left = qs.filter((q) => !ans[q.id]).length;
+  if (await confirmBox({ title: "Submit exam?", message: left ? `You have ${left} unanswered question${left === 1 ? "" : "s"}. Submit anyway?` : "You have answered every question.", confirmText: "Submit", cancelText: "Go back", icon: "exam" })) finish(false); };
 
 async function finish(auto) {
   if (done) return; done = true; clearInterval(tick); window.onbeforeunload = null; if (history.state && history.state.exam) history.back();

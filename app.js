@@ -4,7 +4,7 @@ import { initializeFirestore, getFirestore, persistentLocalCache, persistentMult
 import { firebaseConfig, APP_NAME, API_URL } from "./firebase-config.js";
 
 export const configured = !String(firebaseConfig.apiKey).startsWith("PASTE");
-// Admin and teacher pages set window.__APP so they get their OWN login session, separate from the student app.
+// The admin page sets window.__APP so it gets its OWN login session, separate from the student app.
 const NAME = window.__APP || "[DEFAULT]";
 const app = initializeApp(configured ? firebaseConfig : { apiKey: "x", projectId: "x", appId: "x" }, NAME);
 export const auth = getAuth(app);
@@ -18,12 +18,38 @@ export const TRACKS = {
   commercial: { label: "Commercial", icon: "trend", note: "Economics, Accounting, Commerce and more" }
 };
 
-export function toast(msg, bad) {
-  let t = document.getElementById("toast");
-  if (!t) { t = document.createElement("div"); t.id = "toast"; document.body.appendChild(t); }
-  t.textContent = msg; t.className = "show" + (bad ? " bad" : "");
-  clearTimeout(t._h); t._h = setTimeout(() => (t.className = ""), 3500);
+/* ---- one alert style for the whole app: toast, confirmBox, alertBox ---- */
+export function toast(msg, kind) {
+  const k = kind === true ? "error" : kind === false || kind == null ? "success" : kind;
+  let host = document.getElementById("toasts");
+  if (!host) { host = document.createElement("div"); host.id = "toasts"; host.setAttribute("aria-live", "polite"); document.body.appendChild(host); }
+  while (host.children.length >= 3) host.firstChild.remove();
+  const t = document.createElement("div"); t.className = "toast " + k; t.setAttribute("role", k === "error" ? "alert" : "status");
+  t.innerHTML = `<span class="ti">${ic(k === "error" ? "warn" : k === "info" ? "info" : "checkc")}</span><span class="tm">${esc(msg)}</span>`;
+  const kill = () => { t.classList.add("out"); setTimeout(() => t.remove(), 220); };
+  t.onclick = kill; host.appendChild(t); setTimeout(kill, k === "error" ? 4800 : 3200);
 }
+function dialog({ title, message, confirmText = "OK", cancelText = "Cancel", danger = false, single = false, icon }) {
+  return new Promise((resolve) => {
+    const prevFocus = document.activeElement; let result = false;
+    const el = document.createElement("div"); el.className = "dlg"; el.setAttribute("role", "alertdialog"); el.setAttribute("aria-modal", "true");
+    el.innerHTML = `<div class="dlg-card"><div class="dlg-ic ${danger ? "danger" : ""}">${ic(icon || (danger ? "warn" : single ? "info" : "help"))}</div>
+      <h3>${esc(title || "")}</h3>${message ? `<p>${esc(message)}</p>` : ""}
+      <div class="dlg-btns">${single ? "" : `<button class="btn ghost" data-c>${esc(cancelText)}</button>`}<button class="btn ${danger ? "red" : ""}" data-ok>${esc(confirmText)}</button></div></div>`;
+    document.body.appendChild(el);
+    const ok = el.querySelector("[data-ok]"), cancel = el.querySelector("[data-c]");
+    const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); closeLayer(); }
+      if (e.key === "Tab") { const f = [...el.querySelectorAll("button")], i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); } };
+    document.addEventListener("keydown", onKey);
+    pushLayer(() => { document.removeEventListener("keydown", onKey); el.classList.add("out"); setTimeout(() => el.remove(), 200); if (prevFocus && prevFocus.focus) try { prevFocus.focus(); } catch (e) {} resolve(result); });
+    ok.onclick = () => { result = true; closeLayer(); }; if (cancel) cancel.onclick = () => closeLayer();
+    el.onclick = (e) => { if (e.target === el) closeLayer(); };
+    (danger && cancel ? cancel : ok).focus();
+  });
+}
+export const confirmBox = (o) => dialog(o);
+export const alertBox = (o) => dialog({ ...o, single: true });
+export const SPINNER = '<svg class="spin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="42 60" stroke-linecap="round"/></svg>';
 export const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // Asks the server to email a welcome message. Never blocks sign-up if it fails.
@@ -77,7 +103,6 @@ const P = {
   refresh: '<path d="M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   sparkles: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
-  teacher: '<path d="M3 4h18M5 4v10h14V4M12 14v4M8 21l4-3 4 3"/>',
   hourglass: '<path d="M6 3h12M6 21h12M7 3v3a5 5 0 0 0 2 4l1 2-1 2a5 5 0 0 0-2 4v3M17 3v3a5 5 0 0 1-2 4l-1 2 1 2a5 5 0 0 1 2 4v3"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
@@ -88,6 +113,7 @@ const P = {
   columns: '<path d="M3 21h18M5 21V10M10 21V10M14 21V10M19 21V10M3 10l9-6 9 6z"/>',
   award: '<circle cx="12" cy="9" r="6"/><path d="M8.500 14L7 22l5-3 5 3-1.500-8"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  warn: '<path d="M12 3.500l10 17.500H2z"/><path d="M12 10v5M12 18h.01"/>',
   send: '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
   reply: '<path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
@@ -158,7 +184,7 @@ export const dayKey = (d = new Date()) => d.getFullYear() + "-" + String(d.getMo
 export function weekStartKey() { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dayKey(d); }
 export const initials = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase() || "?";
 export const fmtDate = (ts) => (ts && ts.toDate ? ts.toDate().toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
-export const avatar = (url, name, cls = "av") => url ? `<img class="${cls}" src="${esc(url)}" alt="">` : `<span class="${cls}">${esc(initials(name))}</span>`;
+export const avatar = (url, name, cls = "av") => { const i = esc(initials(name)).replace(/[^\w?]/g, ""); return url ? `<img class="${cls}" src="${esc(url)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=&quot;${cls}&quot;>${i}</span>'">` : `<span class="${cls}">${esc(initials(name))}</span>`; };
 
 export function buildNav(el, items, onPick) {
   el.innerHTML = items.map((i) => i.label ? `<div class="nav-label">${i.label}</div>` : `<div class="nav-item" data-k="${i.k}">${ICON[i.icon]}<span>${i.t}</span></div>`).join("");
@@ -238,3 +264,5 @@ export function installCardHTML() {
   return `<div class="panel"><div class="panel-h"><h3>${ic("download")}Install JambPlug</h3></div><p style="font-size:.84rem;margin-bottom:12px">Open it from your home screen like a normal app: full screen, faster to start.</p>${body}</div>`;
 }
 export function bindInstall(root = document) { root.querySelectorAll("[data-install]").forEach((b) => { b.onclick = async () => { await runInstall(); }; }); }
+
+export async function askSignOut(doIt) { if (await confirmBox({ title: "Sign out?", message: "You will need to sign in again to continue.", confirmText: "Sign out", icon: "logout" })) doIt(); }

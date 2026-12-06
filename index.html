@@ -11,31 +11,37 @@
   <h1 id="ttl">Welcome Back</h1><div class="sub" id="sub">Sign in to continue</div>
   <div id="cfgwarn" class="warn hide"><span data-i="info"></span><span>Setup not finished: open <b>firebase-config.js</b> and paste your Firebase details.</span></div>
   <div class="seg2"><button id="tIn" class="on">Sign in</button><button id="tUp">Create account</button></div>
-  <div class="field hide" id="f_name"><span data-i="user"></span><input id="name" type="text" placeholder="Full name" autocomplete="name"></div>
-  <div class="field " id="f_email"><span data-i="mail"></span><input id="email" type="email" placeholder="Email" autocomplete="email"></div>
-  <div class="field " id="f_pw"><span data-i="lock"></span><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><button type="button" class="eye" data-eye="pw" aria-label="Show password"></button></div>
-  <div class="auth-row"><label class="chk"><input type="checkbox" id="rem" checked><i data-i="check"></i>Remember me</label><a href="#" id="forgot">Forgot password?</a></div>
-  <button id="go" class="btn-login"><span id="gol">Login</span><span class="go" data-i="arrow"></span></button>
+  <form id="frm" novalidate>
+  <div class="field hide" id="f_name"><span data-i="user"></span><input id="name" type="text" placeholder="Full name" autocomplete="name" aria-label="Full name"></div><div class="ferr" id="e_name" role="alert"></div>
+  <div class="field" id="f_email"><span data-i="mail"></span><input id="email" type="email" placeholder="Email" autocomplete="email" inputmode="email" aria-label="Email"></div><div class="ferr" id="e_email" role="alert"></div>
+  <div class="field" id="f_pw"><span data-i="lock"></span><input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password"><button type="button" class="eye" data-eye="pw" aria-label="Show or hide password"></button></div><div class="ferr" id="e_pw" role="alert"></div>
+  <div class="hint hide" id="pwhint">At least 6 characters</div>
+  <div class="auth-row" id="inrow"><label class="chk"><input type="checkbox" id="rem" checked><i data-i="check"></i>Remember me</label><a href="#" id="forgot">Forgot password?</a></div>
+  <button id="go" class="btn-login" type="submit"><span id="gol" class="inlsp">Login</span><span class="go" data-i="arrow"></span></button></form>
   <div class="or" style="margin:22px 0 16px">or continue with</div>
   <div class="socials"><button class="social" id="google" aria-label="Continue with Google" data-google></button></div>
-  <p class="auth-switch" id="sw">Don't have an account? <a href="#" id="swl">Sign up</a></p>
   <div class="auth-foot">Practise &bull; Compete &bull; Grow together</div>
 </div></main></div>
 <script type="module">
-import { auth, db, configured, APP_NAME, toast, sendWelcome, GOOGLE } from "./app.js";
+import { auth, db, configured, APP_NAME, toast, sendWelcome, GOOGLE, SPINNER } from "./app.js";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, updateProfile, onAuthStateChanged, sendPasswordResetEmail, setPersistence, browserLocalPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
 let mode = "in";
 document.title = APP_NAME; $("google").innerHTML = GOOGLE;
 if (!configured) $("cfgwarn").classList.remove("hide");
+const errs = {};
+function fieldErr(k, msg) { const e = $("e_" + k), f = $("f_" + k); e.textContent = msg || ""; e.classList.toggle("on", !!msg); f.classList.toggle("bad", !!msg); }
+["name", "email", "pw"].forEach((k) => $(k).addEventListener("input", () => fieldErr(k, "")));
 function setMode(m){ mode=m; $("tIn").classList.toggle("on",m==="in"); $("tUp").classList.toggle("on",m==="up");
+  $("tIn").setAttribute("aria-pressed", m==="in"); $("tUp").setAttribute("aria-pressed", m==="up");
   $("f_name").classList.toggle("hide",m==="in"); $("gol").textContent = m==="in"?"Login":"Create account";
   $("ttl").textContent = m==="in"?"Welcome Back":"Join "+APP_NAME; $("sub").textContent = m==="in"?"Sign in to continue":"Create your free account";
   $("pw").autocomplete = m==="in"?"current-password":"new-password";
-  $("sw").innerHTML = m==="in"?'Don\'t have an account? <a href="#" id="swl">Sign up</a>':'Already have an account? <a href="#" id="swl">Sign in</a>';
-  $("swl").onclick=(e)=>{e.preventDefault();setMode(mode==="in"?"up":"in");}; }
-$("tIn").onclick=()=>setMode("in"); $("tUp").onclick=()=>setMode("up"); $("swl").onclick=(e)=>{e.preventDefault();setMode("up");};
+  $("inrow").classList.toggle("hide", m==="up"); $("pwhint").classList.toggle("hide", m==="in");
+  fieldErr("name"); fieldErr("pw"); $("pw").value = ""; }
+$("tIn").onclick=()=>setMode("in"); $("tUp").onclick=()=>setMode("up");
+if (new URLSearchParams(location.search).get("mode") === "signup") setMode("up");
 const keep = () => setPersistence(auth, $("rem").checked ? browserLocalPersistence : browserSessionPersistence).catch(() => {});
 
 async function ensureProfile(user, name) {
@@ -46,21 +52,23 @@ async function ensureProfile(user, name) {
 }
 const nice = (e) => ({ "auth/invalid-credential":"Wrong email or password","auth/email-already-in-use":"That email already has an account — sign in instead","auth/weak-password":"Password must be at least 6 characters","auth/invalid-email":"That email doesn't look right","auth/popup-closed-by-user":"Google sign-in was closed","auth/unauthorized-domain":"This website address isn't added in Firebase > Authentication > Settings > Authorized domains" }[e.code] || e.message);
 
-$("go").onclick = async () => {
+$("frm").onsubmit = async (ev) => {
+  ev.preventDefault(); if ($("go").disabled) return;
   if (!configured) return toast("Finish firebase-config.js first", true);
-  const email=$("email").value.trim(), pw=$("pw").value, name=$("name").value.trim();
-  if (!email || !pw) return toast("Enter email and password", true);
-  if (mode==="up" && !name) return toast("Enter your name", true);
-  $("go").disabled = true; await keep();
+  const email=$("email").value.trim(), pw=$("pw").value, name=$("name").value.trim(); let bad = false;
+  if (mode==="up" && !name) { fieldErr("name", "Enter your full name"); bad = true; }
+  if (!email) { fieldErr("email", "Enter your email"); bad = true; } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { fieldErr("email", "That email doesn't look right"); bad = true; }
+  if (!pw) { fieldErr("pw", "Enter your password"); bad = true; } else if (mode==="up" && pw.length < 6) { fieldErr("pw", "Password must be at least 6 characters"); bad = true; }
+  if (bad) return;
+  const label = $("gol").textContent; $("go").disabled = true; $("gol").innerHTML = SPINNER + "Please wait..."; await keep();
   try {
     if (mode==="up") {
       const c = await createUserWithEmailAndPassword(auth, email, pw);
       await updateProfile(c.user, { displayName: name });
       await ensureProfile(c.user, name); sendWelcome(c.user);
     } else { await signInWithEmailAndPassword(auth, email, pw); }
-  } catch (e) { toast(nice(e), true); $("go").disabled = false; }
+  } catch (e) { toast(nice(e), true); $("go").disabled = false; $("gol").textContent = label; }
 };
-$("pw").onkeydown = (e) => { if (e.key === "Enter") $("go").click(); };
 $("google").onclick = async () => {
   if (!configured) return toast("Finish firebase-config.js first", true);
   await keep();

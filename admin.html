@@ -27,15 +27,12 @@
       </section>
 
       <section class="section" id="s-classes">
-        <div class="panel"><div class="panel-h"><h3>Create a class</h3></div><p style="font-size:.82rem;margin-bottom:10px">Teachers create their own classes too. Here you can add one yourself, mark any class <b>Full</b> (hides it from new students) or delete an empty one.</p>
+        <div class="panel"><div class="panel-h"><h3>Create a class</h3></div><p style="font-size:.82rem;margin-bottom:10px">Add a class, mark any class <b>Full</b> (hides it from new students) or delete an empty one.</p>
           <input id="cn" placeholder="Class name (e.g. SS3 Science A)"><select id="ck"></select><button class="btn gold" id="cmk">Create class</button></div>
         <div class="panel"><div class="panel-h"><h3>All classes</h3></div><div id="clist"></div></div>
       </section>
 
-      <section class="section" id="s-teachers"><div class="panel"><div class="panel-h"><h3>Teachers</h3></div>
-        <p style="font-size:.82rem;margin-bottom:10px">Teachers sign up at <b>/teacher-login.html</b>. They can only create classes after you approve them here.</p><div id="tlist"></div></div></section>
-
-      <section class="section" id="s-subjects"><div class="panel"><div class="panel-h"><h3>Standard subjects</h3></div>
+            <section class="section" id="s-subjects"><div class="panel"><div class="panel-h"><h3>Standard subjects</h3></div>
         <p style="font-size:.82rem;margin-bottom:10px">Set the subjects for each category. "Common" subjects apply to every class. Students see their category's subjects, and you pick from this list when creating exams.</p>
         <div id="subjBox"></div><button class="btn gold" id="saveSubj" style="margin-top:8px">Save subjects</button></div></section>
 
@@ -89,15 +86,15 @@
 </div>
 <div id="modal" class="modal hide"><div class="mbox" id="mbox"></div></div>
 <script type="module">
-import { auth, db, API_URL, TRACKS, toast, esc, APP_NAME, ic, hydrate, appearanceHTML, hideSplash, openModal, consumeDrop, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, DEFAULT_BANDS, loadBands, loadSubjects, subjectsFor, DEFAULT_SUBJECTS } from "./app.js";
+import { auth, db, API_URL, TRACKS, toast, confirmBox, esc, APP_NAME, ic, hydrate, appearanceHTML, hideSplash, openModal, consumeDrop, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, DEFAULT_BANDS, loadBands, loadSubjects, subjectsFor, DEFAULT_SUBJECTS , askSignOut } from "./app.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, orderBy, limit, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
-let exams = [], users = [], results = [], cur = null, qs = [], anns = [], bands = [], classes = [], teachers = [], counts = {}, subj = {}, lbScope = "day", closeSb, curTab = "dash";
+let exams = [], users = [], results = [], cur = null, qs = [], anns = [], bands = [], classes = [], counts = {}, subj = {}, lbScope = "day", closeSb, curTab = "dash";
 document.title = "Admin · " + APP_NAME; $("bn").textContent = APP_NAME;
-const ITEMS = [{ label: "Overview" }, { k: "dash", t: "Overview", icon: "home" }, { label: "Manage" }, { k: "ann", t: "Announcements", icon: "bell" }, { k: "classes", t: "Classes", icon: "users" }, { k: "teachers", t: "Teachers", icon: "user" },
+const ITEMS = [{ label: "Overview" }, { k: "dash", t: "Overview", icon: "home" }, { label: "Manage" }, { k: "ann", t: "Announcements", icon: "bell" }, { k: "classes", t: "Classes", icon: "users" },
   { k: "subjects", t: "Subjects", icon: "book" }, { k: "exams", t: "Exams", icon: "exam" }, { k: "students", t: "Students", icon: "users" }, { label: "Insights" }, { k: "results", t: "Results", icon: "chart" }, { k: "lb", t: "Leaderboard", icon: "trophy" }, { k: "grading", t: "Grading", icon: "sliders" }, { label: "Account" }, { k: "settings", t: "Settings", icon: "gear" }];
-const TITLES = { dash: ["Overview", "Platform summary"], ann: ["Announcements", "Post news to students"], classes: ["Classes", "Create, fill and manage classes"], teachers: ["Teachers", "Approve teacher accounts"], subjects: ["Subjects", "Standard subjects per category"],
+const TITLES = { dash: ["Overview", "Platform summary"], ann: ["Announcements", "Post news to students"], classes: ["Classes", "Create, fill and manage classes"], subjects: ["Subjects", "Standard subjects per category"],
   exams: ["Exams", "Create exams and questions"], students: ["Students", "Accounts and classes"], results: ["Results", "Every exam attempt"], lb: ["Leaderboard", "Who is on top"], grading: ["Grading", "Grade bands for every result"], settings: ["Settings", "Appearance and account"] };
 const ready = hideSplash;
 
@@ -109,7 +106,7 @@ onAuthStateChanged(auth, async (u) => {
   $("shell").classList.remove("hide"); $("un").textContent = u.email; closeSb = wireSidebar(); buildNav($("nav"), ITEMS, go); ready();
   await loadAll(); go(new URLSearchParams(location.search).get("tab") || "dash", "init");
 });
-$("back").onclick = $("out").onclick = () => signOut(auth);
+$("back").onclick = $("out").onclick = () => askSignOut(() => signOut(auth));
 $("reload").onclick = async () => { await loadAll(); go(curTab); toast("Reloaded"); };
 window.addEventListener("popstate", (e) => { const st = e.state || {}; if (!$("shell") || $("shell").classList.contains("hide")) return; if (st.mgr) { if (!cur || cur.id !== st.mgr) openMgr(st.mgr, true); } else go(st.tab || "dash", "pop"); });
 function go(k, mode) {
@@ -117,13 +114,13 @@ function go(k, mode) {
   document.querySelectorAll(".section").forEach((s) => s.classList.toggle("active", s.id === "s-" + k));
   $("tt").textContent = TITLES[k][0]; $("ts").textContent = TITLES[k][1]; markActive($("nav"), k); closeSb && closeSb();
   if (mode === "init") history.replaceState({ tab: k }, "", "?tab=" + k); else if (!mode) { const rep = consumeDrop(); if (k !== prev || rep || (history.state && history.state.mgr)) history[rep ? "replaceState" : "pushState"]({ tab: k }, "", "?tab=" + k); }
-  ({ dash: renderDash, ann: renderAnns, classes: renderClasses, teachers: renderTeachers, subjects: renderSubjects, exams: renderExams, students: renderStudents, results: renderResults, lb: renderLb, grading: renderGrading, settings: renderSettings })[k]();
+  ({ dash: renderDash, ann: renderAnns, classes: renderClasses, subjects: renderSubjects, exams: renderExams, students: renderStudents, results: renderResults, lb: renderLb, grading: renderGrading, settings: renderSettings })[k]();
   $("content").scrollTop = 0;
 }
 async function loadAll() {
   const g = async (q) => { try { return (await getDocs(q)).docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { console.warn(e); return []; } };
-  [users, exams, results, anns, classes, teachers] = await Promise.all([g(collection(db, "users")), g(query(collection(db, "exams"), orderBy("createdAt", "desc"))),
-    g(query(collection(db, "results"), orderBy("createdAt", "desc"), limit(500))), g(query(collection(db, "announcements"), orderBy("createdAt", "desc"))), g(collection(db, "classes")), g(collection(db, "teachers"))]);
+  [users, exams, results, anns, classes] = await Promise.all([g(collection(db, "users")), g(query(collection(db, "exams"), orderBy("createdAt", "desc"))),
+    g(query(collection(db, "results"), orderBy("createdAt", "desc"), limit(500))), g(query(collection(db, "announcements"), orderBy("createdAt", "desc"))), g(collection(db, "classes"))]);
   [bands, subj] = await Promise.all([loadBands(), loadSubjects()]);
   counts = {}; users.forEach((u) => { if (u.classId) counts[u.classId] = (counts[u.classId] || 0) + 1; });
   $("ck").innerHTML = Object.entries(TRACKS).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join("");
@@ -132,9 +129,8 @@ async function loadAll() {
 /* ---------- overview ---------- */
 async function renderDash() {
   const today = dayKey(), todayN = results.filter((r) => r.createdAt && r.createdAt.toDate && dayKey(r.createdAt.toDate()) === today).length;
-  const avg = results.length ? Math.round(results.reduce((a, r) => a + (r.pct || 0), 0) / results.length) : 0, pend = teachers.filter((t) => !t.approved).length;
+  const avg = results.length ? Math.round(results.reduce((a, r) => a + (r.pct || 0), 0) / results.length) : 0;
   $("s-dash").innerHTML = `<div class="hero"><h2>Admin dashboard</h2><p>${esc(APP_NAME)} · ${users.length} student${users.length === 1 ? "" : "s"} · ${classes.length} class${classes.length === 1 ? "" : "es"}</p></div>
-    ${pend ? `<div class="warn">${ic("teacher")}<span>${pend} teacher${pend > 1 ? "s are" : " is"} waiting for approval. Open <b>Teachers</b>.</span></div>` : ""}
     <div class="stats"><div class="stat"><div class="stat-ic">${ic("users")}</div><div class="stat-num">${users.length}</div><div class="stat-label">Students</div></div>
       <div class="stat"><div class="stat-ic">${ic("school")}</div><div class="stat-num">${classes.length}</div><div class="stat-label">Classes (${classes.filter((c) => c.full).length} full)</div></div>
       <div class="stat"><div class="stat-ic">${ic("exam")}</div><div class="stat-num">${exams.filter((e) => e.published).length}<small style="font-size:.9rem;color:var(--muted)"> / ${exams.length}</small></div><div class="stat-label">Exams published</div></div>
@@ -148,12 +144,12 @@ async function renderDash() {
 /* ---------- announcements ---------- */
 function renderSettings() {
   $("s-settings").innerHTML = appearanceHTML() + `<div class="panel"><div class="panel-h"><h3>${ic("shield")}Account</h3></div><p style="font-size:.86rem;margin-bottom:12px">Signed in as <b>${esc(auth.currentUser?.email || "")}</b></p><button class="btn ghost full" id="out3">${ic("logout")}Sign out</button></div>`;
-  hydrate($("s-settings")); $("out3").onclick = () => signOut(auth);
+  hydrate($("s-settings")); $("out3").onclick = () => askSignOut(() => signOut(auth));
 }
 function renderAnns() {
   $("alist").innerHTML = anns.length ? anns.map((a) => `<div class="item gold"><div class="row sp"><b>${esc(a.title)}</b><span class="tag">${a.audience === "all" ? "Everyone" : TRACKS[a.audience].label}</span></div><p style="margin:4px 0;color:var(--text);font-size:.88rem">${esc(a.body)}</p>
     <div class="row sp"><small>${fmtDate(a.createdAt)}</small><button class="btn red sm" data-d="${a.id}">Delete</button></div></div>`).join("") : '<p class="empty">None yet.</p>';
-  $("alist").querySelectorAll("[data-d]").forEach((b) => (b.onclick = async () => { if (!confirm("Delete this announcement?")) return; await deleteDoc(doc(db, "announcements", b.dataset.d)); await loadAll(); renderAnns(); }));
+  $("alist").querySelectorAll("[data-d]").forEach((b) => (b.onclick = async () => { if (!(await confirmBox({ title: "Delete announcement?", message: "Students will no longer see it.", confirmText: "Delete", danger: true }))) return; await deleteDoc(doc(db, "announcements", b.dataset.d)); await loadAll(); renderAnns(); }));
 }
 $("post").onclick = async () => {
   const title = $("at").value.trim(), body = $("ab").value.trim(); if (!title || !body) return toast("Add a title and message", true);
@@ -164,28 +160,21 @@ $("post").onclick = async () => {
 /* ---------- classes ---------- */
 function renderClasses() {
   $("clist").innerHTML = classes.length ? classes.map((c) => `<div class="item"><div class="row sp"><b>${esc(c.name)}</b><span class="tag ${c.full ? "err" : "ok"}">${c.full ? "Full" : "Open"}</span></div>
-    <small>${TRACKS[c.track] ? TRACKS[c.track].label : ""} · ${c.teacherName ? "Teacher: " + esc(c.teacherName) : "Created by admin"} · ${counts[c.id] || 0} student${(counts[c.id] || 0) === 1 ? "" : "s"}</small>
-    <div class="wrapb"><button class="btn sm ${c.full ? "gold" : ""}" data-f="${c.id}">${c.full ? "Reopen class" : "Mark as full"}</button><button class="btn ghost sm" data-v="${c.id}">Students</button><button class="btn red sm" data-x="${c.id}">Delete</button></div></div>`).join("") : '<p class="empty">No classes yet. Create one above or wait for a teacher.</p>';
+    <small>${TRACKS[c.track] ? TRACKS[c.track].label : ""} · ${counts[c.id] || 0} student${(counts[c.id] || 0) === 1 ? "" : "s"}</small>
+    <div class="wrapb"><button class="btn sm ${c.full ? "gold" : ""}" data-f="${c.id}">${c.full ? "Reopen class" : "Mark as full"}</button><button class="btn ghost sm" data-v="${c.id}">Students</button><button class="btn red sm" data-x="${c.id}">Delete</button></div></div>`).join("") : '<p class="empty">No classes yet. Create one above.</p>';
   $("clist").querySelectorAll("[data-f]").forEach((b) => (b.onclick = async () => { const c = classes.find((x) => x.id === b.dataset.f); await updateDoc(doc(db, "classes", c.id), { full: !c.full }); c.full = !c.full; toast(c.full ? "Marked as full" : "Class reopened"); renderClasses(); }));
   $("clist").querySelectorAll("[data-x]").forEach((b) => (b.onclick = async () => { const id = b.dataset.x; if (counts[id]) return toast("Move the students out first, then delete.", true);
-    if (!confirm("Delete this class?")) return; await deleteDoc(doc(db, "classes", id)); await loadAll(); renderClasses(); }));
+    if (!(await confirmBox({ title: "Delete class?", message: "The class will be removed. Students in it will need a new class.", confirmText: "Delete", danger: true }))) return; await deleteDoc(doc(db, "classes", id)); await loadAll(); renderClasses(); }));
   $("clist").querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { const c = classes.find((x) => x.id === b.dataset.v), m = users.filter((u) => u.classId === c.id);
     $("mbox").innerHTML = `<div class="row sp"><h3>${esc(c.name)}</h3><button class="btn ghost sm" id="mx">Close</button></div><p>${m.length} student(s)</p>` + (m.map((u) => `<div class="rev"><b>@${esc(u.username || "?")}</b> · ${esc(u.name)}</div>`).join("") || '<p class="empty">Nobody yet.</p>');
     openModal(); }));
 }
 $("cmk").onclick = async () => {
   const name = $("cn").value.trim(); if (!name) return toast("Type a class name", true);
-  await addDoc(collection(db, "classes"), { name, track: $("ck").value, teacherUid: "", teacherName: "", full: false, createdAt: serverTimestamp() });
+  await addDoc(collection(db, "classes"), { name, track: $("ck").value, full: false, createdAt: serverTimestamp() });
   $("cn").value = ""; toast("Class created"); await loadAll(); renderClasses();
 };
 
-/* ---------- teachers ---------- */
-function renderTeachers() {
-  $("tlist").innerHTML = teachers.length ? teachers.map((t) => `<div class="item"><div class="row sp"><b>${esc(t.name)}</b><span class="tag ${t.approved ? "ok" : "gray"}">${t.approved ? "Approved" : "Pending"}</span></div><small>${esc(t.email)} · ${classes.filter((c) => c.teacherUid === t.id).length} class(es)</small>
-    <div class="wrapb"><button class="btn sm ${t.approved ? "ghost" : "gold"}" data-a="${t.id}">${t.approved ? "Revoke" : "Approve"}</button><button class="btn red sm" data-x="${t.id}">Remove</button></div></div>`).join("") : '<p class="empty">No teacher has signed up yet.</p>';
-  $("tlist").querySelectorAll("[data-a]").forEach((b) => (b.onclick = async () => { const t = teachers.find((x) => x.id === b.dataset.a); await updateDoc(doc(db, "teachers", t.id), { approved: !t.approved }); t.approved = !t.approved; toast(t.approved ? "Approved" : "Revoked"); renderTeachers(); }));
-  $("tlist").querySelectorAll("[data-x]").forEach((b) => (b.onclick = async () => { if (!confirm("Remove this teacher account record?")) return; await deleteDoc(doc(db, "teachers", b.dataset.x)); await loadAll(); renderTeachers(); }));
-}
 
 /* ---------- subjects ---------- */
 const GROUPS = [["all", "Common (every class)", "bulb"], ["science", "Science", "flask"], ["arts", "Arts", "book"], ["commercial", "Commercial", "trend"]];
@@ -209,7 +198,7 @@ function renderExams() {
   $("elist").querySelectorAll("[data-p]").forEach((b) => (b.onclick = async () => { const e = exams.find((x) => x.id === b.dataset.p);
     if (!e.published && !(e.qCount > 0)) return toast("Add questions before publishing", true);
     await updateDoc(doc(db, "exams", e.id), { published: !e.published }); await loadAll(); renderExams(); }));
-  $("elist").querySelectorAll("[data-x]").forEach((b) => (b.onclick = async () => { if (!confirm("Delete this exam and all its questions?")) return;
+  $("elist").querySelectorAll("[data-x]").forEach((b) => (b.onclick = async () => { if (!(await confirmBox({ title: "Delete exam?", message: "The exam and all its questions will be deleted. This cannot be undone.", confirmText: "Delete", danger: true }))) return;
     const id = b.dataset.x, s = await getDocs(collection(db, "exams", id, "questions")), bt = writeBatch(db);
     s.docs.forEach((d) => bt.delete(d.ref)); bt.delete(doc(db, "exams", id)); await bt.commit(); await loadAll(); renderExams(); }));
 }
@@ -230,7 +219,7 @@ async function loadQs() {
   qs = s.docs.map((d) => ({ id: d.id, ...d.data() })); $("qcount").textContent = qs.length;
   $("qlist").innerHTML = qs.length ? qs.map((q, n) => `<div class="item"><div class="row sp" style="align-items:flex-start"><b>${n + 1}. ${esc(q.text)}</b><button class="btn red sm" data-q="${q.id}">Delete</button></div>
     ${["a", "b", "c", "d"].map((k) => `<div style="font-size:.85rem;margin-top:3px"><span class="inl" style="${k === q.correct ? "color:var(--ok);font-weight:600" : ""}">${k === q.correct ? ic("checkc") : ""}${k.toUpperCase()}. ${esc(q.options[k])}</span></div>`).join("")}${q.explanation ? `<small class="inl">${ic("bulb")} ${esc(q.explanation)}</small>` : ""}</div>`).join("") : '<p class="empty">No questions yet.</p>';
-  $("qlist").querySelectorAll("[data-q]").forEach((b) => (b.onclick = async () => { await deleteDoc(doc(db, "exams", cur.id, "questions", b.dataset.q)); loadQs(); }));
+  $("qlist").querySelectorAll("[data-q]").forEach((b) => (b.onclick = async () => { if (!(await confirmBox({ title: "Delete question?", message: "This question will be removed from the exam.", confirmText: "Delete", danger: true }))) return; await deleteDoc(doc(db, "exams", cur.id, "questions", b.dataset.q)); loadQs(); }));
   if ((cur.qCount || 0) !== qs.length) { cur.qCount = qs.length; await updateDoc(doc(db, "exams", cur.id), { qCount: qs.length }); }
 }
 $("qadd").onclick = async () => {

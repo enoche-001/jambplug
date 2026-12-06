@@ -1,5 +1,19 @@
 # JambPlug — Step 4 (app feel, classes, teachers, usernames, chat, streaks)
 
+## v6: teachers removed
+- Only two roles now: student and admin. Deleted teacher.html and teacher-login.html. Admin no longer has a Teachers tab. Classes are created by the admin only. Paste the new firestore.rules and Publish.
+
+## v5 changes
+- One alert style everywhere: toast(msg, kind), confirmBox(), alertBox() in app.js. No browser alert/confirm/prompt left. They close with the phone Back button.
+- Login: removed the bottom sign-up line (use the Sign in / Create account toggle). Inline field errors, loading spinner, ?mode=signup.
+- sw.js cache jp-v6.
+
+## v4 fixes
+- REQUIRED: Firestore > Rules: paste the new firestore.rules and Publish. (Lets classmates see each other's profile pictures in chat.)
+- Each student's picture is copied to their class on their next app open, then shows on all their messages, old ones too.
+- Class list / setup screens scroll. Chat is full screen on phones with a back arrow; the message box stays above the keyboard.
+- sw.js cache bumped to jp-v5.
+
 ## v3 changes
 - Back button / swipe-back now steps through pages (tabs, exam manager, open sheets) instead of closing the app. On the first page it exits as normal.
 - Loading animation (morphing circles) shows only in the installed app; a normal browser tab shows none.
@@ -27,13 +41,13 @@
 ## Update steps (in order)
 1. Firestore > Rules: paste the new firestore.rules > Publish.
 2. Firestore > TTL (left menu "Time-to-live") > Create policy: Collection group = messages, Timestamp field = expireAt. (This permanently deletes old chat. Chat already hides anything older than 7 days.)
-3. GitHub: upload everything from this zip (replace old files). New files: chat.js, sw.js, manifest.webmanifest, 3 png icons, teacher.html, teacher-login.html.
+3. GitHub: upload everything from this zip (replace old files). New files: chat.js, sw.js, manifest.webmanifest, theme.js, icons.
 4. Vercel redeploys by itself. No new variables.
 5. Existing students: on next login they pick a username, then a class. Create at least one class first (Admin > Classes) or they will see "No class is open".
 6. Phones keep an old copy for one visit: open the site twice to get the update. To force it, change V in sw.js (jp-v1 > jp-v2).
 
 ## Pages
-- Students: /  (index.html)   Admin: /admin-login.html   Teachers: /teacher-login.html
+- Students: /  (index.html)   Admin: /admin-login.html
 
 ## Honest limits
 - Scores, streaks and leaderboard points are written by the student's phone, so a determined cheater could fake them. Fine for practice.

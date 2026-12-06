@@ -1,9 +1,9 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#f0f5fe"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="theme.js"></script><title>JambPlug</title><link rel="stylesheet" href="portal.css"></head><body>
 <div id="splash"><div class="sp-stage"><i class="sp-ring"></i><i class="sp-dot"></i><i class="sp-dot"></i><i class="sp-dot"></i><div class="sp-core"><svg viewBox="0 0 48 48"><path d="M24 12l14 7-14 7-14-7z" fill="#fff"/><path d="M17 24v6c0 2 3.5 4 7 4s7-2 7-4v-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 19v9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></div></div><div class="sp-name" id="spn">JambPlug</div></div>
-<div id="setup" class="login hide"><div class="lcard" id="setupCard"></div></div>
+<div id="setup" class="login onb hide"><div class="auth-deco"><span class="d1"></span><span class="d2"></span><span class="d3"></span><span class="d4"></span></div><button class="tbtn auth-theme" data-theme-toggle></button><div class="lcard" id="setupCard" role="dialog" aria-modal="true" aria-live="polite"></div></div>
 
 <div id="shell" class="shell has-bnav hide">
   <div id="ov" class="overlay"></div>
@@ -35,7 +35,7 @@
 <div id="modal" class="modal hide"><div class="mbox" id="mbox"></div></div>
 
 <script type="module">
-import { auth, db, TRACKS, ACH_BADGES, STREAK_TIERS, toast, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses } from "./app.js";
+import { auth, db, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses , askSignOut } from "./app.js";
 import { mountChat } from "./chat.js";
 import { CLOUDINARY } from "./firebase-config.js";
 import { onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -58,18 +58,20 @@ onAuthStateChanged(auth, async (u) => {
   user = u; const ref = doc(db, "users", u.uid); let s;
   try { s = await getDoc(ref);
     if (!s.exists()) { await setDoc(ref, { name: u.displayName || "", email: u.email, photoURL: u.photoURL || "", track: null, classId: null, totalExams: 0, sumPct: 0, streak: 0, bestStreak: 0, lastDay: "", badges: [], createdAt: serverTimestamp() }); s = await getDoc(ref); }
-  } catch (e) { ready(); return alert("Could not load your account: " + e.message); }
+  } catch (e) { ready(); return alertBox({ title: "Could not load your account", message: e.message, confirmText: "Retry" }).then(() => location.reload()); }
   me = s.data(); next();
 });
 function next() { if (!me.username) showUsername(); else if (!me.classId) showClassPick(); else { $("setup").classList.add("hide"); startShell(); } }
 
 /* ---------- setup: username, then class ---------- */
+const steps = (n, label) => `<div class="steps" aria-hidden="true"><span class="${n >= 1 ? "on" : ""}">${n > 1 ? ic("check") : 1}</span><i class="${n > 1 ? "on" : ""}"></i><span class="${n >= 2 ? "on" : ""}">2</span></div><div class="step-l">Step ${n} of 2 · ${label}</div>`;
 function showUsername() {
   ready(); $("setup").classList.remove("hide");
-  $("setupCard").innerHTML = `<div class="logo">${ic("idcard")}</div><h1>Pick a username</h1><p>This is what classmates see in the class chat and on the leaderboard. <b>You can't change it later.</b></p>
+  $("setupCard").innerHTML = `${steps(1, "Username")}<div class="logo">${ic("idcard")}</div><h1>Pick a username</h1><p>Welcome to JambPlug. Choose a name to use on the leaderboard and in your class chat.</p>
+    <ul class="tips"><li>${ic("users")}Classmates will see it</li><li>${ic("lock")}You can't change it later</li></ul>
     <input id="un1" placeholder="e.g. cruz_09" maxlength="20" autocapitalize="off" autocomplete="off" spellcheck="false"><p id="unmsg" style="font-size:.8rem;min-height:1.3em;margin:-4px 0 10px">3 to 20 letters, numbers or _</p>
-    <button id="unsave" class="btn gold full" disabled>Continue</button><button id="so1" class="btn ghost full" style="margin-top:8px">Sign out</button>`;
-  $("so1").onclick = () => signOut(auth); let t;
+    <button id="unsave" class="btn gold full" disabled>Continue</button>`;
+  let t;
   $("un1").oninput = () => {
     const v = $("un1").value.toLowerCase().replace(/[^a-z0-9_]/g, ""); $("un1").value = v; $("unsave").disabled = true; clearTimeout(t);
     if (v.length < 3) { $("unmsg").style.color = ""; $("unmsg").textContent = "3 to 20 letters, numbers or _"; return; }
@@ -89,14 +91,14 @@ function showUsername() {
 }
 async function showClassPick() {
   ready(); $("setup").classList.remove("hide");
-  $("setupCard").innerHTML = `<div class="logo">${ic("target")}</div><h1>Choose your class</h1><p>Hi @${esc(me.username)}! Pick the class you belong to. <b>Only the admin can change it later.</b></p><div id="cl">${skel(4)}</div>`;
+  $("setupCard").innerHTML = `${steps(2, "Class")}<div class="logo">${ic("target")}</div><h1>Choose your class</h1><p>Hi @${esc(me.username)}! Pick the class you belong to. <b>You can only choose your class once.</b></p><div id="cl">${skel(4)}</div>`;
   const [all, sj] = await Promise.all([loadClasses(), loadSubjects()]); const open = all.filter((c) => !c.full);
-  if (!open.length) { $("cl").innerHTML = `<p class="empty">No class is open right now. Ask your teacher or admin to open one, then refresh.</p><button class="btn gold full" onclick="location.reload()">Refresh</button><button class="btn ghost full" id="so2" style="margin-top:8px">Sign out</button>`; $("so2").onclick = () => signOut(auth); return; }
+  if (!open.length) { $("cl").innerHTML = `<p class="empty">There are no classes available yet. Please check back soon.</p><button class="btn gold full" onclick="location.reload()">Refresh</button><button class="btn ghost full" id="so2" style="margin-top:8px">Sign out</button>`; $("so2").onclick = () => askSignOut(() => signOut(auth)); return; }
   $("cl").innerHTML = Object.keys(TRACKS).map((k) => { const l = open.filter((c) => c.track === k); if (!l.length) return "";
-    return `<div class="group-l">${ic(TRACKS[k].icon)} ${TRACKS[k].label}</div>` + l.map((c) => `<button class="pick" data-c="${c.id}"><b>${esc(c.name)}</b><small>${c.teacherName ? "Teacher: " + esc(c.teacherName) + " · " : ""}${esc(subjectsFor(sj, k).slice(0, 5).join(", "))}</small></button>`).join(""); }).join("") + '<button id="so2" class="btn ghost full" style="margin-top:6px">Sign out</button>';
-  $("so2").onclick = () => signOut(auth);
+    return `<div class="group-l">${ic(TRACKS[k].icon)} ${TRACKS[k].label}</div>` + l.map((c) => `<button class="pick" data-c="${c.id}"><b>${esc(c.name)}</b><small>${esc(subjectsFor(sj, k).slice(0, 5).join(", "))}</small></button>`).join(""); }).join("") + '<button id="so2" class="btn ghost full" style="margin-top:6px">Sign out</button>';
+  $("so2").onclick = () => askSignOut(() => signOut(auth));
   $("cl").querySelectorAll(".pick").forEach((b) => (b.onclick = async () => { const c = open.find((x) => x.id === b.dataset.c);
-    if (!confirm(`Join ${c.name}? Only the admin can move you later.`)) return;
+    if (!(await confirmBox({ title: `Join ${c.name}?`, message: "You can only choose your class once, so make sure it is the right one.", confirmText: "Join class", icon: "school" }))) return;
     try { const bt = writeBatch(db); bt.update(doc(db, "users", user.uid), { classId: c.id, className: c.name, track: c.track });
       bt.set(doc(db, "classes", c.id, "members", user.uid), { username: me.username, name: me.name || "", joinedAt: serverTimestamp() }); await bt.commit();
       Object.assign(me, { classId: c.id, className: c.name, track: c.track }); next();
@@ -104,21 +106,23 @@ async function showClassPick() {
 }
 
 /* ---------- shell ---------- */
+const syncMember = () => { if (!me.classId) return; updateDoc(doc(db, "classes", me.classId, "members", user.uid), { photoURL: me.photoURL || "", name: me.name || "" }).catch(() => {}); };
 async function startShell() {
+  try { const k = "jp_ms_" + user.uid, v = (me.photoURL || "-") + "|" + (me.name || ""); if (localStorage.getItem(k) !== v) { syncMember(); localStorage.setItem(k, v); } } catch (e) {}
   $("shell").classList.remove("hide"); $("bnav").classList.remove("hide"); closeSb = wireSidebar();
-  buildNav($("nav"), ITEMS, go); hydrate(); $("out").onclick = () => signOut(auth); paintUser();
+  buildNav($("nav"), ITEMS, go); hydrate(); $("out").onclick = () => askSignOut(() => signOut(auth)); paintUser();
   $("bnav").innerHTML = BN.map(([k, t, i]) => `<button data-k="${k}">${ICON[i]}<span>${t}</span></button>`).join(""); $("bnav").querySelectorAll("button").forEach((b) => (b.onclick = () => go(b.dataset.k)));
   const first = new URLSearchParams(location.search).get("tab") || "dash"; go(first, "init"); ready();
   [subj] = await Promise.all([loadSubjects(), loadAnns(), loadExams(), loadResults()]); if (!["chat", "settings"].includes(cur)) go(cur, "pop");
 }
-let cur = "dash";
+let cur = "dash", depth = 0;
 function paintUser() { $("uavw").innerHTML = avatar(me.photoURL, me.username || me.name, "uav"); $("un").textContent = "@" + me.username; $("ur").textContent = me.className || TRACKS[me.track]?.label || ""; }
-window.addEventListener("popstate", (e) => { const k = e.state && e.state.tab; if (k && TITLES[k] && me && me.classId) go(k, "pop"); });
+window.addEventListener("popstate", (e) => { const k = e.state && e.state.tab; if (k && TITLES[k] && me && me.classId) { depth = Math.max(0, depth - 1); go(k, "pop"); } });
 function go(k, mode) {
   if (!TITLES[k]) k = "dash"; const prev = cur; if (unChat) { unChat(); unChat = null; } cur = k;
   document.querySelectorAll(".section").forEach((s) => s.classList.toggle("active", s.id === "s-" + k));
   $("tt").textContent = TITLES[k][0]; $("ts").textContent = TITLES[k][1]; markActive($("nav"), k); closeSb && closeSb();
-  if (mode === "init") history.replaceState({ tab: k }, "", "?tab=" + k); else if (!mode) { const rep = consumeDrop(); if (k !== prev || rep) history[rep ? "replaceState" : "pushState"]({ tab: k }, "", "?tab=" + k); }
+  if (mode === "init") history.replaceState({ tab: k }, "", "?tab=" + k); else if (!mode) { const rep = consumeDrop(); if (k !== prev || rep) history[rep ? "replaceState" : "pushState"]({ tab: k }, "", "?tab=" + k); if (!rep) depth++; }
   $("bnav").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
   ({ dash: renderDash, exams: renderExams, chat: renderChat, lb: renderLb, results: renderResults, ann: renderAnn, profile: renderProfile, settings: renderSettings })[k]();
   $("content").scrollTop = 0;
@@ -168,7 +172,7 @@ function renderExams() {
       <button class="btn full" style="margin-top:6px" data-s="${e.id}" ${locked ? "disabled" : ""}>${locked ? "No attempts left" : taken ? "Try again" : "Start exam"}</button></div>`; }).join("")}</div>` : '<div class="panel"><p class="empty">No exams for your class yet. Check back soon.</p></div>';
   $("exlist").querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => (location.href = "exam.html?id=" + b.dataset.s)));
 }
-function renderChat() { unChat = mountChat($("chatbox"), { db, classId: me.classId, className: me.className, uid: user.uid, username: me.username, role: "student", canMod: false, photoURL: me.photoURL || "" }); }
+function renderChat() { unChat = mountChat($("chatbox"), { db, classId: me.classId, className: me.className, uid: user.uid, username: me.username, role: "student", canMod: false, photoURL: me.photoURL || "", full: matchMedia("(max-width:768px)").matches, onBack: () => (depth > 0 ? history.back() : go("dash", "init")) }); }
 async function renderLb() {
   $("lbTitle").textContent = (lbScope === "day" ? "Top students today" : "Top students this week") + (lbWho === "mine" ? " · " + (me.className || "") : ""); $("lbList").innerHTML = skel(5);
   try { const b = await getBoard(lbScope, lbWho === "mine" ? { classId: me.classId } : null); if (cur === "lb") $("lbList").innerHTML = boardHTML(b, user.uid, 30); } catch (e) { $("lbList").innerHTML = '<p class="empty">Could not load the leaderboard.</p>'; }
@@ -193,10 +197,10 @@ function renderSettings() {
       <label class="l">Class</label><input value="${esc(me.className || "")}" disabled>
       <button class="btn full" id="saveProf">Save changes</button></div>` + installCardHTML() + appearanceHTML() +
     `<button class="btn ghost full" id="out3">${ic("logout")}Sign out</button>`;
-  hydrate($("s-settings")); bindInstall($("s-settings")); $("out3").onclick = () => signOut(auth);
+  hydrate($("s-settings")); bindInstall($("s-settings")); $("out3").onclick = () => askSignOut(() => signOut(auth));
   $("saveProf").onclick = async () => { const name = $("pn").value.trim(); if (!name) return toast("Enter your name", true); $("saveProf").disabled = true;
-    try { await updateDoc(doc(db, "users", user.uid), { name }); await updateProfile(user, { displayName: name }); me.name = name; toast("Profile saved"); } catch (x) { toast(x.message, true); } $("saveProf").disabled = false; };
-  if ($("rmPhoto")) $("rmPhoto").onclick = async () => { try { await updateDoc(doc(db, "users", user.uid), { photoURL: "" }); await updateProfile(user, { photoURL: null }); me.photoURL = ""; paintUser(); renderSettings(); toast("Picture removed"); } catch (x) { toast(x.message, true); } };
+    try { await updateDoc(doc(db, "users", user.uid), { name }); await updateProfile(user, { displayName: name }); me.name = name; syncMember(); toast("Profile saved"); } catch (x) { toast(x.message, true); } $("saveProf").disabled = false; };
+  if ($("rmPhoto")) $("rmPhoto").onclick = async () => { if (!(await confirmBox({ title: "Remove picture?", message: "Your classmates will see your initial instead.", confirmText: "Remove", danger: true }))) return; try { await updateDoc(doc(db, "users", user.uid), { photoURL: "" }); await updateProfile(user, { photoURL: null }); me.photoURL = ""; syncMember(); paintUser(); renderSettings(); toast("Picture removed"); } catch (x) { toast(x.message, true); } };
   $("file").onchange = async (ev) => {
     const f = ev.target.files[0]; if (!f) return;
     if (!f.type.startsWith("image/")) return toast("Choose an image file", true);
@@ -207,7 +211,7 @@ function renderSettings() {
       const r = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY.cloudName}/image/upload`, { method: "POST", body: fd });
       const j = await r.json(); if (!j.secure_url) throw new Error(j.error?.message || "Upload failed");
       await updateDoc(doc(db, "users", user.uid), { photoURL: j.secure_url }); await updateProfile(user, { photoURL: j.secure_url });
-      me.photoURL = j.secure_url; paintUser(); renderSettings(); toast("Picture updated");
+      me.photoURL = j.secure_url; syncMember(); paintUser(); renderSettings(); toast("Picture updated");
     } catch (x) { toast(x.message, true); renderSettings(); }
   };
 }
