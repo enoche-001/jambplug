@@ -533,3 +533,13 @@ svg.emo{display:inline-block;width:1.28em;height:1.28em;vertical-align:-.3em;fle
 .srow{width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--border);font:inherit;padding:13px 0}.srow:first-of-type{border-top:0}
 .srow .grow b{display:block;font-size:.92rem}.srow .chev2{color:var(--faint);display:grid}.srow .chev2 svg{width:16px;height:16px}
 .since{text-align:center;font-size:.76rem;color:var(--faint);margin:2px 0 14px}
+
+/* ===== v20.3: hero tiles that stand on their own ===== */
+.hstats{grid-template-columns:repeat(3,1fr)!important;gap:10px!important;margin-top:16px}
+.hstats>.ht{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px 10px!important;border-radius:18px!important}
+.ht-ic{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center;margin-bottom:4px;color:#fff}.ht-ic svg{width:16px;height:16px}
+.hstats .ht b{font-size:1.25rem!important}.hstats .ht small{font-size:.7rem!important;margin-top:1px!important}
+.hero .hero-btn{margin-top:14px;min-height:46px;font-weight:800}
+.streak-pill{flex:none;display:inline-flex;align-items:center;gap:5px;height:38px;padding:0 13px 0 10px;border-radius:99px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 4px 12px rgba(0,0,0,.12);color:#fff}
+.streak-pill svg{width:20px;height:20px;color:#ffb547;fill:rgba(255,181,71,.45);filter:drop-shadow(0 0 6px rgba(255,181,71,.7))}.streak-pill b{font-size:1.05rem;font-weight:800;line-height:1}
+.streak-pill.off svg{color:rgba(255,255,255,.7);fill:none;filter:none}.streak-pill.off{opacity:.85}

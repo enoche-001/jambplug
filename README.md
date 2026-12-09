@@ -1,3 +1,7 @@
+# JambPlug v20.3
+- Home card: streak is a flame pill with the number in the top right; rank, average and exams are three separate tiles; Practise is a full-width button.
+- **Service worker is now network-first.** The old one served saved files first, so a phone could show new pages with old styles (the squashed text). If you still see it once after updating, open the app twice or clear the site data. Cache `jp-v23`.
+
 # JambPlug v20.2
 - Compact JAMB mock card. Home is lighter: rank, streak, average and exams sit in the purple card; weekly goal, streak badges and activity moved to Board > My progress.
 - Glass look on the top bar, bottom bar, dialogs and the hero stats.

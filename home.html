@@ -152,8 +152,9 @@ const resItem = (r) => `<div class="item"><div class="row sp"><b>${esc(r.title)}
   <small>${fmtMarks(r.score)}/${fmtMarks(r.total)} marks · ${fmtDate(r.createdAt)}</small><div class="wrapb"><button class="btn ghost sm" data-rv="${r.id}">Review answers</button></div></div>`;
 async function renderDash() {
   const day = dk(), n = me.totalExams || 0, avg = n ? Math.round((me.sumPct || 0) / n) : 0, an = anns[0], subs = quickSubs(), st = liveStreak(me);
-  $("s-dash").innerHTML = `<div class="hero"><div class="hero-top"><div class="grow"><h2>Hi, ${esc(firstName(me))}</h2><p>${esc(me.className || "")}</p></div><button class="btn light sm hero-btn" id="goEx">Practise ${ic("arrow")}</button></div>${levelHTML(me.xp || 0, "on-hero")}
-      <div class="hstats"><div><b id="myRank">–</b><small>Rank today</small></div><div><b>${st}</b><small>Day streak</small></div><div><b>${avg}%</b><small>Average</small></div><div><b>${n}</b><small>Exams</small></div></div></div>
+  $("s-dash").innerHTML = `<div class="hero"><div class="hero-top"><div class="grow"><h2>Hi, ${esc(firstName(me))}</h2><p>${esc(me.className || "")}</p></div><div class="streak-pill ${st ? "" : "off"}" title="Day streak" aria-label="${st} day streak">${ic("flame")}<b>${st}</b></div></div>${levelHTML(me.xp || 0, "on-hero")}
+      <div class="hstats"><div class="ht"><span class="ht-ic">${ic("trophy")}</span><b id="myRank">–</b><small>Rank today</small></div><div class="ht"><span class="ht-ic">${ic("target")}</span><b>${avg}%</b><small>Average</small></div><div class="ht"><span class="ht-ic">${ic("exam")}</span><b>${n}</b><small>Exams</small></div></div>
+      <button class="btn light full hero-btn" id="goEx">Practise ${ic("arrow")}</button></div>
     ${canInstall() && !localStorage.getItem("jp_noinst") ? `<div class="banner" id="inst">${ic("download")}<span><b>Install the app</b></span><button class="btn sm" id="instGo" style="margin-left:auto">Install</button></div>` : ""}
     ${an ? `<div class="banner" id="goAn">${ic("megaphone")}<span><b>${esc(an.title)}</b> · ${esc(an.body)}</span></div>` : ""}
     ${riskHTML(me, day)}${dailyPanel(me, day)}${quickPanel(subs)}
