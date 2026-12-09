@@ -16,7 +16,7 @@
     <div class="topbar"><div class="row"><div class="hamburger" id="hb"><span></span><span></span><span></span></div><div class="topbar-l"><h1 id="tt"></h1><p id="ts"></p></div></div><div class="tbar-r"><button class="tbtn sm" data-theme-toggle></button></div></div>
     <div class="content" id="content">
       <section class="section" id="s-dash"></section>
-      <section class="section" id="s-exams"><div class="chips tabs" id="exchips"></div><div id="exlist"></div></section>
+      <section class="section" id="s-exams"><div id="mockbar"></div><div class="chips tabs" id="exchips"></div><div id="exlist"></div></section>
       <section class="section" id="s-chat"><div id="chatbox"></div></section>
       <section class="section" id="s-lb">
         <div class="tabs" id="lbScope"><button data-v="day" class="on">Today</button><button data-v="week">This week</button></div>
@@ -35,7 +35,7 @@
 <div id="modal" class="modal hide"><div class="mbox" id="mbox"></div></div>
 
 <script type="module">
-import { auth, db, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, examFits, classSubs, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses, askSignOut, fmtMarks } from "./app.js";
+import { auth, db, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses, askSignOut, fmtMarks } from "./app.js";
 import { mountChat } from "./chat.js";
 import { CLOUDINARY } from "./firebase-config.js";
 import { onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -87,30 +87,16 @@ function showUsername() {
     } catch (e) { toast(e.message === "taken" ? "Someone just took that name. Pick another." : "Could not save: " + e.message, true); $("unsave").disabled = false; }
   };
 }
-/* Review screen: course, class name and the 4 subjects, before the student commits. */
-function reviewClass(c, subs) {
-  return new Promise((resolve) => {
-    let ok = false;
-    $("mbox").innerHTML = `<div class="logo">${ic("school")}</div><h3 style="text-align:center">Review your class</h3>
-      <div class="item"><small>Course</small><br><b>${esc(c.course || c.name)}</b></div>
-      <div class="item"><small>Class</small><br><b>${esc(c.name)}</b></div>
-      <div class="item"><small>Your ${subs.length} subjects</small><div class="streakrow" style="margin-top:6px">${subs.map((x) => `<span class="tag">${esc(x)}</span>`).join("")}</div></div>
-      <p style="font-size:.84rem;margin:10px 0">You will get exams for these subjects only. You can't change your class later.</p>
-      <div class="wrapb"><button class="btn ghost" id="mx">Back</button><button class="btn gold" id="rvj">Join this class</button></div>`;
-    openModal(); const m = $("modal"), mo = new MutationObserver(() => { if (m.classList.contains("hide")) { mo.disconnect(); resolve(ok); } }); mo.observe(m, { attributes: true, attributeFilter: ["class"] });
-    $("rvj").onclick = () => { ok = true; closeLayer(); };
-  });
-}
 async function showClassPick() {
   ready(); $("setup").classList.remove("hide");
   $("setupCard").innerHTML = `${steps(2, "Class")}<div class="logo">${ic("target")}</div><h1>Choose your class</h1><p>You can't change it later.</p><div id="cl">${skel(4)}</div>`;
   const [all, sj] = await Promise.all([loadClasses(), loadSubjects()]); const open = all.filter((c) => !c.full);
   if (!open.length) { $("cl").innerHTML = `<p class="empty">No class is open yet.</p><button class="btn gold full" onclick="location.reload()">Refresh</button><button class="btn ghost full" id="so2" style="margin-top:8px">Sign out</button>`; $("so2").onclick = () => askSignOut(() => signOut(auth)); return; }
   $("cl").innerHTML = Object.keys(TRACKS).map((k) => { const l = open.filter((c) => c.track === k); if (!l.length) return "";
-    return `<div class="group-l">${ic(TRACKS[k].icon)} ${TRACKS[k].label}</div>` + l.sort((a, b) => String(a.course || a.name).localeCompare(String(b.course || b.name)) || String(a.name).localeCompare(String(b.name))).map((c) => `<button class="pick" data-c="${c.id}"><b>${esc(c.course || c.name)}</b><small>${c.course ? esc(c.tier || c.name) + " · " : ""}${esc((classSubs(c) || subjectsFor(sj, k).slice(0, 5)).join(", "))}</small></button>`).join(""); }).join("") + '<button id="so2" class="btn ghost full" style="margin-top:6px">Sign out</button>';
+    return `<div class="group-l">${ic(TRACKS[k].icon)} ${TRACKS[k].label}</div>` + l.map((c) => `<button class="pick" data-c="${c.id}"><b>${esc(c.name)}</b><small>${esc(subjectsFor(sj, k).slice(0, 5).join(", "))}</small></button>`).join(""); }).join("") + '<button id="so2" class="btn ghost full" style="margin-top:6px">Sign out</button>';
   $("so2").onclick = () => askSignOut(() => signOut(auth));
   $("cl").querySelectorAll(".pick").forEach((b) => (b.onclick = async () => { const c = open.find((x) => x.id === b.dataset.c);
-    if (!(await reviewClass(c, classSubs(c) || subjectsFor(sj, c.track)))) return;
+    if (!(await confirmBox({ title: `Join ${c.name}?`, message: "This can't be changed later.", confirmText: "Join", icon: "school" }))) return;
     try { const bt = writeBatch(db); bt.update(doc(db, "users", user.uid), { classId: c.id, className: c.name, track: c.track });
       bt.set(doc(db, "classes", c.id, "members", user.uid), { username: me.username, name: me.name || "", joinedAt: serverTimestamp() }); await bt.commit();
       Object.assign(me, { classId: c.id, className: c.name, track: c.track }); next();
@@ -143,9 +129,8 @@ function go(k, mode) {
 /* ---------- data ---------- */
 async function loadAnns() { try { const s = await getDocs(query(collection(db, "announcements"), orderBy("createdAt", "desc")));
   anns = s.docs.map((d) => d.data()).filter((a) => a.audience === "all" || a.audience === me.track); } catch (e) { anns = []; } }
-async function loadExams() { try { let cls = null; if (me.classId) { try { cls = (await getDoc(doc(db, "classes", me.classId))).data() || null; } catch (e) {} }
-  const s = await getDocs(query(collection(db, "exams"), where("published", "==", true)));
-  exams = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => examFits(e, cls, me.track)); } catch (e) { exams = []; } }
+async function loadExams() { try { const s = await getDocs(query(collection(db, "exams"), where("published", "==", true)));
+  exams = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.track === "all" || e.track === me.track); } catch (e) { exams = []; } }
 async function loadResults() { try { const s = await getDocs(query(collection(db, "results"), where("uid", "==", user.uid)));
   results = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)); } catch (e) { results = []; } }
 
@@ -175,7 +160,36 @@ async function renderDash() {
   catch (e) { if ($("miniLb")) $("miniLb").innerHTML = '<p class="empty">Could not load.</p>'; }
 }
 const subLabel = (e) => (e.grouped ? "Grouped" : e.subject);
+/* ---------- JAMB mock builder ---------- */
+const MOCK_COURSES = [["Medicine", ["Biology", "Chemistry", "Physics"]], ["Pharmacy", ["Biology", "Chemistry", "Physics"]], ["Nursing", ["Biology", "Chemistry", "Physics"]], ["Biochemistry", ["Biology", "Chemistry", "Physics"]], ["Engineering", ["Mathematics", "Physics", "Chemistry"]], ["Computer Science", ["Mathematics", "Physics", "Chemistry"]], ["Agriculture", ["Agricultural Science", "Chemistry", "Biology"]],
+  ["Law", ["Literature in English", "Government", "CRK"]], ["Mass Comm", ["Literature in English", "Government", "Economics"]], ["Accounting", ["Mathematics", "Economics", "Accounting"]], ["Economics", ["Mathematics", "Economics", "Government"]], ["Business Admin", ["Mathematics", "Economics", "Commerce"]]];
+const MOCK_SIZES = [["full", "Full JAMB: English 60, others 40, 2 hours", 60, 40, 120], ["half", "Half: English 30, others 20, 1 hour", 30, 20, 60], ["quick", "Quick: 10 each, 30 minutes", 10, 10, 30]];
+const nzs = (s) => String(s || "").trim().toLowerCase();
+function openMock() {
+  const common = subj.all || [], offered = new Set(); exams.forEach((e) => (e.grouped ? (e.subjects || []).map((x) => x.name) : [e.subject]).forEach((n) => offered.add(nzs(n))));
+  const opts = subjectsFor(subj, me.track).filter((s) => !common.some((c) => nzs(c) === nzs(s)) && offered.has(nzs(s)));
+  if (opts.length < 3) { $("mbox").innerHTML = `<div class="row sp" style="margin-bottom:10px"><h3>JAMB mock</h3><button class="btn ghost sm" id="mx">Close</button></div><p class="empty">Not enough subjects have exams yet. Check back soon.</p>`; openModal(); return; }
+  let last = {}; try { last = JSON.parse(localStorage.getItem("jp_mock_last")) || {}; } catch (e) {}
+  const courses = MOCK_COURSES.filter(([, ss]) => ss.every((x) => opts.some((o) => nzs(o) === nzs(x))));
+  const sel = (i) => `<select id="ms${i}"><option value="">Subject ${i + 1}</option>${opts.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join("")}</select>`;
+  $("mbox").innerHTML = `<div class="row sp" style="margin-bottom:10px"><h3>JAMB mock</h3><button class="btn ghost sm" id="mx">Close</button></div>
+    <p style="font-size:.84rem;margin-bottom:10px">Pick your 3 subjects. English is always included, and each subject is marked out of 100.</p>
+    ${courses.length ? `<label class="l">Quick pick by course</label><div class="streakrow" style="margin:0 0 10px">${courses.map(([n], i) => `<button type="button" class="fchip" data-c="${i}"><span>${esc(n)}</span></button>`).join("")}</div>` : ""}
+    <label class="l">Subjects</label><div class="streakrow" style="margin:0 0 8px">${common.map((x) => `<span class="tag">${esc(x)}</span>`).join("")}</div>${sel(0)}${sel(1)}${sel(2)}
+    <label class="l">Size</label><select id="msz">${MOCK_SIZES.map((z) => `<option value="${z[0]}">${esc(z[1])}</option>`).join("")}</select>
+    <button class="btn gold full" id="mgo" style="margin-top:10px">Start mock</button>`;
+  openModal(); const $s = (i) => $("ms" + i);
+  (last.subs || []).forEach((v, i) => { if (opts.includes(v)) $s(i).value = v; }); if (MOCK_SIZES.some((z) => z[0] === last.size)) $("msz").value = last.size;
+  $("mbox").querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => { const c = courses[+b.dataset.c]; c[1].forEach((x, i) => ($s(i).value = opts.find((o) => nzs(o) === nzs(x)) || "")); }));
+  $("mgo").onclick = () => {
+    const subs = [0, 1, 2].map((i) => $s(i).value);
+    if (subs.some((x) => !x)) return toast("Choose all 3 subjects", true); if (new Set(subs).size < 3) return toast("Subjects must be different", true);
+    const z = MOCK_SIZES.find((x) => x[0] === $("msz").value), counts = {}; common.forEach((x) => (counts[x] = z[2])); subs.forEach((x) => (counts[x] = z[3]));
+    try { sessionStorage.setItem("jp_mock", JSON.stringify({ title: "JAMB Mock · " + subs.join(", "), subjects: [...common, ...subs], counts, duration: z[4] })); localStorage.setItem("jp_mock_last", JSON.stringify({ subs, size: z[0] })); } catch (e) { return toast("Could not start the mock on this browser", true); }
+    location.href = "exam.html?mock=1"; };
+}
 function renderExams() {
+  $("mockbar").innerHTML = `<div class="panel"><div class="row sp"><div><b>JAMB mock</b><br><small style="color:var(--muted)">English + 3 subjects you choose. Questions come from the exams below.</small></div><button class="btn gold sm" id="mkGo">Build</button></div></div>`; $("mkGo").onclick = openMock;
   const subs = [...new Set(exams.map(subLabel))];
   $("exchips").innerHTML = subs.length > 1 ? ['<button data-v="" class="' + (exSub ? "" : "on") + '">All</button>'].concat(subs.map((s) => `<button data-v="${esc(s)}" class="${exSub === s ? "on" : ""}">${esc(s)}</button>`)).join("") : "";
   $("exchips").querySelectorAll("button").forEach((b) => (b.onclick = () => { exSub = b.dataset.v; renderExams(); }));

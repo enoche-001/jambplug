@@ -25,11 +25,11 @@
   </div>
 </div>
 <script type="module">
-import { auth, db, API_URL, toast, confirmBox, esc, APP_NAME, ic, hydrate, badgeSVG, BADGES, dayKey, getBoard, earnBadges, fmtMarks, examFits } from "./app.js";
+import { auth, db, API_URL, toast, confirmBox, esc, APP_NAME, ic, hydrate, badgeSVG, BADGES, dayKey, getBoard, earnBadges, fmtMarks } from "./app.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, getDocs, addDoc, collection, query, where, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
-const id = new URLSearchParams(location.search).get("id");
+const QS = new URLSearchParams(location.search), MOCK = QS.get("mock") === "1"; let id = MOCK ? "mock" : QS.get("id");
 let user, me, exam, qs = [], flat = [], groups = [], start = [], gOf = [], lastIn = {}, ans = {}, idx = 0, endAt = 0, tick, startedAt = 0, done = false;
 document.title = APP_NAME;
 const stop = (t) => { $("msg").innerHTML = `<p style="color:var(--text)">${esc(t)}</p><div class="wrapb"><button class="btn" onclick="location.href='home.html'">Back</button></div>`; $("msg").classList.remove("hide"); };
@@ -37,26 +37,45 @@ const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math
 const okSvg = (s) => typeof s === "string" && /^<svg[\s>]/i.test(s.trim()) && !/<\s*(script|style|foreignObject|image|use|a|iframe)\b|\son\w+\s*=|javascript:|href\s*=|xlink/i.test(s);
 const r2 = (n) => Math.round(n * 100) / 100;
 
+// JAMB mock: built from the questions of published exams the student can already see, for the subjects they chose.
+async function loadMock() {
+  let cfg; try { cfg = JSON.parse(sessionStorage.getItem("jp_mock")); } catch (e) {}
+  if (!cfg || !Array.isArray(cfg.subjects) || !cfg.subjects.length) throw new Error("Build the mock again from the Exams page.");
+  const nz = (x) => String(x || "").trim().toLowerCase(), snap = await getDocs(query(collection(db, "exams"), where("published", "==", true)));
+  const pool = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.track === "all" || e.track === me.track);
+  const parts = await Promise.all(cfg.subjects.map(async (name) => {
+    const want = (cfg.counts && cfg.counts[name]) || 40, have = [], seen = new Set();
+    const src = shuffle(pool.filter((e) => (e.grouped ? (e.subjects || []).some((x) => nz(x.name) === nz(name)) : nz(e.subject) === nz(name))));
+    for (const e of src) { if (have.length >= want) break;
+      (await getDocs(collection(db, "exams", e.id, "questions"))).docs.forEach((d) => { const q = d.data(); if (e.grouped && nz(q.subject) !== nz(name)) return; const k = nz(q.text); if (seen.has(k)) return; seen.add(k); have.push({ id: e.id + "_" + d.id, ...q, subject: name }); }); }
+    if (!have.length) throw new Error("No questions for " + name + " yet.");
+    return shuffle(have).slice(0, want);
+  }));
+  qs = parts.flat(); id = "mock_" + cfg.subjects.map((x) => nz(x).replace(/[^a-z0-9]+/g, "")).sort().join("_").slice(0, 80);
+  exam = { title: cfg.title || "JAMB Mock", subject: cfg.subjects.join(" · "), grouped: true, subjects: cfg.subjects.map((x) => ({ name: x, marks: 100 })), totalMarks: cfg.subjects.length * 100, duration: cfg.duration || 120, maxAttempts: 0, track: me.track || "all", published: true };
+}
+
 onAuthStateChanged(auth, async (u) => {
   if (!u) return (location.href = "index.html");
   user = u; if (!id) return stop("No exam selected.");
   try {
     me = (await getDoc(doc(db, "users", u.uid))).data() || {};
-    const e = await getDoc(doc(db, "exams", id));
-    if (!e.exists() || !e.data().published) return stop("This exam is not available.");
-    exam = e.data();
-    let cls = null; if (me.classId) { try { cls = (await getDoc(doc(db, "classes", me.classId))).data() || null; } catch (e) {} }
-    if (!examFits(exam, cls, me.track)) return stop("This exam is not for your class.");
-    if (exam.maxAttempts > 0) { const r = await getDocs(query(collection(db, "results"), where("uid", "==", u.uid)));
-      if (r.docs.filter((d) => d.data().examId === id).length >= exam.maxAttempts) return stop("No attempts left for this exam."); }
-    qs = (await getDocs(collection(db, "exams", id, "questions"))).docs.map((d) => ({ id: d.id, ...d.data() }));
-    if (!qs.length) return stop("This exam has no questions yet.");
+    if (MOCK) { await loadMock(); } else {
+      const e = await getDoc(doc(db, "exams", id));
+      if (!e.exists() || !e.data().published) return stop("This exam is not available.");
+      exam = e.data();
+      if (exam.track !== "all" && exam.track !== me.track) return stop("This exam is for another class.");
+      if (exam.maxAttempts > 0) { const r = await getDocs(query(collection(db, "results"), where("uid", "==", u.uid)));
+        if (r.docs.filter((d) => d.data().examId === id).length >= exam.maxAttempts) return stop("No attempts left for this exam."); }
+      qs = (await getDocs(collection(db, "exams", id, "questions"))).docs.map((d) => ({ id: d.id, ...d.data() }));
+      if (!qs.length) return stop("This exam has no questions yet.");
+    }
     if (exam.grouped && (exam.subjects || []).length) groups = exam.subjects.map((s) => ({ name: s.name, marks: Number(s.marks) || 0, list: shuffle(qs.filter((q) => q.subject === s.name)) })).filter((g) => g.list.length);
     if (!groups.length) groups = [{ name: exam.subject, marks: Number(exam.totalMarks) || qs.length, list: shuffle(qs.slice()) }];
     groups.forEach((g, gi) => { start[gi] = flat.length; g.list.forEach((q) => { flat.push(q); gOf.push(gi); }); });
     const out = r2(groups.reduce((a, g) => a + g.marks, 0));
     $("et").textContent = exam.title; $("it").textContent = exam.title;
-    $("ichips").innerHTML = `<span class="tag">${flat.length} questions</span><span class="tag">${exam.duration} min</span><span class="tag">${fmtMarks(out)} marks</span>` + (groups.length > 1 ? groups.map((g) => `<span class="tag gray">${esc(g.name)}</span>`).join("") : `<span class="tag gray">${esc(exam.subject)}</span>`);
+    $("ichips").innerHTML = `<span class="tag">${flat.length} questions</span><span class="tag">${exam.duration} min</span><span class="tag">${fmtMarks(out)} marks</span>` + (groups.length > 1 ? groups.map((g) => `<span class="tag gray">${esc(g.name)}${MOCK ? " · " + g.list.length : ""}</span>`).join("") : `<span class="tag gray">${esc(exam.subject)}</span>`);
     $("msg").classList.add("hide"); $("intro").classList.remove("hide");
   } catch (err) { stop("Could not load the exam: " + err.message); }
 });

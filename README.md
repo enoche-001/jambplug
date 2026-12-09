@@ -3,16 +3,17 @@
 ## Deploy
 Upload everything and let Vercel redeploy. No new variables and no Firestore rules change. Phones update on the second open (cache is now `jp-v13`).
 
-## What changed: JAMB classes
-- **A class is a course + 4 subjects.** Admin (and teacher) create a class by typing the course, choosing a group, picking 3 subjects (English is added automatically) and a name from Alpha, Beta, Standard, Gamma, Delta, Sigma, Omega, Prime. The class is saved as "Course Name", e.g. "Medicine Alpha". The same name can't be used twice for a course.
-- **Student picker** shows the course, class name and subjects. Tapping a class opens a review screen (course, class, 4 subjects) before the student joins. Still locked after joining.
-- **Exam delivery by subject.** Single-subject exam: every class that offers the subject gets it. Grouped exam: only the class whose subjects are exactly the exam's subjects. The exam form shows which classes will receive it and warns if none will.
-- **Old classes** (no subjects) keep the old rule: they follow their Science / Arts / Commercial group.
-- Add any missing subjects (IRK, Agricultural Science, Geography...) in Admin > Subjects before creating classes. Subject spelling must match between the class and the exam (the exam form suggests the exact names).
+## What changed: JAMB mock builder
+- Classes stay simple: Science, Arts, Commercial. Everyone in a class sees every single-subject exam for that class. Nothing new to set up for the admin.
+- **Exams tab > JAMB mock > Build.** The student picks 3 subjects (or taps a course for a quick pick). English is always included. Sizes: Full (English 60, others 40, 2 hours), Half, Quick.
+- The mock is built on the spot from the questions of published exams the student can already see. Duplicate questions are dropped. Each subject is marked out of 100, so a 4 subject mock is out of 400. If a subject has fewer questions than the size asks for, the mock uses what exists and the start screen shows the count.
+- Results, review, leaderboard and badges work like normal exams (each subject combination counts as its own exam on the leaderboard).
+- Admin tip: the more questions per subject, the better the mock. Subjects with no published exam don't appear in the builder.
+- Added IRK, Agricultural Science and a few more to the default subject lists (your saved lists are not changed).
 
 ## v15 notes
 
-### Deploy
+## Deploy
 1. Upload everything (new: `admin.js`; `admin.html` is now a slim shell). Vercel redeploys. No new variables, no Firestore rules change.
 2. Phones pick up the update on the second open (cache is `jp-v12`).
 
