@@ -1,4 +1,5 @@
 import { auth, db, API_URL, TRACKS, toast, confirmBox, esc, APP_NAME, ic, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, consumeDrop, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, loadSubjects, subjectsFor, askSignOut, fold, loader, saveXLSX, loadXLSX, fmtMarks, liveStreak, badgeSVG, BADGES, skel, examFits, hit, searchBar, rich, dirAttr, isMathSubject, norm, decodeText, parseCSV, canonSubject, sameSubject } from "./app.js";
+import { watchEmoji } from "./emoji.js"; watchEmoji();
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, orderBy, limit, where, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 

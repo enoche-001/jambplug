@@ -3,6 +3,9 @@ import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-aut
 import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, getDocs, getDoc, doc, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { firebaseConfig, APP_NAME, API_URL } from "./firebase-config.js";
 import { rich, dirAttr, isMathSubject } from "./richtext.js";
+import { streakLive } from "./engage.js";
+import { emojify } from "./emoji.js";
+export { emojify };
 export { isMathSubject, mathify, rich, plain, dirOf, dirAttr, norm, decodeText, parseCSV, subjKey, sameSubject, canonSubject } from "./richtext.js";
 
 export const configured = !String(firebaseConfig.apiKey).startsWith("PASTE");
@@ -130,7 +133,12 @@ const P = {
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5M3 17.500l9 5 9-5"/>',
   plus2: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
-  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>'
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+  smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14a4 4 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M7.5 8a2.5 2.5 0 1 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.500 2.500 0 1 1 0 5"/>',
+  zap: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  keyboard: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'
 };
 /* ---- back button: overlays (modal, sidebar) close first, then pages step back through history ---- */
 const layers = []; let dropped = false;
@@ -151,7 +159,8 @@ export const GOOGLE = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#
 /* ---- badges: flat SVG medals, no emoji ---- */
 const BADGE_DEF = { streak3: ["flame", "#4f9bf2"], streak7: ["bolt", "#2f6bed"], streak14: ["sparkle", "#5b5fe0"], streak30: ["moon", "#8a5be0"], streak60: ["gem", "#0f9aa8"], streak100: ["rocket", "#14a06c"],
   streak180: ["shield", "#d9971a"], streak365: ["crown", "#e5742a"], streak500: ["columns", "#d9485f"], streak730: ["award", "#b07a12"],
-  first_exam: ["target", "#2f6bed"], veteran: ["award", "#5b5fe0"], score70: ["star", "#0f9aa8"], score90: ["star", "#d9971a"], perfect: ["checkc", "#14a06c"] };
+  first_exam: ["target", "#2f6bed"], veteran: ["award", "#5b5fe0"], score70: ["star", "#0f9aa8"], score90: ["star", "#d9971a"], perfect: ["checkc", "#14a06c"],
+  daily_hero: ["target", "#e5742a"], weekly_warrior: ["shield", "#5b5fe0"], level5: ["bolt", "#14a06c"], level10: ["crown", "#d9971a"] };
 export function badgeSVG(key, cls = "") {
   const d = BADGE_DEF[key] || ["star", "#2f6bed"], num = key.startsWith("streak") ? key.slice(6) : "", p = P[d[0]];
   const glyph = num ? `<g transform="translate(20 13)" fill="${d[0] === "bolt" || d[0] === "sparkle" || d[0] === "crown" ? "var(--bc)" : "none"}" fill-opacity=".25" stroke="var(--bc)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</g><text x="32" y="53" text-anchor="middle" font-family="DM Sans,sans-serif" font-weight="800" font-size="${num.length > 2 ? 10 : 12}" fill="var(--bc)">${num}</text>`
@@ -164,7 +173,7 @@ export function rankSVG(i) {
 }
 export const STREAK_TIERS = [[3, "flame", "3 days", "streak3"], [7, "bolt", "1 week", "streak7"], [14, "sparkle", "2 weeks", "streak14"], [30, "moon", "1 month", "streak30"], [60, "gem", "2 months", "streak60"],
   [100, "rocket", "100 days", "streak100"], [180, "shield", "6 months", "streak180"], [365, "crown", "1 year", "streak365"], [500, "columns", "500 days", "streak500"], [730, "award", "2 years", "streak730"]];
-export const ACH_BADGES = { first_exam: ["target", "First exam"], veteran: ["award", "10 exams"], score70: ["star", "Scored 70%+"], score90: ["star", "Scored 90%+"], perfect: ["checkc", "Perfect score"] };
+export const ACH_BADGES = { first_exam: ["target", "First exam"], veteran: ["award", "10 exams"], score70: ["star", "Scored 70%+"], score90: ["star", "Scored 90%+"], perfect: ["checkc", "Perfect score"], daily_hero: ["target", "Daily hero"], weekly_warrior: ["shield", "Weekly warrior"], level5: ["bolt", "Level 5"], level10: ["crown", "Level 10"] };
 export const BADGES = { ...ACH_BADGES, ...Object.fromEntries(STREAK_TIERS.map((t) => [t[3], [t[1], t[2] + " streak"]])) };
 
 /* ---- theme + static icon hydration ---- */
@@ -188,12 +197,15 @@ export function hydrate(root = document) {
 document.addEventListener("jp-theme", paintTheme);
 hydrate();
 export function appearanceHTML() { return '<div class="panel"><div class="panel-h"><h3>' + ic("sun") + 'Appearance</h3></div><p style="font-size:.84rem;margin-bottom:12px">Choose how JambPlug looks on this device. System follows your phone setting.</p><div class="seg" data-theme-seg></div></div>'; }
-export function earnBadges(have, { totalExams, pct, streak }) {
+export function earnBadges(have, { totalExams, pct, streak, level = 0, allDaily = false, weekly = false }) {
   const s = new Set(have); s.add("first_exam"); if (totalExams >= 10) s.add("veteran"); if (pct >= 70) s.add("score70"); if (pct >= 90) s.add("score90"); if (pct === 100) s.add("perfect");
+  if (allDaily) s.add("daily_hero"); if (weekly) s.add("weekly_warrior"); if (level >= 5) s.add("level5"); if (level >= 10) s.add("level10");
   STREAK_TIERS.forEach((t) => { if (streak >= t[0]) s.add(t[3]); }); return s;
 }
 export const dayKey = (d = new Date()) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 export function weekStartKey() { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dayKey(d); }
+export const firstName = (u) => String((u && u.name) || "").trim().split(/\s+/)[0] || (u && u.username) || "there";
+export const shownName = (u) => String((u && u.name) || "").trim() || (u && u.username ? "@" + u.username : "Student");
 export const initials = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase() || "?";
 export const fmtDate = (ts) => (ts && ts.toDate ? ts.toDate().toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
 export const avatar = (url, name, cls = "av") => { const i = esc(initials(name)).replace(/[^\w?]/g, ""); return url ? `<img class="${cls}" src="${esc(url)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=&quot;${cls}&quot;>${i}</span>'">` : `<span class="${cls}">${esc(initials(name))}</span>`; };
@@ -228,7 +240,8 @@ export function boardHTML(list, myUid, max = 20) {
 }
 
 // A streak only counts while you practised today or yesterday.
-export function liveStreak(me) { const y = new Date(); y.setDate(y.getDate() - 1); return me && (me.lastDay === dayKey() || me.lastDay === dayKey(y)) ? me.streak || 0 : 0; }
+// A streak only counts while you practised today or yesterday (or missed one day and had a streak shield).
+export function liveStreak(me) { return streakLive(me, dayKey()); }
 export const nextTier = (n) => STREAK_TIERS.find((t) => t[0] > n);
 export const skel = (n = 3) => Array.from({ length: n }, () => '<div class="sk"></div>').join("");
 export const DEFAULT_SUBJECTS = { all: ["English Language"], science: ["Mathematics", "Physics", "Chemistry", "Biology", "Agricultural Science"], arts: ["Literature in English", "Government", "CRK", "IRK", "History", "Economics", "Yoruba", "Hausa", "Igbo", "Arabic", "French", "Fine Art", "Music"], commercial: ["Mathematics", "Economics", "Accounting", "Commerce", "Government"] };

@@ -1,3 +1,21 @@
+# JambPlug v20.1
+- **Exams page:** exams are grouped in one dropdown per subject (closed by default; opens when you search or filter). Cards no longer squeeze long titles. The JAMB mock card is bolder.
+- **In the exam:** progress is one dropdown (answered count, bar, question numbers, Submit now). The last question shows Submit instead of Next. Mock and grouped exams show Next subject at the end of each subject.
+- Cache is now `jp-v21`. No rules change since v20.
+
+# JambPlug v20
+
+## Deploy (2 steps)
+1. Upload everything and let Vercel redeploy. New files: `emoji.js`, `emoji-a.svg`, `emoji-b.svg`, `emoji-c.svg`, `engage.js`, `challenges.js`, `EMOJI-LICENSE.txt`. Phones update on the second open (cache `jp-v20`).
+2. **Publish `firestore.rules`** (Firebase console > Firestore > Rules). Reactions need the new `allow update` rule on messages. Nothing else changes.
+
+## What changed in v20
+- **Buttons and overflow.** Cause: panels used `overflow-wrap:anywhere`, and buttons/tags inherited it, so labels broke mid-word. Controls now keep words whole, rows wrap instead of squeezing, dialog buttons stack when narrow. Checked at 320, 390 and 1280 px.
+- **Your name, not @username,** on your dashboard, sidebar, profile and settings. Chat and leaderboard still show the username.
+- **Own emoji** (Twemoji artwork) everywhere: chat, announcements, questions, admin. Emoji keyboard in chat with categories, recents and skin tones.
+- **Reactions** (WhatsApp style): tap a message, pick an emoji (or +), tap the chips to see who reacted.
+- **Engagement:** XP and levels, 3 daily challenges, weekly goal (5 of 7 days), streak shields (earn one every 7 days, saves a missed day), streak-at-risk warning, Quick 10 practice, Challenges tab, 5-week activity calendar, new badges (Daily hero, Weekly warrior, Level 5, Level 10), XP summary and confetti after each exam.
+
 # JambPlug v19.1
 
 ## What changed in v19.1: rich text, languages and import

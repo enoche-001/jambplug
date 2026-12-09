@@ -55,6 +55,12 @@ service cloud.firestore {
         allow create: if signedIn() && request.resource.data.uid == request.auth.uid
           && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
           && myClass(cid);
+        // Reactions: any member can add, change or remove ONLY their own entry in the "reactions" map ({ uid: "emoji" }).
+        allow update: if signedIn() && (isAdmin() || myClass(cid))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+          && request.resource.data.get('reactions', {}).diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([request.auth.uid])
+          && (!(request.auth.uid in request.resource.data.get('reactions', {}))
+              || (request.resource.data.reactions[request.auth.uid] is string && request.resource.data.reactions[request.auth.uid].size() <= 16));
         allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
       }
     }

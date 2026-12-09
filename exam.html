@@ -12,13 +12,14 @@
     <div class="wrapb"><button class="btn" id="start">Start exam</button><button class="btn ghost" id="cancel">Back</button></div></div>
   <div id="run" class="hide">
     <div class="stabs hide" id="stabs"></div>
-    <div class="panel"><p id="qn" style="font-size:.78rem;font-weight:600"></p><h3 class="qt" id="qt"></h3><div id="qfig"></div><div id="opts"></div>
-      <div class="row" style="margin-top:6px"><button class="btn ghost grow" id="prev"><span data-i="back"></span>Back</button><button class="btn grow" id="next">Next<span data-i="arrow"></span></button></div></div>
-    <div class="panel"><div id="grid"></div><button id="submit" class="btn red full" style="margin-top:12px">Submit exam</button></div>
+    <div class="panel"><p id="qn" class="qn"></p><h3 class="qt" id="qt"></h3><div id="qfig"></div><div id="opts"></div>
+      <div class="row navrow"><button class="btn ghost grow" id="prev"><span data-i="back"></span>Back</button><button class="btn grow" id="next">Next<span data-i="arrow"></span></button></div></div>
+    <details class="panel pdd" id="pdd"><summary><span class="pdd-t"><b id="pgt"></b><span class="pdd-bar"><i id="pgb"></i></span></span><i class="pdd-c"></i></summary><div id="grid"></div><button id="submit" class="btn ghost full" type="button">Submit now</button></details>
   </div>
   <div id="res" class="hide">
     <div class="rhero"><p>Your score</p><div class="big" id="rp"></div><h2 id="rg" style="margin-top:8px"></h2><p id="rs"></p><p id="rr" class="inl" style="margin-top:6px;color:#fff"></p></div>
     <div class="panel hide" id="bk"></div>
+    <div class="panel hide" id="xp"></div>
     <div class="panel" id="bd"></div>
     <div class="panel"><h3 style="margin-bottom:10px">Review your answers</h3><div id="rev"></div></div>
     <div class="wrapb"><button class="btn" id="again">More exams</button><button class="btn ghost" id="lbb">Leaderboard</button></div>
@@ -26,12 +27,14 @@
 </div>
 <script type="module">
 import { auth, db, API_URL, toast, confirmBox, esc, APP_NAME, ic, hydrate, badgeSVG, BADGES, dayKey, getBoard, earnBadges, fmtMarks, examFits, loadSubjects, reviewHTML, wireReview, rich, dirOf, dirAttr, isMathSubject } from "./app.js";
+import { watchEmoji } from "./emoji.js";
+import { applyExam, levelInfo } from "./engage.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, getDocs, addDoc, collection, query, where, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
 const QS = new URLSearchParams(location.search), MOCK = QS.get("mock") === "1"; let id = MOCK ? "mock" : QS.get("id");
 let user, me, exam, qs = [], flat = [], groups = [], start = [], gOf = [], lastIn = {}, ans = {}, idx = 0, endAt = 0, tick, startedAt = 0, done = false;
-document.title = APP_NAME;
+document.title = APP_NAME; watchEmoji();
 const stop = (t) => { $("msg").innerHTML = `<p style="color:var(--text)">${esc(t)}</p><div class="wrapb"><button class="btn" onclick="location.href='home.html'">Back</button></div>`; $("msg").classList.remove("hide"); };
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const okSvg = (s) => typeof s === "string" && /^<svg[\s>]/i.test(s.trim()) && !/<\s*(script|style|foreignObject|image|use|a|iframe)\b|\son\w+\s*=|javascript:|href\s*=|xlink/i.test(s);
@@ -97,18 +100,37 @@ function show(i) {
   $("stabs").classList.toggle("hide", groups.length < 2);
   if (groups.length > 1) { $("stabs").innerHTML = groups.map((x, n) => `<button data-g="${n}" class="${n === gi ? "on" : ""}">${esc(x.name)}</button>`).join("");
     $("stabs").querySelectorAll("button").forEach((b) => (b.onclick = () => { const n = +b.dataset.g; show(lastIn[n] != null ? lastIn[n] : start[n]); })); }
-  $("qn").textContent = `Question ${pos + 1} of ${g.list.length}`; const MO = { math: isMathSubject(q.subject || exam.subject || (groups[gi] && groups[gi].name)) }; $("qt").innerHTML = rich(q.text, MO); $("qt").dir = dirOf(q.text); $("qt").lang = dirOf(q.text) === "rtl" ? "ar" : "";
+  $("qn").textContent = `${pos + 1} / ${g.list.length}`; const MO = { math: isMathSubject(q.subject || exam.subject || (groups[gi] && groups[gi].name)) }; $("qt").innerHTML = rich(q.text, MO); $("qt").dir = dirOf(q.text); $("qt").lang = dirOf(q.text) === "rtl" ? "ar" : "";
   $("qfig").innerHTML = okSvg(q.diagramSvg) ? `<div class="qfig">${q.diagramSvg}</div>` : "";
   $("opts").innerHTML = ["a", "b", "c", "d"].map((k) => `<button class="pick opt ${ans[q.id] === k ? "on" : ""}" data-k="${k}"${dirAttr(q.options[k])}><span class="k">${k.toUpperCase()}</span><span class="ot">${rich(q.options[k], MO)}</span></button>`).join("");
   $("opts").querySelectorAll(".pick").forEach((b) => (b.onclick = () => { ans[q.id] = b.dataset.k; show(idx); }));
-  $("prev").disabled = i === 0; $("next").disabled = i === flat.length - 1;
+  $("prev").disabled = i === 0;
+  const nx = $("next"), endQ = pos === g.list.length - 1, lastG = gi === groups.length - 1;
+  if (endQ && lastG) { nx.className = "btn red grow"; nx.textContent = "Submit"; nx.onclick = askSubmit; }
+  else if (endQ) { nx.className = "btn grow"; nx.innerHTML = 'Next subject<span data-i="arrow"></span>'; nx.onclick = () => show(start[gi + 1]); hydrate(nx); }
+  else { nx.className = "btn grow"; nx.innerHTML = 'Next<span data-i="arrow"></span>'; nx.onclick = () => show(idx + 1); hydrate(nx); }
+  const answered = flat.filter((x) => ans[x.id]).length; $("pgt").textContent = `${answered} of ${flat.length} answered`; $("pgb").style.width = Math.round((answered / flat.length) * 100) + "%";
   $("grid").innerHTML = g.list.map((x, n) => `<button class="dot ${ans[x.id] ? "done" : ""} ${n === pos ? "cur" : ""}" data-n="${n}">${n + 1}</button>`).join("");
   $("grid").querySelectorAll(".dot").forEach((b) => (b.onclick = () => show(start[gi] + +b.dataset.n)));
 }
-$("prev").onclick = () => show(idx - 1); $("next").onclick = () => show(idx + 1);
-$("submit").onclick = async () => { const left = flat.filter((q) => !ans[q.id]).length;
+$("prev").onclick = () => show(idx - 1);
+const askSubmit = async () => { const left = flat.filter((q) => !ans[q.id]).length;
   if (await confirmBox({ title: "Submit exam?", message: left ? `${left} unanswered.` : "", confirmText: "Submit", cancelText: "Go back", icon: "exam" })) finish(false); };
+$("submit").onclick = askSubmit;
 
+function confetti() {
+  const host = document.createElement("div"); host.className = "confetti"; host.setAttribute("aria-hidden", "true"); const cols = ["#2f6bed", "#14a06c", "#e5742a", "#d9971a", "#8a5be0", "#d9485f"];
+  for (let i = 0; i < 36; i++) { const p = document.createElement("i"); p.style.cssText = `left:${Math.random() * 100}%;background:${cols[i % cols.length]};animation-delay:${Math.random() * .5}s;animation-duration:${1.8 + Math.random() * 1.4}s;--dx:${Math.round((Math.random() - .5) * 160)}px;--r:${Math.round(Math.random() * 720)}deg`; host.appendChild(p); }
+  document.body.appendChild(host); setTimeout(() => host.remove(), 3600);
+}
+function showXP(e, badges) {
+  const li = levelInfo(e.patch.xp), box = $("xp");
+  box.innerHTML = `<div class="xpwin"><div class="xpn">+${e.gain}<small>XP</small></div><div class="grow"><b>${e.levelUp ? "Level up! You are now level " + e.levelUp.to + ", " + esc(e.levelUp.title) : "Level " + li.level + " · " + esc(li.title)}</b><div class="xpbar sm"><i style="width:${Math.max(3, li.pct)}%"></i></div><small>${li.toNext} XP to level ${li.level + 1}</small></div></div>
+    <ul class="xpl">${e.items.map(([l, n]) => `<li><span>${esc(l)}</span><b>+${n}</b></li>`).join("")}</ul>
+    <div class="xpnote">${ic("flame")}<span>${e.streak}-day streak${e.shieldUsed ? ". A streak shield saved it." : ""}${e.shieldGained ? " You earned a streak shield." : ""}</span></div>${e.weeklyDone ? `<div class="xpnote ok">${ic("calendar")}<span>Weekly goal reached.</span></div>` : ""}${e.allDaily ? `<div class="xpnote ok">${ic("target")}<span>All 3 daily challenges done.</span></div>` : ""}`;
+  box.classList.remove("hide"); hydrate(box);
+  if (e.levelUp || e.done.length || e.weeklyDone || badges.length) confetti();
+}
 async function finish(auto) {
   if (done) return; done = true; clearInterval(tick); window.onbeforeunload = null; if (history.state && history.state.exam) history.back();
   // marks are set per exam: each subject's correct share is scaled to its marks, so the total always matches the exam's total marks
@@ -126,7 +148,7 @@ async function finish(auto) {
   try { await addDoc(collection(db, "results"), { uid: user.uid, name, email: user.email, track: me.track || "", classId: me.classId || "", username: me.username || "", examId: id, title: exam.title, subject: exam.subject,
       score, total, pct, correct, questions: flat.length, breakdown: grouped ? breakdown : [], seconds, answers: log, createdAt: serverTimestamp() });
   } catch (e) { toast("Could not save your result: " + e.message, true); }
-  let newBadges = [];
+  let newBadges = [], eng = null;
   try {
     const day = dayKey(), lref = doc(db, "leaderboard", day + "_" + user.uid), uref = doc(db, "users", user.uid);
     await runTransaction(db, async (tx) => {
@@ -134,13 +156,14 @@ async function finish(auto) {
       const l = ls.exists() ? ls.data() : { best: {}, exams: 0 }, best = { ...(l.best || {}) };
       best[id] = Math.max(best[id] || 0, pct);
       tx.set(lref, { day, uid: user.uid, name: me.username || name, classId: me.classId || "", className: me.className || "", photoURL: me.photoURL || "", track: me.track || "", best, points: Object.values(best).reduce((a, b) => a + b, 0), exams: (l.exams || 0) + 1, updatedAt: serverTimestamp() });
-      const u = us.data() || {}, y = new Date(); y.setDate(y.getDate() - 1);
-      const streak = u.lastDay === day ? (u.streak || 1) : u.lastDay === dayKey(y) ? (u.streak || 0) + 1 : 1, totalExams = (u.totalExams || 0) + 1;
-      const before = new Set(u.badges || []), set = earnBadges(before, { totalExams, pct, streak });
-      newBadges = [...set].filter((b) => !before.has(b));
-      tx.update(uref, { totalExams, sumPct: (u.sumPct || 0) + pct, streak, bestStreak: Math.max(u.bestStreak || 0, streak), lastDay: day, badges: [...set] });
+      const u = us.data() || {}, totalExams = (u.totalExams || 0) + 1, before = new Set(u.badges || []);
+      const e = applyExam(u, { day, pct, correct, answered: flat.filter((q) => ans[q.id]).length, subjects: grouped ? groups.map((g) => g.name) : [exam.subject], badges: before });
+      const set = earnBadges(before, { totalExams, pct, streak: e.streak, ...e.extra });
+      newBadges = [...set].filter((b) => !before.has(b)); eng = e;
+      tx.update(uref, { totalExams, sumPct: (u.sumPct || 0) + pct, badges: [...set], ...e.patch });
     });
   } catch (e) { console.warn("leaderboard update failed", e); toast("Saved, but the leaderboard did not update.", true); }
+  if (eng) showXP(eng, newBadges);
   try { const b = await getBoard("day"), i = b.findIndex((x) => x.uid === user.uid); if (i >= 0) $("rr").innerHTML = `${ic("trophy")} #${i + 1} today`; } catch (e) {}
   if (newBadges.length) $("bd").innerHTML = `<h3 style="margin-bottom:8px">New badge${newBadges.length > 1 ? "s" : ""}</h3><div class="badges">${newBadges.map((k) => `<div class="bdg">${badgeSVG(k)}<small>${BADGES[k][1]}</small></div>`).join("")}</div>`; else $("bd").classList.add("hide");
   try { fetch(API_URL + "/api/result-email", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (await user.getIdToken()) },
