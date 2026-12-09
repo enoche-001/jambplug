@@ -63,6 +63,7 @@ export async function sendWelcome(user) {
 /* ---------- shared UI + data helpers ---------- */
 const svg = (p) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const P = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
   home: '<path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
   exam: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
   trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
@@ -220,7 +221,7 @@ export async function getBoard(scope, f) {
 }
 export function boardHTML(list, myUid, max = 20) {
   if (!list.length) return '<p class="empty">No scores yet.</p>';
-    return list.slice(0, max).map((e, i) => `<div class="lb ${e.uid === myUid ? "me" : ""}"><div class="rk">${rankSVG(i)}</div>${avatar(e.photoURL, e.name)}
+    return list.slice(0, max).map((e, i) => `<div class="lb ${e.uid === myUid ? "me" : ""}"><div class="rk">${rankSVG(e._r != null ? e._r : i)}</div>${avatar(e.photoURL, e.name)}
     <div class="grow"><b>${esc(e.name || "Student")}${e.uid === myUid ? " (you)" : ""}</b><br><small style="color:var(--muted)">${esc(e.className || (TRACKS[e.track] ? TRACKS[e.track].label : ""))} · ${e.exams} exam${e.exams === 1 ? "" : "s"}</small></div><div class="pt">${e.points}</div></div>`).join("");
 }
 
@@ -309,3 +310,9 @@ export function examFits(e, track, subj) {
   if (e.grouped) { const names = (e.subjects || []).map((x) => nzs(x.name)); return names.length > 0 && names.every((n) => have.has(n)); }
   return have.has(nzs(e.subject));
 }
+
+/* ---------- search + filter bar (used on every list) ---------- */
+// Every typed word must appear somewhere in the given fields (any order, any case).
+export const hit = (q, ...fields) => { const t = String(q || "").trim().toLowerCase(); if (!t) return true; const hay = fields.join(" ").toLowerCase(); return t.split(/\s+/).every((w) => hay.includes(w)); };
+// filters: [{ id, value, options: [[value, label], ...] }]
+export const searchBar = (id, placeholder, value, filters = []) => `<div class="sbar"><div class="sbox"><span class="si">${ic("search")}</span><input id="${id}" type="search" placeholder="${esc(placeholder)}" value="${esc(value || "")}" autocomplete="off" enterkeyhint="search" aria-label="${esc(placeholder)}"></div>${filters.map((f) => `<select id="${f.id}" aria-label="Filter">${f.options.map(([v, l]) => `<option value="${esc(v)}" ${String(f.value || "") === String(v) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`).join("")}</div>`;

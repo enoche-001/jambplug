@@ -1,10 +1,13 @@
-import { auth, db, API_URL, TRACKS, toast, confirmBox, esc, APP_NAME, ic, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, consumeDrop, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, loadSubjects, subjectsFor, askSignOut, fold, loader, saveXLSX, loadXLSX, fmtMarks, liveStreak, badgeSVG, BADGES, skel, examFits } from "./app.js";
+import { auth, db, API_URL, TRACKS, toast, confirmBox, esc, APP_NAME, ic, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, consumeDrop, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, loadSubjects, subjectsFor, askSignOut, fold, loader, saveXLSX, loadXLSX, fmtMarks, liveStreak, badgeSVG, BADGES, skel, examFits, hit, searchBar } from "./app.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, orderBy, limit, where, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const $ = (i) => document.getElementById(i);
 let exams = [], users = [], results = [], anns = [], classes = [], counts = {}, subj = {}, lbScope = "day", closeSb, curTab = "dash";
-let cur = null, qs = [], tgt = "", pv = null, pfiles = [], sQuery = "", sClass = "";
+let cur = null, qs = [], tgt = "", pv = null, pfiles = [], sQuery = "", sClass = "", sSort = "name";
+// Remembers each panel's search and filters while you move around.
+const F = { ex: { q: "", st: "", tr: "" }, qx: { q: "", st: "" }, wq: "", cl: { q: "", st: "", tr: "" }, an: { q: "", au: "" }, rs: { q: "", ex: "", o: "", tr: "" }, lb: { q: "" } };
+const GROUP_OPTS = (all) => [["", all], ...Object.entries(TRACKS).map(([k, t]) => [k, t.label])];
 document.title = "Admin · " + APP_NAME; $("bn").textContent = APP_NAME;
 
 const ITEMS = [{ label: "Overview" }, { k: "dash", t: "Overview", icon: "home" }, { label: "Manage" }, { k: "exams", t: "Exams", icon: "exam" }, { k: "questions", t: "Questions", icon: "help" }, { k: "students", t: "Students", icon: "users" },
@@ -54,7 +57,7 @@ function go(k, mode, ex) {
   ({ dash: renderDash, exams: renderExams, questions: renderQuestions, students: renderStudents, classes: renderClasses, subjects: renderSubjects, ann: renderAnns, results: renderResults, lb: renderLb, settings: renderSettings })[k]();
   $("content").scrollTop = 0;
 }
-const openQuestions = (id) => go("questions", null, id);
+const openQuestions = (id) => { F.wq = ""; go("questions", null, id); };
 
 async function loadAll(show) {
   const L = show ? loader("Loading", ["Students and classes", "Exams", "Results and settings"]) : null; let n = 0;
@@ -76,6 +79,7 @@ function renderDash() {
   const per = days.map((d) => results.filter((r) => at(r) && dayKey(at(r)) === dayKey(d)).length), mx = Math.max(1, ...per);
   const qTotal = exams.reduce((a, e) => a + (e.qCount || 0), 0);
   $("s-dash").innerHTML = `<div class="hero"><h2>Hello, admin</h2><p>${users.length} student${users.length === 1 ? "" : "s"} · ${exams.length} exam${exams.length === 1 ? "" : "s"} · ${qTotal} question${qTotal === 1 ? "" : "s"}</p></div>
+    <div class="panel" style="padding:12px 12px 2px">${searchBar("gs", "Search students, exams, classes, announcements", "")}<div class="gsr" id="gsr"></div></div>
     <div class="qa"><button data-go="exams"><span class="ic">${ic("plus2")}</span>New exam</button><button data-go="questions"><span class="ic">${ic("help")}</span>Add questions</button><button data-go="students"><span class="ic">${ic("users")}</span>Students</button><button data-go="results"><span class="ic">${ic("chart")}</span>Results</button></div>
     <div class="stats"><div class="stat"><div class="stat-ic">${ic("users")}</div><div class="stat-num">${users.length}</div><div class="stat-label">Students</div></div>
       <div class="stat"><div class="stat-ic">${ic("exam")}</div><div class="stat-num">${exams.filter((e) => e.published).length}<small style="font-size:.9rem;color:var(--muted)"> / ${exams.length}</small></div><div class="stat-label">Published</div></div>
@@ -85,6 +89,17 @@ function renderDash() {
     <div class="cols"><div class="panel"><div class="panel-h"><h3>${ic("trophy")}Top today</h3></div><div id="dLb">${skel(3)}</div></div>
       <div class="panel"><div class="panel-h"><h3>Latest results</h3></div>${results.slice(0, 5).map((r) => `<div class="item"><div class="row sp"><b>${esc(r.username ? "@" + r.username : r.name || r.email)}</b><span class="tag ${r.pct >= 50 ? "ok" : "err"}">${r.pct}%</span></div><small>${esc(r.title)} · ${fmtMarks(r.score)}/${fmtMarks(r.total)} · ${fmtDate(r.createdAt)}</small></div>`).join("") || empty("No results yet.")}</div></div>`;
   $("s-dash").querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go)));
+  $("gs").oninput = () => { const q = $("gs").value; if (!q.trim()) { $("gsr").innerHTML = ""; return; }
+    const st = users.filter((u) => hit(q, u.name, u.username, u.email, u.className)).slice(0, 5), ex = exams.filter((e) => hit(q, e.title, e.subject, subjNames(e).join(" "))).slice(0, 5),
+      cl = classes.filter((c) => hit(q, c.name, trackName(c.track))).slice(0, 5), an = anns.filter((a) => hit(q, a.title, a.body)).slice(0, 3);
+    const grp = (t, arr, row) => (arr.length ? `<div class="grp">${t}</div>` + arr.map(row).join("") : "");
+    $("gsr").innerHTML = grp("Students", st, (u) => `<button class="hitrow" data-hu="${u.id}">${avatar(u.photoURL, u.name || u.username)}<span class="grow"><b>${esc(u.name || "@" + u.username)}</b><small>${u.username ? "@" + esc(u.username) + " · " : ""}${esc(u.className || "No class")}</small></span></button>`)
+      + grp("Exams", ex, (e) => `<button class="hitrow" data-he="${e.id}"><span class="grow"><b>${esc(e.title)}</b><small>${e.grouped ? subjNames(e).map(esc).join(" · ") : esc(e.subject)} · ${e.published ? "Published" : "Draft"}</small></span></button>`)
+      + grp("Classes", cl, (c) => `<button class="hitrow" data-hc="${c.id}"><span class="grow"><b>${esc(c.name)}</b><small>${trackName(c.track)} · ${counts[c.id] || 0} students</small></span></button>`)
+      + grp("Announcements", an, (a) => `<button class="hitrow" data-ha="${a.id}"><span class="grow"><b>${esc(a.title)}</b><small>${fmtDate(a.createdAt)}</small></span></button>`) || empty("Nothing found.");
+    const g = (sel, fn) => $("gsr").querySelectorAll(sel).forEach((b) => (b.onclick = () => fn(b)));
+    g("[data-hu]", (b) => openStudent(b.dataset.hu)); g("[data-he]", (b) => { F.ex.q = exams.find((e) => e.id === b.dataset.he).title; go("exams"); });
+    g("[data-hc]", (b) => { F.cl.q = classes.find((c) => c.id === b.dataset.hc).name; go("classes"); }); g("[data-ha]", (b) => { F.an.q = anns.find((a) => a.id === b.dataset.ha).title; go("ann"); }); };
   getBoard("day").then((b) => { if ($("dLb")) $("dLb").innerHTML = boardHTML(b, "", 5); }).catch(() => { if ($("dLb")) $("dLb").innerHTML = empty("Could not load."); });
 }
 
@@ -149,14 +164,18 @@ function mountExamForm(box, ex, onSave, label) {
 }
 
 function renderExams() {
-  $("s-exams").innerHTML = fold("New exam", '<div id="exForm"></div>', { icon: "plus2", open: !exams.length }) + `<div class="panel-h" style="margin:14px 2px 10px"><h3>All exams</h3><span class="tag gray">${exams.length}</span></div><div id="elist"></div>`;
+  $("s-exams").innerHTML = fold("New exam", '<div id="exForm"></div>', { icon: "plus2", open: !exams.length }) + searchBar("exq", "Search exams by title or subject", F.ex.q, [{ id: "exst", value: F.ex.st, options: [["", "All status"], ["pub", "Published"], ["draft", "Draft"]] }, { id: "extr", value: F.ex.tr, options: GROUP_OPTS("All classes") }])
+    + `<div class="panel-h" style="margin:4px 2px 10px"><h3>All exams</h3><span class="tag gray" id="excnt">${exams.length}</span></div><div id="elist"></div>`;
   mountExamForm($("exForm"), null, async (data) => {
     const L = loader("Creating exam"); try { await addDoc(collection(db, "exams"), { ...data, published: false, qCount: 0, subjCounts: {}, createdAt: serverTimestamp() }); await loadAll(); L.done(); }
     catch (e) { L.fail(); throw e; }
     toast("Exam created"); renderExams();
   }, "Create exam");
-  $("elist").innerHTML = exams.length ? exams.map((e) => `<div class="item"><div class="row sp"><b>${esc(e.title)}</b>${statusTag(e)}</div><small>${examMeta(e)}</small>
-    <div class="wrapb"><button class="btn sm" data-m="${e.id}">${ic("plus")}Questions</button><button class="btn ghost sm" data-e="${e.id}">${ic("edit")}Edit</button><button class="btn ghost sm" data-p="${e.id}">${e.published ? "Unpublish" : "Publish"}</button><button class="btn red sm" data-x="${e.id}">${ic("trash")}</button></div></div>`).join("") : empty("No exams yet.");
+  const paintEx = () => {
+  const list = exams.filter((e) => hit(F.ex.q, e.title, e.subject, subjNames(e).join(" ")) && (!F.ex.st || (F.ex.st === "pub") === !!e.published) && (!F.ex.tr || e.track === "all" || reachKeys(e).includes(F.ex.tr)));
+  $("excnt").textContent = list.length === exams.length ? exams.length : list.length + " of " + exams.length;
+  $("elist").innerHTML = list.length ? list.map((e) => `<div class="item"><div class="row sp"><b>${esc(e.title)}</b>${statusTag(e)}</div><small>${examMeta(e)}</small>
+    <div class="wrapb"><button class="btn sm" data-m="${e.id}">${ic("plus")}Questions</button><button class="btn ghost sm" data-e="${e.id}">${ic("edit")}Edit</button><button class="btn ghost sm" data-p="${e.id}">${e.published ? "Unpublish" : "Publish"}</button><button class="btn red sm" data-x="${e.id}">${ic("trash")}</button></div></div>`).join("") : empty(exams.length ? "No exams match." : "No exams yet.");
   $("elist").querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => openQuestions(b.dataset.m)));
   $("elist").querySelectorAll("[data-e]").forEach((b) => (b.onclick = () => editExam(exams.find((x) => x.id === b.dataset.e))));
   $("elist").querySelectorAll("[data-p]").forEach((b) => (b.onclick = safe(async () => { const e = exams.find((x) => x.id === b.dataset.p);
@@ -167,6 +186,9 @@ function renderExams() {
     const L = loader("Deleting exam", ["Questions", "Exam"]); try { const s = await getDocs(collection(db, "exams", e.id, "questions")); L.step(1);
       for (let i = 0; i < s.docs.length; i += 400) { const bt = writeBatch(db); s.docs.slice(i, i + 400).forEach((d) => bt.delete(d.ref)); await bt.commit(); }
       await deleteDoc(doc(db, "exams", e.id)); await loadAll(); L.done(); } catch (er) { L.fail(); throw er; } renderExams(); })));
+  };
+  $("exq").oninput = () => { F.ex.q = $("exq").value; paintEx(); }; $("exst").onchange = () => { F.ex.st = $("exst").value; paintEx(); }; $("extr").onchange = () => { F.ex.tr = $("extr").value; paintEx(); };
+  paintEx();
 }
 function editExam(e) {
   $("mbox").innerHTML = `<div class="row sp" style="margin-bottom:12px"><h3>Edit exam</h3><button class="btn ghost sm" id="mx">Close</button></div><div id="edForm"></div>`;
@@ -181,11 +203,13 @@ const LET = ["a", "b", "c", "d"];
 
 function renderQuestions() {
   if (cur) return renderWs();
-  $("s-questions").innerHTML = exams.length ? `<div class="xgrid">${exams.map((e) => `<button class="xcard" data-x="${e.id}"><div class="row sp"><b>${esc(e.title)}</b>${statusTag(e)}</div><small>${e.grouped ? subjNames(e).map(esc).join(" · ") : esc(e.subject)}</small>
-      <div class="row sp"><small>${e.qCount || 0} questions · ${fmtMarks(totalOf(e))} marks</small><span style="color:var(--primary)">${ic("arrow")}</span></div></button>`).join("")}</div>`
-    : `<div class="panel"><p class="empty">No exams yet.</p><button class="btn" id="goNew">${ic("plus")}Create an exam</button></div>`;
-  $("s-questions").querySelectorAll("[data-x]").forEach((b) => (b.onclick = () => openQuestions(b.dataset.x)));
-  if ($("goNew")) $("goNew").onclick = () => go("exams");
+  if (!exams.length) { $("s-questions").innerHTML = `<div class="panel"><p class="empty">No exams yet.</p><button class="btn" id="goNew">${ic("plus")}Create an exam</button></div>`; $("goNew").onclick = () => go("exams"); return; }
+  $("s-questions").innerHTML = searchBar("qxq", "Search exams to add questions", F.qx.q, [{ id: "qxs", value: F.qx.st, options: [["", "All status"], ["pub", "Published"], ["draft", "Draft"], ["empty", "No questions yet"]] }]) + '<div id="xg"></div>';
+  const paint = () => { const list = exams.filter((e) => hit(F.qx.q, e.title, e.subject, subjNames(e).join(" ")) && (!F.qx.st || (F.qx.st === "empty" ? !(e.qCount > 0) : (F.qx.st === "pub") === !!e.published)));
+    $("xg").innerHTML = list.length ? `<div class="xgrid">${list.map((e) => `<button class="xcard" data-x="${e.id}"><div class="row sp"><b>${esc(e.title)}</b>${statusTag(e)}</div><small>${e.grouped ? subjNames(e).map(esc).join(" · ") : esc(e.subject)}</small>
+      <div class="row sp"><small>${e.qCount || 0} questions · ${fmtMarks(totalOf(e))} marks</small><span style="color:var(--primary)">${ic("arrow")}</span></div></button>`).join("")}</div>` : empty("No exams match.");
+    $("xg").querySelectorAll("[data-x]").forEach((b) => (b.onclick = () => openQuestions(b.dataset.x))); };
+  $("qxq").oninput = () => { F.qx.q = $("qxq").value; paint(); }; $("qxs").onchange = () => { F.qx.st = $("qxs").value; paint(); }; paint();
 }
 
 async function renderWs() {
@@ -195,7 +219,8 @@ async function renderWs() {
     ${fold("Generate with AI", toolAI(), { icon: "sparkles", sub: "From a topic" })}
     ${fold("Pictures or PDF", toolFile(), { icon: "camera", sub: "Snap or upload, AI makes the questions" })}
     ${fold("Bulk import", toolBulk(), { icon: "upload", sub: "Paste text, CSV or Excel" })}
-    <div id="wsList">${skel(4)}</div>`;
+    ${searchBar("wsq", "Search questions in this exam", F.wq)}<div id="wsList">${skel(4)}</div>`;
+  $("wsq").oninput = () => { F.wq = $("wsq").value; paintList(); };
   $("qback").onclick = () => (history.state && history.state.ex ? history.back() : go("questions"));
   wireAdd(); wireAI(); wireFile(); wireBulk(); paintSum(); paintTabs(); paintPv();
   try { await reloadQs(true); } catch (er) { $("wsList").innerHTML = empty("Could not load questions."); return; }
@@ -218,10 +243,10 @@ function paintTabs() {
   box.querySelectorAll("button").forEach((b) => (b.onclick = () => { tgt = b.dataset.s; paintTabs(); paintList(); }));
 }
 function paintList() {
-  const box = $("wsList"); if (!box) return; const g = cur.grouped, list = g ? qs.filter((q) => q.subject === tgt) : qs;
-  box.innerHTML = `<div class="panel-h" style="margin:14px 2px 10px"><h3>${g ? esc(tgt) : "Questions"}</h3><span class="tag gray">${list.length}</span></div>` + (list.length ? list.map((q, n) => `<div class="qrow" data-q="${q.id}"><div class="qrow-h"><span class="n">${n + 1}</span><span class="t">${esc(q.text)}</span><span class="tag ok">${String(q.correct).toUpperCase()}</span></div>
+  const box = $("wsList"); if (!box) return; const g = cur.grouped, base = g ? qs.filter((q) => q.subject === tgt) : qs, list = base.filter((q) => hit(F.wq, q.text, q.explanation, LET.map((k) => (q.options || {})[k]).join(" ")));
+  box.innerHTML = `<div class="panel-h" style="margin:14px 2px 10px"><h3>${g ? esc(tgt) : "Questions"}</h3><span class="tag gray">${list.length === base.length ? list.length : list.length + " of " + base.length}</span></div>` + (list.length ? list.map((q) => `<div class="qrow" data-q="${q.id}"><div class="qrow-h"><span class="n">${base.indexOf(q) + 1}</span><span class="t">${esc(q.text)}</span><span class="tag ok">${String(q.correct).toUpperCase()}</span></div>
     <div class="qrow-b">${okSvg(q.diagramSvg) ? q.diagramSvg.replace("<svg", '<svg class="dg"') : ""}${LET.map((k) => `<div class="o ${k === q.correct ? "c" : ""}">${k.toUpperCase()}. ${esc(q.options[k])}</div>`).join("")}${q.explanation ? `<div class="o inl">${ic("bulb")} ${esc(q.explanation)}</div>` : ""}
-      <div class="wrapb"><button class="btn ghost sm" data-ed="${q.id}">${ic("edit")}Edit</button><button class="btn red sm" data-dl="${q.id}">${ic("trash")}</button></div></div></div>`).join("") : empty("Nothing here yet."));
+      <div class="wrapb"><button class="btn ghost sm" data-ed="${q.id}">${ic("edit")}Edit</button><button class="btn red sm" data-dl="${q.id}">${ic("trash")}</button></div></div></div>`).join("") : empty(base.length ? "No questions match." : "Nothing here yet."));
   box.querySelectorAll(".qrow-h").forEach((h) => (h.onclick = () => h.parentElement.classList.toggle("open")));
   box.querySelectorAll("[data-ed]").forEach((b) => (b.onclick = () => editQ(qs.find((x) => x.id === b.dataset.ed))));
   box.querySelectorAll("[data-dl]").forEach((b) => (b.onclick = safe(async () => { if (!(await confirmBox({ title: "Delete question?", confirmText: "Delete", danger: true }))) return;
@@ -422,11 +447,12 @@ function wireBulk() {
 const avgOf = (u) => (u.totalExams ? Math.round((u.sumPct || 0) / u.totalExams) : 0);
 const studentRows = (u) => [u.name || "", u.username || "", u.email || "", u.className || "", trackName(u.track), u.totalExams || 0, u.totalExams ? avgOf(u) : "", liveStreak(u), u.bestStreak || 0, ts(u.createdAt) ? ts(u.createdAt).toISOString().slice(0, 10) : ""];
 const STUDENT_HEAD = ["Name", "Username", "Email", "Class", "Category", "Exams taken", "Average %", "Current streak", "Best streak", "Joined"];
-const filteredUsers = () => { const t = sQuery.trim().toLowerCase(); return users.filter((u) => (!sClass || (sClass === "none" ? !u.classId : u.classId === sClass)) && (!t || ((u.name || "") + " " + (u.username || "") + " " + (u.email || "")).toLowerCase().includes(t))).sort((a, b) => String(a.name || a.username).localeCompare(String(b.name || b.username))); };
+const SORTS = { name: (a, b) => String(a.name || a.username).localeCompare(String(b.name || b.username)), avg: (a, b) => (b.totalExams ? avgOf(b) : -1) - (a.totalExams ? avgOf(a) : -1), exams: (a, b) => (b.totalExams || 0) - (a.totalExams || 0), new: (a, b) => ((ts(b.createdAt) || 0) - (ts(a.createdAt) || 0)), streak: (a, b) => liveStreak(b) - liveStreak(a) };
+const filteredUsers = () => { const t = sQuery.trim().toLowerCase(); return users.filter((u) => (!sClass || (sClass === "none" ? !u.classId : u.classId === sClass)) && (!t || ((u.name || "") + " " + (u.username || "") + " " + (u.email || "")).toLowerCase().includes(t))).sort(SORTS[sSort] || SORTS.name); };
 function renderStudents() {
-  $("s-students").innerHTML = `<div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap"><input id="ssearch" placeholder="Search" value="${esc(sQuery)}" style="margin:0;flex:1;min-width:150px"><select id="sclass" style="margin:0;width:auto;max-width:190px"><option value="">All classes</option>${classes.map((c) => `<option value="${c.id}" ${sClass === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}<option value="none" ${sClass === "none" ? "selected" : ""}>No class</option></select><button class="btn" id="sx">${ic("sheet")}XLSX</button></div>
+  $("s-students").innerHTML = `<div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap"><input id="ssearch" type="search" placeholder="Search name, username or email" value="${esc(sQuery)}" style="margin:0;flex:1;min-width:150px"><select id="sclass" style="margin:0;width:auto;max-width:190px"><option value="">All classes</option>${classes.map((c) => `<option value="${c.id}" ${sClass === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}<option value="none" ${sClass === "none" ? "selected" : ""}>No class</option></select><select id="ssort" style="margin:0;width:auto;max-width:150px">${[["name", "A to Z"], ["avg", "Top average"], ["exams", "Most exams"], ["streak", "Best streak"], ["new", "Newest"]].map(([v, l]) => `<option value="${v}" ${sSort === v ? "selected" : ""}>${l}</option>`).join("")}</select><button class="btn" id="sx">${ic("sheet")}XLSX</button></div>
     <div class="panel-h" style="margin:0 2px 10px"><h3>Students</h3><span class="tag gray" id="scnt"></span></div><div id="slist"></div>`;
-  $("ssearch").oninput = () => { sQuery = $("ssearch").value; paintStudents(); }; $("sclass").onchange = () => { sClass = $("sclass").value; paintStudents(); };
+  $("ssearch").oninput = () => { sQuery = $("ssearch").value; paintStudents(); }; $("sclass").onchange = () => { sClass = $("sclass").value; paintStudents(); }; $("ssort").onchange = () => { sSort = $("ssort").value; paintStudents(); };
   $("sx").onclick = safe(async () => { const list = filteredUsers(); if (!list.length) return toast("No students to export", true);
     const L = loader("Preparing file"); try { await saveXLSX("students.xlsx", [["Students", [STUDENT_HEAD, ...list.map(studentRows)]]]); L.done(); } catch (e) { L.fail(); throw e; } toast("Exported " + list.length + " student" + (list.length === 1 ? "" : "s")); });
   paintStudents();
@@ -464,16 +490,22 @@ function openStudent(id) {
 /* ---------- classes ---------- */
 function renderClasses() {
   $("s-classes").innerHTML = fold("New class", `<input id="cn" placeholder="Class name" maxlength="40"><select id="ck">${Object.entries(TRACKS).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join("")}</select><button class="btn full" id="cmk">Create class</button>`, { icon: "plus2", open: !classes.length })
-    + `<div class="panel-h" style="margin:14px 2px 10px"><h3>All classes</h3><span class="tag gray">${classes.length}</span></div><div id="clist"></div>`;
-  $("clist").innerHTML = classes.length ? classes.map((c) => `<div class="item"><div class="row sp"><b>${esc(c.name)}</b><span class="tag ${c.full ? "err" : "ok"}">${c.full ? "Full" : "Open"}</span></div>
+    + searchBar("clq", "Search classes", F.cl.q, [{ id: "cls", value: F.cl.st, options: [["", "Open and full"], ["open", "Open"], ["full", "Full"]] }, { id: "clt", value: F.cl.tr, options: GROUP_OPTS("All groups") }])
+    + `<div class="panel-h" style="margin:4px 2px 10px"><h3>All classes</h3><span class="tag gray" id="clcnt">${classes.length}</span></div><div id="clist"></div>`;
+  const paintCl = () => {
+  const list = classes.filter((c) => hit(F.cl.q, c.name, trackName(c.track)) && (!F.cl.st || (F.cl.st === "full") === !!c.full) && (!F.cl.tr || c.track === F.cl.tr));
+  $("clcnt").textContent = list.length === classes.length ? classes.length : list.length + " of " + classes.length;
+  $("clist").innerHTML = list.length ? list.map((c) => `<div class="item"><div class="row sp"><b>${esc(c.name)}</b><span class="tag ${c.full ? "err" : "ok"}">${c.full ? "Full" : "Open"}</span></div>
     <small>${trackName(c.track)} · ${counts[c.id] || 0} student${(counts[c.id] || 0) === 1 ? "" : "s"}</small>
-    <div class="wrapb"><button class="btn ghost sm" data-v="${c.id}">${ic("users")}Students</button><button class="btn ghost sm" data-f="${c.id}">${c.full ? "Reopen" : "Mark full"}</button><button class="btn red sm" data-x="${c.id}">${ic("trash")}</button></div></div>`).join("") : empty("No classes yet.");
+    <div class="wrapb"><button class="btn ghost sm" data-v="${c.id}">${ic("users")}Students</button><button class="btn ghost sm" data-f="${c.id}">${c.full ? "Reopen" : "Mark full"}</button><button class="btn red sm" data-x="${c.id}">${ic("trash")}</button></div></div>`).join("") : empty(classes.length ? "No classes match." : "No classes yet.");
   $("clist").querySelectorAll("[data-f]").forEach((b) => (b.onclick = safe(async () => { const c = classes.find((x) => x.id === b.dataset.f); await updateDoc(doc(db, "classes", c.id), { full: !c.full }); c.full = !c.full; toast(c.full ? "Marked full" : "Reopened"); renderClasses(); })));
   $("clist").querySelectorAll("[data-x]").forEach((b) => (b.onclick = safe(async () => { const id = b.dataset.x; if (counts[id]) return toast("Move the students out first", true);
     if (!(await confirmBox({ title: "Delete class?", confirmText: "Delete", danger: true }))) return; await deleteDoc(doc(db, "classes", id)); classes = classes.filter((c) => c.id !== id); toast("Deleted"); renderClasses(); })));
   $("clist").querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { const c = classes.find((x) => x.id === b.dataset.v), m = users.filter((u) => u.classId === c.id);
     $("mbox").innerHTML = `<div class="row sp" style="margin-bottom:10px"><h3>${esc(c.name)}</h3><button class="btn ghost sm" id="mx">Close</button></div>` + (m.map((u) => `<button class="sprow" data-u="${u.id}">${avatar(u.photoURL, u.name || u.username)}<span class="grow"><b>${esc(u.name || "@" + u.username)}</b><small>${u.username ? "@" + esc(u.username) : ""}</small></span></button>`).join("") || empty("Nobody yet."));
     openModal(); $("mbox").querySelectorAll("[data-u]").forEach((r) => (r.onclick = () => openStudent(r.dataset.u))); }));
+  };
+  $("clq").oninput = () => { F.cl.q = $("clq").value; paintCl(); }; $("cls").onchange = () => { F.cl.st = $("cls").value; paintCl(); }; $("clt").onchange = () => { F.cl.tr = $("clt").value; paintCl(); }; paintCl();
   $("cmk").onclick = safe(async () => { const name = $("cn").value.trim(); if (!name) return toast("Type a class name", true);
     const L = loader("Creating class"); try { await addDoc(collection(db, "classes"), { name, track: $("ck").value, full: false, createdAt: serverTimestamp() }); await loadAll(); L.done(); } catch (e) { L.fail(); throw e; } toast("Class created"); renderClasses(); });
 }
@@ -498,10 +530,15 @@ function paintChips(k) {
 function renderAnns() {
   $("s-ann").innerHTML = fold("New announcement", `<input id="at" placeholder="Title" maxlength="80"><textarea id="ab" rows="3" placeholder="Message"></textarea>
     <select id="aa"><option value="all">Everyone</option>${Object.entries(TRACKS).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join("")}</select><button class="btn full" id="post">Post</button>`, { icon: "megaphone", open: !anns.length })
-    + `<div class="panel-h" style="margin:14px 2px 10px"><h3>Posted</h3><span class="tag gray">${anns.length}</span></div><div id="alist"></div>`;
-  $("alist").innerHTML = anns.length ? anns.map((a) => `<div class="item gold"><div class="row sp"><b>${esc(a.title)}</b><span class="tag">${a.audience === "all" ? "Everyone" : trackName(a.audience)}</span></div><p style="margin:4px 0;color:var(--text);font-size:.88rem">${esc(a.body)}</p>
-    <div class="row sp"><small>${fmtDate(a.createdAt)}</small><button class="btn red sm" data-d="${a.id}">${ic("trash")}</button></div></div>`).join("") : empty("None yet.");
+    + (anns.length > 1 ? searchBar("anq", "Search announcements", F.an.q, [{ id: "anu", value: F.an.au, options: [["", "All audiences"], ["all", "Everyone"], ...Object.entries(TRACKS).map(([k, t]) => [k, t.label])] }]) : "")
+    + `<div class="panel-h" style="margin:4px 2px 10px"><h3>Posted</h3><span class="tag gray" id="ancnt">${anns.length}</span></div><div id="alist"></div>`;
+  const paintAn = () => {
+  const list = anns.filter((a) => hit(F.an.q, a.title, a.body) && (!F.an.au || a.audience === F.an.au)); $("ancnt").textContent = list.length === anns.length ? anns.length : list.length + " of " + anns.length;
+  $("alist").innerHTML = list.length ? list.map((a) => `<div class="item gold"><div class="row sp"><b>${esc(a.title)}</b><span class="tag">${a.audience === "all" ? "Everyone" : trackName(a.audience)}</span></div><p style="margin:4px 0;color:var(--text);font-size:.88rem">${esc(a.body)}</p>
+    <div class="row sp"><small>${fmtDate(a.createdAt)}</small><button class="btn red sm" data-d="${a.id}">${ic("trash")}</button></div></div>`).join("") : empty(anns.length ? "No announcements match." : "None yet.");
   $("alist").querySelectorAll("[data-d]").forEach((b) => (b.onclick = safe(async () => { if (!(await confirmBox({ title: "Delete announcement?", confirmText: "Delete", danger: true }))) return; await deleteDoc(doc(db, "announcements", b.dataset.d)); anns = anns.filter((a) => a.id !== b.dataset.d); renderAnns(); })));
+  };
+  if ($("anq")) { $("anq").oninput = () => { F.an.q = $("anq").value; paintAn(); }; $("anu").onchange = () => { F.an.au = $("anu").value; paintAn(); }; } paintAn();
   $("post").onclick = safe(async () => { const title = $("at").value.trim(), body = $("ab").value.trim(); if (!title || !body) return toast("Add a title and message", true);
     const L = loader("Posting"); try { await addDoc(collection(db, "announcements"), { title, body, audience: $("aa").value, createdAt: serverTimestamp() }); await loadAll(); L.done(); } catch (e) { L.fail(); throw e; } toast("Posted"); renderAnns(); });
 }
@@ -509,13 +546,14 @@ function renderAnns() {
 /* ---------- results ---------- */
 const RESULT_HEAD = ["Name", "Username", "Email", "Category", "Exam", "Subject", "Marks", "Out of", "Percent", "By subject", "Date"];
 const resultRow = (r) => [r.name || "", r.username || "", r.email || "", r.track || "", r.title || "", r.subject || "", Math.round((r.score || 0) * 100) / 100, Math.round((r.total || 0) * 100) / 100, r.pct, (r.breakdown || []).map((b) => b.subject + " " + fmtMarks(b.got) + "/" + fmtMarks(b.out)).join(" · "), ts(r.createdAt) ? ts(r.createdAt).toISOString().slice(0, 10) : ""];
-const shownResults = () => { const f = $("rfilter") ? $("rfilter").value : ""; return results.filter((r) => !f || r.examId === f); };
+const shownResults = () => results.filter((r) => hit(F.rs.q, r.name, r.username, r.email, r.title, r.subject) && (!F.rs.ex || r.examId === F.rs.ex) && (!F.rs.o || (F.rs.o === "pass") === (r.pct >= 50)) && (!F.rs.tr || r.track === F.rs.tr));
 function renderResults() {
-  $("s-results").innerHTML = `<div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap"><select id="rfilter" style="margin:0;flex:1;min-width:160px"><option value="">All exams</option>${exams.map((e) => `<option value="${e.id}">${esc(e.title)}</option>`).join("")}</select><button class="btn" id="rxl">${ic("sheet")}XLSX</button><button class="btn ghost" id="csv">${ic("download")}CSV</button></div>
+  $("s-results").innerHTML = searchBar("rq", "Search student, username, email or exam", F.rs.q, [{ id: "rfilter", value: F.rs.ex, options: [["", "All exams"], ...exams.map((e) => [e.id, e.title])] }, { id: "ro", value: F.rs.o, options: [["", "Pass and fail"], ["pass", "Pass (50%+)"], ["fail", "Fail"]] }, { id: "rt", value: F.rs.tr, options: GROUP_OPTS("All groups") }])
+    + `<div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap"><button class="btn" id="rxl">${ic("sheet")}XLSX</button><button class="btn ghost" id="csv">${ic("download")}CSV</button></div>
     <div class="panel"><div class="panel-h"><h3>Results</h3><span class="tag gray" id="rcnt"></span></div><div class="scroll"><table><thead><tr><th>Student</th><th>Exam</th><th>Marks</th><th>%</th><th>Date</th></tr></thead><tbody id="rlist"></tbody></table></div></div>`;
   const paint = () => { const l = shownResults(); $("rcnt").textContent = l.length;
     $("rlist").innerHTML = l.map((r) => `<tr><td>${esc(r.name || r.email)}${r.username ? `<br><small style="color:var(--muted)">@${esc(r.username)}</small>` : ""}</td><td>${esc(r.title)}</td><td>${fmtMarks(r.score)}/${fmtMarks(r.total)}</td><td><span class="tag ${r.pct >= 50 ? "ok" : "err"}">${r.pct}%</span></td><td>${fmtDate(r.createdAt)}</td></tr>`).join("") || "<tr><td colspan='5'>No results yet.</td></tr>"; };
-  $("rfilter").onchange = paint; paint();
+  $("rq").oninput = () => { F.rs.q = $("rq").value; paint(); }; $("rfilter").onchange = () => { F.rs.ex = $("rfilter").value; paint(); }; $("ro").onchange = () => { F.rs.o = $("ro").value; paint(); }; $("rt").onchange = () => { F.rs.tr = $("rt").value; paint(); }; paint();
   $("rxl").onclick = safe(async () => { const l = shownResults(); if (!l.length) return toast("Nothing to export", true); const L = loader("Preparing file"); try { await saveXLSX("results.xlsx", [["Results", [RESULT_HEAD, ...l.map(resultRow)]]]); L.done(); } catch (e) { L.fail(); throw e; } toast("Exported"); });
   $("csv").onclick = () => { const l = shownResults(); if (!l.length) return toast("Nothing to export", true);
     const q = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"'; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([[RESULT_HEAD, ...l.map(resultRow)].map((r) => r.map(q).join(",")).join("\n")], { type: "text/csv" })); a.download = "results.csv"; a.click(); };
@@ -524,8 +562,12 @@ function renderResults() {
 /* ---------- leaderboard ---------- */
 function renderLb() {
   $("s-lb").innerHTML = `<div class="tabs" id="lbScope"><button data-v="day" class="${lbScope === "day" ? "on" : ""}">Today</button><button data-v="week" class="${lbScope === "week" ? "on" : ""}">This week</button></div>
-    <select id="lbClass"><option value="">Everyone</option>${Object.entries(TRACKS).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join("")}</select><div class="panel"><div id="lbList">${skel(5)}</div></div>`;
-  const paint = async () => { $("lbList").innerHTML = skel(5); try { $("lbList").innerHTML = boardHTML(await getBoard(lbScope, { track: $("lbClass").value || null }), "", 30); } catch (e) { $("lbList").innerHTML = empty("Could not load."); } };
+    ${searchBar("lbq", "Search a student", F.lb.q, [{ id: "lbClass", value: "", options: GROUP_OPTS("Everyone") }])}<div class="panel"><div id="lbList">${skel(5)}</div></div>`;
+  let board = [];
+  const show = () => { const q = $("lbq").value.trim(), l = board.map((e, i) => ({ ...e, _r: i })).filter((e) => hit(q, e.name, e.username, e.className)); F.lb.q = $("lbq").value;
+    $("lbList").innerHTML = l.length ? boardHTML(l, "", q ? 100 : 30) : empty(q ? "No student matches." : "No scores yet."); };
+  const paint = async () => { $("lbList").innerHTML = skel(5); try { board = await getBoard(lbScope, { track: $("lbClass").value || null }); show(); } catch (e) { $("lbList").innerHTML = empty("Could not load."); } };
+  $("lbq").oninput = show;
   document.querySelectorAll("#lbScope button").forEach((b) => (b.onclick = () => { lbScope = b.dataset.v; document.querySelectorAll("#lbScope button").forEach((x) => x.classList.toggle("on", x === b)); paint(); }));
   $("lbClass").onchange = paint; paint();
 }

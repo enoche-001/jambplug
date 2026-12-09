@@ -13,17 +13,17 @@
     <div id="pC">
       <div class="panel"><div class="panel-h"><h3>Create a class</h3></div><p style="font-size:.82rem;margin-bottom:10px">Students pick from open classes when they set up their account. The admin can mark a class as full.</p>
         <input id="cn" placeholder="Class name (e.g. SS3 Science A)"><select id="ck"></select><button class="btn" id="cmk"><span data-i="plus"></span>Create class</button></div>
-      <div id="clist"></div>
+      <div id="clsearch"></div><div id="clist"></div>
     </div>
     <div id="pM" class="hide"><select id="msel"></select><div id="chatbox"></div></div>
   </div>
 </div>
 <script type="module">
-import { auth, db, TRACKS, toast, esc, hideSplash, buildNav, loadSubjects, subjectsFor } from "./app.js";
+import { auth, db, TRACKS, toast, esc, hideSplash, buildNav, loadSubjects, subjectsFor, hit, searchBar } from "./app.js";
 import { mountChat } from "./chat.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-const $ = (i) => document.getElementById(i); let user, t, classes = [], subj = {}, unChat = null;
+const $ = (i) => document.getElementById(i); let user, t, tMem = [], tQ = "", classes = [], subj = {}, unChat = null;
 const ready = hideSplash;
 onAuthStateChanged(auth, async (u) => {
   if (!u) { try { localStorage.removeItem("jp_teacher_in"); } catch (e) {} return location.replace("teacher-login.html"); }
@@ -43,11 +43,16 @@ function tab(c, pop) { if (!pop && c !== !$("pC").classList.contains("hide")) hi
 async function loadClasses() {
   classes = (await getDocs(query(collection(db, "classes"), where("teacherUid", "==", user.uid)))).docs.map((d) => ({ id: d.id, ...d.data() }));
   const mem = await Promise.all(classes.map(async (c) => { try { return (await getDocs(collection(db, "classes", c.id, "members"))).docs.map((d) => d.data()); } catch (e) { return []; } }));
-  $("clist").innerHTML = classes.length ? classes.map((c, i) => `<div class="panel"><div class="row sp"><h3>${esc(c.name)}</h3><span class="tag ${c.full ? "err" : "ok"}">${c.full ? "Full" : "Open"}</span></div>
+  tMem = mem; paintClasses();
+  $("msel").innerHTML = classes.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+}
+function paintClasses() {
+  const mem = tMem, q = tQ, rows = classes.map((c, i) => [c, i]).filter(([c, i]) => !q.trim() || hit(q, c.name) || mem[i].some((m) => hit(q, m.username, m.name)));
+  $("clist").innerHTML = rows.length ? rows.map(([c, i]) => `<div class="panel"><div class="row sp"><h3>${esc(c.name)}</h3><span class="tag ${c.full ? "err" : "ok"}">${c.full ? "Full" : "Open"}</span></div>
     <p style="font-size:.8rem;margin:4px 0 8px">${esc(TRACKS[c.track].label)} · ${mem[i].length} student${mem[i].length === 1 ? "" : "s"}</p>
     <div class="streakrow" style="margin:0 0 8px">${subjectsFor(subj, c.track).map((s) => `<span class="tag gray">${esc(s)}</span>`).join("")}</div>
-    <details><summary style="cursor:pointer;font-size:.84rem;font-weight:600">Students</summary>${mem[i].map((m) => `<div class="rev">@${esc(m.username)} <small style="color:var(--muted)">${esc(m.name)}</small></div>`).join("") || '<p class="empty">Nobody has joined yet.</p>'}</details></div>`).join("") : '<div class="panel"><p class="empty">You have not created a class yet.</p></div>';
-  $("msel").innerHTML = classes.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+    <details ${q.trim() ? "open" : ""}><summary style="cursor:pointer;font-size:.84rem;font-weight:600">Students</summary>${mem[i].filter((m) => !q.trim() || hit(q, c.name) || hit(q, m.username, m.name)).map((m) => `<div class="rev">@${esc(m.username)} <small style="color:var(--muted)">${esc(m.name)}</small></div>`).join("") || '<p class="empty">Nobody has joined yet.</p>'}</details></div>`).join("") : `<div class="panel"><p class="empty">${classes.length ? "No class or student matches." : "You have not created a class yet."}</p></div>`;
+  if (!$("tq") && classes.length > 1) { $("clsearch").innerHTML = searchBar("tq", "Search classes or students", tQ); $("tq").oninput = () => { tQ = $("tq").value; paintClasses(); }; }
 }
 $("cmk").onclick = async () => {
   const name = $("cn").value.trim(); if (!name) return toast("Type a class name", true);

@@ -16,7 +16,7 @@
     <div class="topbar"><div class="row"><div class="hamburger" id="hb"><span></span><span></span><span></span></div><div class="topbar-l"><h1 id="tt"></h1><p id="ts"></p></div></div><div class="tbar-r"><button class="tbtn sm" data-theme-toggle></button></div></div>
     <div class="content" id="content">
       <section class="section" id="s-dash"></section>
-      <section class="section" id="s-exams"><div id="mockbar"></div><div class="chips tabs" id="exchips"></div><div id="exlist"></div></section>
+      <section class="section" id="s-exams"><div id="mockbar"></div><div id="exsearch"></div><div class="chips tabs" id="exchips"></div><div id="exlist"></div></section>
       <section class="section" id="s-chat"><div id="chatbox"></div></section>
       <section class="section" id="s-lb">
         <div class="tabs" id="lbScope"><button data-v="day" class="on">Today</button><button data-v="week">This week</button></div>
@@ -24,8 +24,8 @@
         <div class="panel"><div class="panel-h"><h3 id="lbTitle">Top students today</h3><button class="btn ghost sm" id="lbRef">Refresh</button></div><div id="lbList"></div>
           <p style="font-size:.76rem;margin-top:8px">Points = best score per exam, per day.</p></div>
       </section>
-      <section class="section" id="s-results"><div id="rslist"></div></section>
-      <section class="section" id="s-ann"><div id="anlist"></div></section>
+      <section class="section" id="s-results"><div id="rssearch"></div><div id="rslist"></div></section>
+      <section class="section" id="s-ann"><div id="ansearch"></div><div id="anlist"></div></section>
       <section class="section" id="s-profile"></section>
       <section class="section" id="s-settings"></section>
     </div>
@@ -35,13 +35,13 @@
 <div id="modal" class="modal hide"><div class="mbox" id="mbox"></div></div>
 
 <script type="module">
-import { auth, db, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses, askSignOut, fmtMarks, examFits } from "./app.js";
+import { auth, db, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses, askSignOut, fmtMarks, examFits, hit, searchBar } from "./app.js";
 import { mountChat } from "./chat.js";
 import { CLOUDINARY } from "./firebase-config.js";
 import { onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, setDoc, updateDoc, collection, getDocs, query, orderBy, where, writeBatch, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
-let user, me, anns = [], exams = [], results = [], subj = {}, lbScope = "day", lbWho = "all", exSub = "", closeSb, unChat = null;
+let user, me, anns = [], exams = [], results = [], subj = {}, lbScope = "day", lbWho = "all", exSub = "", exQ = "", rsQ = "", rsO = "", anQ = "", closeSb, unChat = null;
 document.title = APP_NAME; $("bn").textContent = $("spn").textContent = APP_NAME;
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 const ready = hideSplash;
@@ -189,15 +189,16 @@ function openMock() {
     location.href = "exam.html?mock=1"; };
 }
 function renderExams() {
+  if (!$("exq")) { $("exsearch").innerHTML = searchBar("exq", "Search exams", exQ); $("exq").oninput = () => { exQ = $("exq").value; renderExams(); }; }
   $("mockbar").innerHTML = `<div class="panel"><div class="row sp"><div><b>JAMB mock</b><br><small style="color:var(--muted)">English + 3 subjects you choose. Questions come from the exams below.</small></div><button class="btn gold sm" id="mkGo">Build</button></div></div>`; $("mkGo").onclick = openMock;
   const subs = [...new Set(exams.map(subLabel))];
   $("exchips").innerHTML = subs.length > 1 ? ['<button data-v="" class="' + (exSub ? "" : "on") + '">All</button>'].concat(subs.map((s) => `<button data-v="${esc(s)}" class="${exSub === s ? "on" : ""}">${esc(s)}</button>`)).join("") : "";
   $("exchips").querySelectorAll("button").forEach((b) => (b.onclick = () => { exSub = b.dataset.v; renderExams(); }));
-  const list = exams.filter((e) => !exSub || subLabel(e) === exSub);
+  const list = exams.filter((e) => (!exSub || subLabel(e) === exSub) && hit(exQ, e.title, e.subject, e.grouped ? (e.subjects || []).map((x) => x.name).join(" ") : ""));
   $("exlist").innerHTML = list.length ? `<div class="grid2">${list.map((e) => { const taken = results.filter((r) => r.examId === e.id).length, max = e.maxAttempts || 0, locked = max > 0 && taken >= max, marks = Number(e.totalMarks) || e.qCount || 0;
     return `<div class="ex"><div class="row sp"><b>${esc(e.title)}</b><span class="tag gray">${esc(subLabel(e))}</span></div>${e.grouped ? `<small style="color:var(--muted)">${(e.subjects || []).map((x) => esc(x.name)).join(" · ")}</small>` : ""}<div class="meta">${ic("clock")} ${e.duration} min <span style="opacity:.4">|</span> ${ic("help")} ${e.qCount || 0} <span style="opacity:.4">|</span> ${ic("target")} ${fmtMarks(marks)} marks</div>
       <small style="color:var(--muted)">${max ? `Attempts: ${taken}/${max}` : taken ? `Taken ${taken} time${taken > 1 ? "s" : ""}` : "Not taken"}</small>
-      <button class="btn full" style="margin-top:6px" data-s="${e.id}" ${locked ? "disabled" : ""}>${locked ? "No attempts left" : taken ? "Try again" : "Start"}</button></div>`; }).join("")}</div>` : '<div class="panel"><p class="empty">No exams yet.</p></div>';
+      <button class="btn full" style="margin-top:6px" data-s="${e.id}" ${locked ? "disabled" : ""}>${locked ? "No attempts left" : taken ? "Try again" : "Start"}</button></div>`; }).join("")}</div>` : `<div class="panel"><p class="empty">${exams.length ? "No exams match." : "No exams yet."}</p></div>`;
   $("exlist").querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => (location.href = "exam.html?id=" + b.dataset.s)));
 }
 function renderChat() { unChat = mountChat($("chatbox"), { db, classId: me.classId, className: me.className, uid: user.uid, username: me.username, role: "student", canMod: false, photoURL: me.photoURL || "", full: matchMedia("(max-width:768px)").matches, onBack: () => (depth > 0 ? history.back() : go("dash", "init")) }); }
@@ -208,8 +209,15 @@ async function renderLb() {
 document.querySelectorAll("#lbScope button").forEach((b) => (b.onclick = () => { lbScope = b.dataset.v; document.querySelectorAll("#lbScope button").forEach((x) => x.classList.toggle("on", x === b)); renderLb(); }));
 document.querySelectorAll("#lbWho button").forEach((b) => (b.onclick = () => { lbWho = b.dataset.v; document.querySelectorAll("#lbWho button").forEach((x) => x.classList.toggle("on", x === b)); renderLb(); }));
 $("lbRef").onclick = renderLb;
-function renderResults() { $("rslist").innerHTML = results.length ? results.map(resItem).join("") : '<div class="panel"><p class="empty">No exams taken yet.</p></div>'; bindReview($("rslist")); }
-function renderAnn() { $("anlist").innerHTML = anns.length ? anns.map(annItem).join("") : '<div class="panel"><p class="empty">Nothing yet.</p></div>'; }
+function renderResults() {
+  if (!$("rsq") && results.length > 1) { $("rssearch").innerHTML = searchBar("rsq", "Search your results", rsQ, [{ id: "rso", value: rsO, options: [["", "All results"], ["pass", "Pass (50%+)"], ["fail", "Below 50%"]] }]);
+    $("rsq").oninput = () => { rsQ = $("rsq").value; renderResults(); }; $("rso").onchange = () => { rsO = $("rso").value; renderResults(); }; }
+  const list = results.filter((r) => hit(rsQ, r.title, r.subject) && (!rsO || (rsO === "pass") === (r.pct >= 50)));
+  $("rslist").innerHTML = list.length ? list.map(resItem).join("") : `<div class="panel"><p class="empty">${results.length ? "No results match." : "No exams taken yet."}</p></div>`; bindReview($("rslist")); }
+function renderAnn() {
+  if (!$("anq") && anns.length > 2) { $("ansearch").innerHTML = searchBar("anq", "Search announcements", anQ); $("anq").oninput = () => { anQ = $("anq").value; renderAnn(); }; }
+  const list = anns.filter((a) => hit(anQ, a.title, a.body));
+  $("anlist").innerHTML = list.length ? list.map(annItem).join("") : `<div class="panel"><p class="empty">${anns.length ? "No announcements match." : "Nothing yet."}</p></div>`; }
 function bindReview(root) { root.querySelectorAll("[data-rv]").forEach((b) => (b.onclick = () => openReview(results.find((r) => r.id === b.dataset.rv)))); }
 function openReview(r) {
   const bk = (r.breakdown || []).length ? `<div class="bk">${r.breakdown.map((b) => `<div><span>${esc(b.subject)}</span><b>${fmtMarks(b.got)}/${fmtMarks(b.out)}</b></div>`).join("")}</div>` : "";
