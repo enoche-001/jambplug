@@ -1,9 +1,30 @@
-# JambPlug v18
+# JambPlug v19.1
+
+## What changed in v19.1: rich text, languages and import
+- **UTF-8 import.** CSV files are now read as UTF-8 (BOM, UTF-16 and a Windows-1252 fallback are handled) and Excel files are read with `codepage: 65001`. Arabic, Yoruba, Igbo, Hausa and symbols such as ₂ ⁻¹ ⇒ no longer turn into garbage.
+- **Formatting in questions, options and explanations:** `<u>`, `<b>`, `<i>`, `<sub>`, `<sup>`, `<br>`. Everything else is escaped, and tags are always balanced, so nothing can break the page. Shown in the exam, the answer review and the admin question list and import preview.
+- **Arabic:** RTL questions and options flip to right-to-left (letter badge on the right); Arabic words inside English text are isolated so punctuation stays put.
+- **Fonts:** Noto Sans, Noto Naskh Arabic, Noto Sans Math and Noto Sans Symbols 2 are added as fallbacks (Yoruba tone marks, Hausa ɓ ɗ ƙ ƴ, subscripts, superscripts, math signs).
+- **Maths, Physics and Chemistry layout:** plain-text fractions such as `(27/64)^(-2/3)` and `6 / (√5 - √2)` show as stacked fractions; `^` exponents, `⁻¹`-style characters and `₂`-style subscripts become proper superscripts/subscripts at one consistent size; `√` and `∛` get a bar over what they cover; minus signs are real minus signs. `m/s` and `km/h` are left alone. This is display-only, so existing questions need no editing, and other subjects are untouched.
+- **Duplicate check fixed:** it used to erase every non a-z0-9 character, so different Arabic, Yoruba or base-n maths questions (11011₂ vs 11011₃) could look identical and be skipped. It is now Unicode-aware.
+- **Subjects:** the import matches the Subject column through aliases (Use of English = English Language, Islamic Studies = IRK, Agric = Agricultural Science...). If a file's subject does not belong to the exam it is added to, the preview says so.
+- New default subjects (Arts): Yoruba, Hausa, Igbo, Arabic, French, Fine Art, Music. **Saved subject lists are not changed**: add them in Admin > Subjects.
+- New file `richtext.js` (shared helpers). `node tests/import-check.mjs <folder with csv files>` checks files before you import them.
+- Cache is now `jp-v16`.
+
+# JambPlug v19
 
 ## Deploy
 Upload everything and let Vercel redeploy. No new variables and no Firestore rules change. Phones update on the second open (cache is now `jp-v13`).
 
-## What changed in v18: search and filters
+## What changed in v19: student app polish
+- **Exams tab:** the row of subject chips is now one "All subjects" dropdown next to the search box.
+- **Loading screen:** every time you open or return to a tab (including the Exams tab), a short loading screen shows while fresh exams, results or announcements load.
+- **Review after an exam** (and "Review answers" in My results): clean cards for each question with your answer, the correct answer, and a "See explanation" dropdown. All / Wrong / Skipped tabs filter the list.
+- **Text and layout:** titles wrap and balance on small screens, long words never push the page sideways, the JAMB mock card and announcement banner no longer break on narrow phones. Checked at 320, 360, 768 and 1280 px.
+- Cache is now `jp-v15`.
+
+## v18: search and filters
 - **Admin dashboard:** one search box for students, exams, classes and announcements. Tap a result to open it.
 - **Exams:** search by title or subject; filter by Published/Draft and by group.
 - **Questions:** search exams (also "No questions yet"); inside an exam, search the question text, options or explanation.

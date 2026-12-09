@@ -2,6 +2,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/fireba
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, getDocs, getDoc, doc, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { firebaseConfig, APP_NAME, API_URL } from "./firebase-config.js";
+import { rich, dirAttr, isMathSubject } from "./richtext.js";
+export { isMathSubject, mathify, rich, plain, dirOf, dirAttr, norm, decodeText, parseCSV, subjKey, sameSubject, canonSubject } from "./richtext.js";
 
 export const configured = !String(firebaseConfig.apiKey).startsWith("PASTE");
 // The admin page sets window.__APP so it gets its OWN login session, separate from the student app.
@@ -229,7 +231,7 @@ export function boardHTML(list, myUid, max = 20) {
 export function liveStreak(me) { const y = new Date(); y.setDate(y.getDate() - 1); return me && (me.lastDay === dayKey() || me.lastDay === dayKey(y)) ? me.streak || 0 : 0; }
 export const nextTier = (n) => STREAK_TIERS.find((t) => t[0] > n);
 export const skel = (n = 3) => Array.from({ length: n }, () => '<div class="sk"></div>').join("");
-export const DEFAULT_SUBJECTS = { all: ["English Language"], science: ["Mathematics", "Physics", "Chemistry", "Biology", "Agricultural Science"], arts: ["Literature in English", "Government", "CRK", "IRK", "History", "Economics"], commercial: ["Mathematics", "Economics", "Accounting", "Commerce", "Government"] };
+export const DEFAULT_SUBJECTS = { all: ["English Language"], science: ["Mathematics", "Physics", "Chemistry", "Biology", "Agricultural Science"], arts: ["Literature in English", "Government", "CRK", "IRK", "History", "Economics", "Yoruba", "Hausa", "Igbo", "Arabic", "French", "Fine Art", "Music"], commercial: ["Mathematics", "Economics", "Accounting", "Commerce", "Government"] };
 export async function loadSubjects() {
   try { const s = await getDoc(doc(db, "settings", "subjects")); if (s.exists()) { const d = s.data(), o = {}; Object.keys(DEFAULT_SUBJECTS).forEach((k) => (o[k] = Array.isArray(d[k]) ? d[k] : DEFAULT_SUBJECTS[k])); return o; } } catch (e) {}
   return JSON.parse(JSON.stringify(DEFAULT_SUBJECTS));
@@ -316,3 +318,17 @@ export function examFits(e, track, subj) {
 export const hit = (q, ...fields) => { const t = String(q || "").trim().toLowerCase(); if (!t) return true; const hay = fields.join(" ").toLowerCase(); return t.split(/\s+/).every((w) => hay.includes(w)); };
 // filters: [{ id, value, options: [[value, label], ...] }]
 export const searchBar = (id, placeholder, value, filters = []) => `<div class="sbar"><div class="sbox"><span class="si">${ic("search")}</span><input id="${id}" type="search" placeholder="${esc(placeholder)}" value="${esc(value || "")}" autocomplete="off" enterkeyhint="search" aria-label="${esc(placeholder)}"></div>${filters.map((f) => `<select id="${f.id}" aria-label="Filter">${f.options.map(([v, l]) => `<option value="${esc(v)}" ${String(f.value || "") === String(v) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`).join("")}</div>`;
+
+/* ---------- answer review: clean cards, "See explanation" dropdown, All / Wrong / Skipped filter ---------- */
+export function reviewHTML(answers) {
+  const list = answers || [], L = (k) => String(k || "").toUpperCase(), wrong = list.filter((a) => a.a && a.a !== a.c).length, skipped = list.filter((a) => !a.a).length;
+  const item = (a, n) => { const right = a.a === a.c, state = !a.a ? "skip" : right ? "ok" : "no";
+    return `<div class="rv ${state}"><div class="rv-h"><span class="rv-n">${n + 1}</span><div class="rv-q"${dirAttr(a.t)}>${rich(a.t, { math: (a.m || isMathSubject(a.s)) })}${a.s ? ` <span class="tag gray">${esc(a.s)}</span>` : ""}</div><span class="rv-st">${state === "ok" ? "Correct" : state === "no" ? "Wrong" : "Skipped"}</span></div>
+      <div class="rv-a"><div class="rv-ans ${state === "ok" ? "ok" : state === "no" ? "no" : "mute"}"><small>Your answer</small><b${a.a ? dirAttr((a.o || {})[a.a]) : ""}>${a.a ? L(a.a) + ". " + rich((a.o || {})[a.a], { math: (a.m || isMathSubject(a.s)) }) : "Not answered"}</b></div>${right ? "" : `<div class="rv-ans ok"><small>Correct answer</small><b${dirAttr((a.o || {})[a.c])}>${L(a.c)}. ${rich((a.o || {})[a.c], { math: (a.m || isMathSubject(a.s)) })}</b></div>`}</div>
+      ${a.e ? `<details class="rv-ex"><summary><span>${ic("bulb")}See explanation</span><i></i></summary><p${dirAttr(a.e)}>${rich(a.e, { math: (a.m || isMathSubject(a.s)) })}</p></details>` : ""}</div>`; };
+  return `<div class="rvwrap" data-f="all"><div class="tabs rvtabs"><button type="button" data-f="all" class="on">All ${list.length}</button><button type="button" data-f="no">Wrong ${wrong}</button><button type="button" data-f="skip">Skipped ${skipped}</button></div><div class="rvlist">${list.map(item).join("") || '<p class="empty">Nothing to review.</p>'}</div><p class="empty rvnone">Nothing here.</p></div>`;
+}
+export function wireReview(root) {
+  root.querySelectorAll(".rvwrap").forEach((w) => { const tabs = w.querySelectorAll(".rvtabs button");
+    tabs.forEach((b) => (b.onclick = () => { w.dataset.f = b.dataset.f; tabs.forEach((x) => x.classList.toggle("on", x === b)); const any = [...w.querySelectorAll(".rv")].some((r) => w.dataset.f === "all" || r.classList.contains(w.dataset.f)); w.classList.toggle("empty-f", !any); })); });
+}

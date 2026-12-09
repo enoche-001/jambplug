@@ -20,12 +20,12 @@
     <div class="rhero"><p>Your score</p><div class="big" id="rp"></div><h2 id="rg" style="margin-top:8px"></h2><p id="rs"></p><p id="rr" class="inl" style="margin-top:6px;color:#fff"></p></div>
     <div class="panel hide" id="bk"></div>
     <div class="panel" id="bd"></div>
-    <div class="panel"><h3 style="margin-bottom:6px">Review</h3><div id="rev"></div></div>
+    <div class="panel"><h3 style="margin-bottom:10px">Review your answers</h3><div id="rev"></div></div>
     <div class="wrapb"><button class="btn" id="again">More exams</button><button class="btn ghost" id="lbb">Leaderboard</button></div>
   </div>
 </div>
 <script type="module">
-import { auth, db, API_URL, toast, confirmBox, esc, APP_NAME, ic, hydrate, badgeSVG, BADGES, dayKey, getBoard, earnBadges, fmtMarks, examFits, loadSubjects } from "./app.js";
+import { auth, db, API_URL, toast, confirmBox, esc, APP_NAME, ic, hydrate, badgeSVG, BADGES, dayKey, getBoard, earnBadges, fmtMarks, examFits, loadSubjects, reviewHTML, wireReview, rich, dirOf, dirAttr, isMathSubject } from "./app.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, getDocs, addDoc, collection, query, where, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
@@ -97,9 +97,9 @@ function show(i) {
   $("stabs").classList.toggle("hide", groups.length < 2);
   if (groups.length > 1) { $("stabs").innerHTML = groups.map((x, n) => `<button data-g="${n}" class="${n === gi ? "on" : ""}">${esc(x.name)}</button>`).join("");
     $("stabs").querySelectorAll("button").forEach((b) => (b.onclick = () => { const n = +b.dataset.g; show(lastIn[n] != null ? lastIn[n] : start[n]); })); }
-  $("qn").textContent = `Question ${pos + 1} of ${g.list.length}`; $("qt").textContent = q.text;
+  $("qn").textContent = `Question ${pos + 1} of ${g.list.length}`; const MO = { math: isMathSubject(q.subject || exam.subject || (groups[gi] && groups[gi].name)) }; $("qt").innerHTML = rich(q.text, MO); $("qt").dir = dirOf(q.text); $("qt").lang = dirOf(q.text) === "rtl" ? "ar" : "";
   $("qfig").innerHTML = okSvg(q.diagramSvg) ? `<div class="qfig">${q.diagramSvg}</div>` : "";
-  $("opts").innerHTML = ["a", "b", "c", "d"].map((k) => `<button class="pick ${ans[q.id] === k ? "on" : ""}" data-k="${k}"><span class="k">${k.toUpperCase()}</span>${esc(q.options[k])}</button>`).join("");
+  $("opts").innerHTML = ["a", "b", "c", "d"].map((k) => `<button class="pick opt ${ans[q.id] === k ? "on" : ""}" data-k="${k}"${dirAttr(q.options[k])}><span class="k">${k.toUpperCase()}</span><span class="ot">${rich(q.options[k], MO)}</span></button>`).join("");
   $("opts").querySelectorAll(".pick").forEach((b) => (b.onclick = () => { ans[q.id] = b.dataset.k; show(idx); }));
   $("prev").disabled = i === 0; $("next").disabled = i === flat.length - 1;
   $("grid").innerHTML = g.list.map((x, n) => `<button class="dot ${ans[x.id] ? "done" : ""} ${n === pos ? "cur" : ""}" data-n="${n}">${n + 1}</button>`).join("");
@@ -116,12 +116,11 @@ async function finish(auto) {
   const score = r2(breakdown.reduce((a, b) => a + b.got, 0)), total = r2(breakdown.reduce((a, b) => a + b.out, 0)), correct = breakdown.reduce((a, b) => a + b.correct, 0);
   const pct = total ? Math.min(100, Math.round((score / total) * 100)) : 0, grouped = groups.length > 1;
   const seconds = Math.min(exam.duration * 60, Math.round((Date.now() - startedAt) / 1000));
-  const log = flat.map((q) => ({ t: q.text, o: q.options, c: q.correct, a: ans[q.id] || "", e: q.explanation || "", s: grouped ? q.subject || "" : "" }));
+  const log = flat.map((q) => ({ t: q.text, o: q.options, c: q.correct, a: ans[q.id] || "", e: q.explanation || "", s: grouped ? q.subject || "" : "", m: isMathSubject(q.subject || exam.subject) ? 1 : 0 }));
   $("run").classList.add("hide"); $("timer").classList.add("hide"); $("res").classList.remove("hide");
   $("rp").textContent = fmtMarks(score) + "/" + fmtMarks(total); $("rg").textContent = pct + "%"; $("rs").textContent = `${correct} of ${flat.length} correct` + (auto ? " · time up" : "");
   if (grouped) { $("bk").classList.remove("hide"); $("bk").innerHTML = `<div class="bk">${breakdown.map((b) => `<div><span>${esc(b.subject)}</span><b>${fmtMarks(b.got)}/${fmtMarks(b.out)}</b></div>`).join("")}</div>`; }
-  $("rev").innerHTML = log.map((a, n) => { const right = a.a === a.c;
-    return `<div class="rev"><b>${n + 1}. ${esc(a.t)}</b>${a.s ? ` <span class="tag gray">${esc(a.s)}</span>` : ""}<br>Your answer: <span class="${right ? "okc" : "noc"}">${a.a ? esc(a.o[a.a]) : "Not answered"}</span>${right ? "" : `<br>Correct: <span class="okc">${esc(a.o[a.c])}</span>`}${a.e ? `<br><small class="inl" style="color:var(--muted)">${ic("bulb")} ${esc(a.e)}</small>` : ""}</div>`; }).join("");
+  $("rev").innerHTML = reviewHTML(log.map((x) => ({ t: x.t, o: x.o, c: x.c, a: x.a, e: x.e, s: x.s, m: x.m }))); wireReview($("rev"));
   hydrate($("res"));
   const name = me.name || user.displayName || "Student";
   try { await addDoc(collection(db, "results"), { uid: user.uid, name, email: user.email, track: me.track || "", classId: me.classId || "", username: me.username || "", examId: id, title: exam.title, subject: exam.subject,

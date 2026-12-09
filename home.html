@@ -14,9 +14,9 @@
   </aside>
   <div class="main">
     <div class="topbar"><div class="row"><div class="hamburger" id="hb"><span></span><span></span><span></span></div><div class="topbar-l"><h1 id="tt"></h1><p id="ts"></p></div></div><div class="tbar-r"><button class="tbtn sm" data-theme-toggle></button></div></div>
-    <div class="content" id="content">
+    <div class="content" id="content"><div class="tabload hide" id="tabload" role="status" aria-live="polite"></div>
       <section class="section" id="s-dash"></section>
-      <section class="section" id="s-exams"><div id="mockbar"></div><div id="exsearch"></div><div class="chips tabs" id="exchips"></div><div id="exlist"></div></section>
+      <section class="section" id="s-exams"><div id="mockbar"></div><div id="exsearch"></div><div id="exlist"></div></section>
       <section class="section" id="s-chat"><div id="chatbox"></div></section>
       <section class="section" id="s-lb">
         <div class="tabs" id="lbScope"><button data-v="day" class="on">Today</button><button data-v="week">This week</button></div>
@@ -35,13 +35,13 @@
 <div id="modal" class="modal hide"><div class="mbox" id="mbox"></div></div>
 
 <script type="module">
-import { auth, db, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses, askSignOut, fmtMarks, examFits, hit, searchBar } from "./app.js";
+import { auth, db, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses, askSignOut, fmtMarks, examFits, hit, searchBar, reviewHTML, wireReview } from "./app.js";
 import { mountChat } from "./chat.js";
 import { CLOUDINARY } from "./firebase-config.js";
 import { onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, setDoc, updateDoc, collection, getDocs, query, orderBy, where, writeBatch, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
-let user, me, anns = [], exams = [], results = [], subj = {}, lbScope = "day", lbWho = "all", exSub = "", exQ = "", rsQ = "", rsO = "", anQ = "", closeSb, unChat = null;
+let user, me, anns = [], exams = [], results = [], subj = {}, lbScope = "day", lbWho = "all", exSub = "", exQ = "", loadTok = 0, rsQ = "", rsO = "", anQ = "", closeSb, unChat = null;
 document.title = APP_NAME; $("bn").textContent = $("spn").textContent = APP_NAME;
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 const ready = hideSplash;
@@ -122,9 +122,15 @@ function go(k, mode) {
   $("tt").textContent = TITLES[k][0]; $("ts").textContent = TITLES[k][1]; markActive($("nav"), k); closeSb && closeSb();
   if (mode === "init") history.replaceState({ tab: k }, "", "?tab=" + k); else if (!mode) { const rep = consumeDrop(); if (k !== prev || rep) history[rep ? "replaceState" : "pushState"]({ tab: k }, "", "?tab=" + k); if (!rep) depth++; }
   $("bnav").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
-  ({ dash: renderDash, exams: renderExams, chat: renderChat, lb: renderLb, results: renderResults, ann: renderAnn, profile: renderProfile, settings: renderSettings })[k]();
+  const run = { dash: renderDash, exams: renderExams, chat: renderChat, lb: renderLb, results: renderResults, ann: renderAnn, profile: renderProfile, settings: renderSettings }[k];
+  const need = { dash: [loadAnns, loadExams, loadResults], exams: [loadExams, loadResults], results: [loadResults], ann: [loadAnns] }[k] || [];
   $("content").scrollTop = 0;
+  if (mode === "init") return run();
+  // Every tab switch shows a short loading screen while fresh data comes in.
+  const t = ++loadTok; setLoading(true);
+  Promise.all([...need.map((f) => f()), new Promise((r) => setTimeout(r, 450))]).then(() => { if (t !== loadTok) return; try { run(); } finally { setLoading(false); $("content").scrollTop = 0; } });
 }
+function setLoading(on) { const t = $("tabload"), c = $("content"); if (on) t.innerHTML = '<div class="tl-ring" aria-hidden="true"></div><p class="tl-t">Loading</p>' + skel(3); t.classList.toggle("hide", !on); c.classList.toggle("loading", on); }
 
 /* ---------- data ---------- */
 async function loadAnns() { try { const s = await getDocs(query(collection(db, "announcements"), orderBy("createdAt", "desc")));
@@ -189,11 +195,10 @@ function openMock() {
     location.href = "exam.html?mock=1"; };
 }
 function renderExams() {
-  if (!$("exq")) { $("exsearch").innerHTML = searchBar("exq", "Search exams", exQ); $("exq").oninput = () => { exQ = $("exq").value; renderExams(); }; }
-  $("mockbar").innerHTML = `<div class="panel"><div class="row sp"><div><b>JAMB mock</b><br><small style="color:var(--muted)">English + 3 subjects you choose. Questions come from the exams below.</small></div><button class="btn gold sm" id="mkGo">Build</button></div></div>`; $("mkGo").onclick = openMock;
-  const subs = [...new Set(exams.map(subLabel))];
-  $("exchips").innerHTML = subs.length > 1 ? ['<button data-v="" class="' + (exSub ? "" : "on") + '">All</button>'].concat(subs.map((s) => `<button data-v="${esc(s)}" class="${exSub === s ? "on" : ""}">${esc(s)}</button>`)).join("") : "";
-  $("exchips").querySelectorAll("button").forEach((b) => (b.onclick = () => { exSub = b.dataset.v; renderExams(); }));
+  if (!$("exq")) { $("exsearch").innerHTML = searchBar("exq", "Search exams", exQ, [{ id: "exsub", value: exSub, options: [["", "All subjects"]] }]); $("exq").oninput = () => { exQ = $("exq").value; renderExams(); }; $("exsub").onchange = () => { exSub = $("exsub").value; renderExams(); }; }
+  $("mockbar").innerHTML = `<div class="panel mockcard"><div class="mc-t"><b>JAMB mock</b><small>English + 3 subjects you choose. Questions come from the exams below.</small></div><button class="btn gold sm" id="mkGo">Build mock</button></div>`; $("mkGo").onclick = openMock;
+  const subs = [...new Set(exams.map(subLabel))].sort((x, y) => x.localeCompare(y)); if (exSub && !subs.includes(exSub)) exSub = "";
+  $("exsub").innerHTML = ['<option value="">All subjects</option>'].concat(subs.map((x) => `<option value="${esc(x)}">${esc(x)}</option>`)).join(""); $("exsub").value = exSub; $("exsub").classList.toggle("hide", subs.length < 2);
   const list = exams.filter((e) => (!exSub || subLabel(e) === exSub) && hit(exQ, e.title, e.subject, e.grouped ? (e.subjects || []).map((x) => x.name).join(" ") : ""));
   $("exlist").innerHTML = list.length ? `<div class="grid2">${list.map((e) => { const taken = results.filter((r) => r.examId === e.id).length, max = e.maxAttempts || 0, locked = max > 0 && taken >= max, marks = Number(e.totalMarks) || e.qCount || 0;
     return `<div class="ex"><div class="row sp"><b>${esc(e.title)}</b><span class="tag gray">${esc(subLabel(e))}</span></div>${e.grouped ? `<small style="color:var(--muted)">${(e.subjects || []).map((x) => esc(x.name)).join(" · ")}</small>` : ""}<div class="meta">${ic("clock")} ${e.duration} min <span style="opacity:.4">|</span> ${ic("help")} ${e.qCount || 0} <span style="opacity:.4">|</span> ${ic("target")} ${fmtMarks(marks)} marks</div>
@@ -222,8 +227,8 @@ function bindReview(root) { root.querySelectorAll("[data-rv]").forEach((b) => (b
 function openReview(r) {
   const bk = (r.breakdown || []).length ? `<div class="bk">${r.breakdown.map((b) => `<div><span>${esc(b.subject)}</span><b>${fmtMarks(b.got)}/${fmtMarks(b.out)}</b></div>`).join("")}</div>` : "";
   $("mbox").innerHTML = `<div class="row sp"><h3>${esc(r.title)}</h3><button class="btn ghost sm" id="mx">Close</button></div><p>${fmtMarks(r.score)}/${fmtMarks(r.total)} marks · ${r.pct}%</p>${bk}` +
-    (r.answers || []).map((a, n) => { const right = a.a === a.c; return `<div class="rev"><b>${n + 1}. ${esc(a.t)}</b>${a.s ? ` <span class="tag gray">${esc(a.s)}</span>` : ""}<br>Your answer: <span class="${right ? "okc" : "noc"}">${a.a ? esc(a.o[a.a]) : "Not answered"}</span>${right ? "" : `<br>Correct: <span class="okc">${esc(a.o[a.c])}</span>`}${a.e ? `<br><small class="inl" style="color:var(--muted)">${ic("bulb")} ${esc(a.e)}</small>` : ""}</div>`; }).join("");
-  openModal();
+    reviewHTML(r.answers);
+  wireReview($("mbox")); openModal();
 }
 function renderSettings() {
   $("s-settings").innerHTML = `<div class="panel"><div class="panel-h"><h3>${ic("user")}Profile</h3></div>

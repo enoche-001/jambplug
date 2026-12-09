@@ -1,4 +1,4 @@
-import { auth, db, API_URL, TRACKS, toast, confirmBox, esc, APP_NAME, ic, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, consumeDrop, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, loadSubjects, subjectsFor, askSignOut, fold, loader, saveXLSX, loadXLSX, fmtMarks, liveStreak, badgeSVG, BADGES, skel, examFits, hit, searchBar } from "./app.js";
+import { auth, db, API_URL, TRACKS, toast, confirmBox, esc, APP_NAME, ic, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, consumeDrop, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, loadSubjects, subjectsFor, askSignOut, fold, loader, saveXLSX, loadXLSX, fmtMarks, liveStreak, badgeSVG, BADGES, skel, examFits, hit, searchBar, rich, dirAttr, isMathSubject, norm, decodeText, parseCSV, canonSubject, sameSubject } from "./app.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, orderBy, limit, where, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -22,7 +22,6 @@ const reachLabel = (e) => (e.track === "all" ? "All classes" : reachKeys(e).map(
 const subjNames = (e) => (e.grouped ? (e.subjects || []).map((s) => s.name) : [e.subject]);
 const totalOf = (e) => Number(e.totalMarks) || e.qCount || 0;
 const ts = (x) => (x && x.toDate ? x.toDate() : null);
-const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const safe = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { console.warn(e); toast(e.message || "Something went wrong", true); } };
 const markOf = (e, name) => { if (!e.grouped) return totalOf(e); const s = (e.subjects || []).find((x) => x.name === name); return s ? Number(s.marks) || 0 : 0; };
 const countOf = (e, name) => (e.subjCounts && e.subjCounts[name]) || 0;
@@ -244,8 +243,8 @@ function paintTabs() {
 }
 function paintList() {
   const box = $("wsList"); if (!box) return; const g = cur.grouped, base = g ? qs.filter((q) => q.subject === tgt) : qs, list = base.filter((q) => hit(F.wq, q.text, q.explanation, LET.map((k) => (q.options || {})[k]).join(" ")));
-  box.innerHTML = `<div class="panel-h" style="margin:14px 2px 10px"><h3>${g ? esc(tgt) : "Questions"}</h3><span class="tag gray">${list.length === base.length ? list.length : list.length + " of " + base.length}</span></div>` + (list.length ? list.map((q) => `<div class="qrow" data-q="${q.id}"><div class="qrow-h"><span class="n">${base.indexOf(q) + 1}</span><span class="t">${esc(q.text)}</span><span class="tag ok">${String(q.correct).toUpperCase()}</span></div>
-    <div class="qrow-b">${okSvg(q.diagramSvg) ? q.diagramSvg.replace("<svg", '<svg class="dg"') : ""}${LET.map((k) => `<div class="o ${k === q.correct ? "c" : ""}">${k.toUpperCase()}. ${esc(q.options[k])}</div>`).join("")}${q.explanation ? `<div class="o inl">${ic("bulb")} ${esc(q.explanation)}</div>` : ""}
+  box.innerHTML = `<div class="panel-h" style="margin:14px 2px 10px"><h3>${g ? esc(tgt) : "Questions"}</h3><span class="tag gray">${list.length === base.length ? list.length : list.length + " of " + base.length}</span></div>` + (list.length ? list.map((q) => `<div class="qrow" data-q="${q.id}"><div class="qrow-h"><span class="n">${base.indexOf(q) + 1}</span><span class="t"${dirAttr(q.text)}>${rich(q.text, { math: isMathSubject(q.subject || cur.subject) })}</span><span class="tag ok">${String(q.correct).toUpperCase()}</span></div>
+    <div class="qrow-b">${okSvg(q.diagramSvg) ? q.diagramSvg.replace("<svg", '<svg class="dg"') : ""}${LET.map((k) => `<div class="o ${k === q.correct ? "c" : ""}"${dirAttr(q.options[k])}>${k.toUpperCase()}. ${rich(q.options[k], { math: isMathSubject(q.subject || cur.subject) })}</div>`).join("")}${q.explanation ? `<div class="o inl"${dirAttr(q.explanation)}>${ic("bulb")} ${rich(q.explanation, { math: isMathSubject(q.subject || cur.subject) })}</div>` : ""}
       <div class="wrapb"><button class="btn ghost sm" data-ed="${q.id}">${ic("edit")}Edit</button><button class="btn red sm" data-dl="${q.id}">${ic("trash")}</button></div></div></div>`).join("") : empty(base.length ? "No questions match." : "Nothing here yet."));
   box.querySelectorAll(".qrow-h").forEach((h) => (h.onclick = () => h.parentElement.classList.toggle("open")));
   box.querySelectorAll("[data-ed]").forEach((b) => (b.onclick = () => editQ(qs.find((x) => x.id === b.dataset.ed))));
@@ -269,10 +268,10 @@ function editQ(q) {
 }
 
 /* ----- preview (review before anything is saved) ----- */
-function setPreview(items, source, errors = []) {
+function setPreview(items, source, errors = [], notes = []) {
   const seen = new Set(qs.map((q) => norm(q.text))), out = []; let dups = 0;
   items.forEach((it) => { const k = norm(it.text); if (!k || seen.has(k)) { dups++; return; } seen.add(k); out.push({ ...it, subject: cur.grouped ? it.subject || tgt : cur.subject }); });
-  pv = out.length ? { source, items: out, errors, dups } : null; paintPv();
+  pv = out.length ? { source, items: out, errors, dups, notes } : null; paintPv();
   if (!out.length) toast(dups ? "Already in this exam" : "No questions found", true); else $("wsPv").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 function paintPv() {
@@ -280,9 +279,10 @@ function paintPv() {
   const g = cur.grouped, names = subjNames(cur), guess = pv.items.filter((i) => i.guess).length, n = pv.items.length;
   box.innerHTML = `<div class="panel"><div class="panel-h"><h3>${ic("checkc")}Review ${n} question${n === 1 ? "" : "s"}</h3><button class="btn ghost sm" id="pvX">Discard</button></div>
     ${guess ? `<p style="font-size:.8rem;margin-bottom:10px;color:var(--warn)">${guess} answer${guess > 1 ? "s" : ""} picked by AI. Check the marked ones.</p>` : ""}${pv.dups ? `<p style="font-size:.78rem;margin-bottom:10px">${pv.dups} already in this exam, skipped.</p>` : ""}
+    ${(pv.notes || []).length ? `<p style="font-size:.78rem;margin-bottom:10px;color:var(--warn);line-height:1.5">${pv.notes.map(esc).join("<br>")}</p>` : ""}
     ${pv.errors.length ? fold(pv.errors.length + " skipped", `<div style="font-size:.8rem;color:var(--muted);line-height:1.6">${pv.errors.map(esc).join("<br>")}</div>`, { icon: "warn" }) : ""}
-    ${pv.items.map((it, i) => `<div class="pv ${it.guess ? "guess" : ""}"><div class="row"><div class="t"><b>${i + 1}.</b> ${esc(it.text)}</div><button class="btn ghost sm" data-r="${i}" aria-label="Remove">${ic("x")}</button></div>
-      ${okSvg(it.diagramSvg) ? `<div class="qfig">${it.diagramSvg}</div>` : ""}${LET.map((k) => `<div class="o ${k === it.correct ? "c" : ""}">${k.toUpperCase()}. ${esc(it.options[k])}</div>`).join("")}
+    ${pv.items.map((it, i) => `<div class="pv ${it.guess ? "guess" : ""}"><div class="row"><div class="t"${dirAttr(it.text)}><b>${i + 1}.</b> ${rich(it.text, { math: isMathSubject(it.subject || cur.subject) })}</div><button class="btn ghost sm" data-r="${i}" aria-label="Remove">${ic("x")}</button></div>
+      ${okSvg(it.diagramSvg) ? `<div class="qfig">${it.diagramSvg}</div>` : ""}${LET.map((k) => `<div class="o ${k === it.correct ? "c" : ""}"${dirAttr(it.options[k])}>${k.toUpperCase()}. ${rich(it.options[k], { math: isMathSubject(it.subject || cur.subject) })}</div>`).join("")}
       <div><select data-pc="${i}">${LET.map((k) => `<option value="${k}" ${it.correct === k ? "selected" : ""}>Answer ${k.toUpperCase()}</option>`).join("")}</select>${g ? `<select data-ps="${i}">${names.map((s) => `<option ${it.subject === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>` : ""}${it.guess ? '<span class="tag">AI picked</span>' : ""}</div></div>`).join("")}
     <button class="btn full" id="pvAdd">Add ${n} question${n === 1 ? "" : "s"}</button></div>`;
   $("pvX").onclick = () => { pv = null; paintPv(); };
@@ -391,7 +391,7 @@ function wireFile() {
 }
 
 /* ----- tool 4: bulk import ----- */
-const BULK_GUIDE = `<div class="guide"><ul><li>Number each question, then put A to D on their own lines.</li><li>Add <b>Answer: B</b>. An <b>Explanation:</b> line is optional.</li><li>Leave a blank line between questions.</li><li>Grouped exam: put <b>Subject: Physics</b> on its own line before that subject's questions.</li><li>Excel or CSV columns: <b>Question, A, B, C, D, Answer, Explanation, Subject</b>. Answer is a letter A to D. Subject is optional.</li></ul>
+const BULK_GUIDE = `<div class="guide"><ul><li>Number each question, then put A to D on their own lines.</li><li>Add <b>Answer: B</b>. An <b>Explanation:</b> line is optional.</li><li>Leave a blank line between questions.</li><li>Grouped exam: put <b>Subject: Physics</b> on its own line before that subject's questions.</li><li>Excel or CSV columns: <b>Question, A, B, C, D, Answer, Explanation, Subject</b>. Answer is a letter A to D. Subject is optional. Save CSV as <b>UTF-8</b> (Excel: CSV UTF-8) so Arabic, Yoruba, Hausa and symbols such as ₂ ⁻¹ stay intact.</li><li>Formatting works in questions, options and explanations: <b>&lt;u&gt;</b>underline<b>&lt;/u&gt;</b>, <b>&lt;b&gt;</b>, <b>&lt;i&gt;</b>, <b>&lt;sub&gt;</b>, <b>&lt;sup&gt;</b> and <b>&lt;br&gt;</b>. Any other tag is shown as plain text.</li></ul>
 <pre>1. What is the SI unit of force?
 A. Joule
 B. Newton
@@ -402,7 +402,9 @@ Explanation: Force is measured in newtons.</pre></div>`;
 const toolBulk = () => fold("Import guide", BULK_GUIDE, { icon: "info" }) + `<textarea id="bk" rows="7" placeholder="Paste questions"></textarea>
   <div class="wrapb" style="margin:0 0 10px"><label class="btn ghost" for="bkfile">${ic("sheet")}CSV or Excel</label><button class="btn ghost" id="bktpl">${ic("download")}Template</button></div><input type="file" id="bkfile" class="hide" accept=".csv,.xlsx,.xls"><button class="btn full" id="bkgo">Preview</button>`;
 const TEMPLATE = [["Question", "A", "B", "C", "D", "Answer", "Explanation", "Subject"], ["What is the SI unit of force?", "Joule", "Newton", "Watt", "Pascal", "B", "Force is measured in newtons.", "Physics"], ["Which gas do plants take in for photosynthesis?", "Oxygen", "Nitrogen", "Carbon dioxide", "Hydrogen", "C", "", "Biology"]];
-const pickSubject = (name) => { if (!cur.grouped) return cur.subject; const n = String(name || "").trim().toLowerCase(); return subjNames(cur).find((s) => s.toLowerCase() === n) || (n && subjNames(cur).find((s) => s.toLowerCase().includes(n) || n.includes(s.toLowerCase()))) || tgt; };
+const pickSubject = (name) => { if (!cur.grouped) return cur.subject; const n = String(name || "").trim().toLowerCase(); return canonSubject(name, subjNames(cur)) || subjNames(cur).find((s) => s.toLowerCase() === n) || (n && subjNames(cur).find((s) => s.toLowerCase().includes(n) || n.includes(s.toLowerCase()))) || tgt; };
+// Tells the admin when a file's Subject column does not match the exam it is being added to (e.g. the Physics file into an English exam).
+const subjectNotes = (counts) => { const notes = []; for (const [name, n] of counts) notes.push("\u201c" + name + "\u201d (" + n + " row" + (n === 1 ? "" : "s") + ") is not a subject of this exam, so " + (n === 1 ? "it was" : "they were") + " added to \u201c" + (cur.grouped ? tgt : cur.subject) + "\u201d."); return notes; };
 function parseBulk(text) {
   const lines = String(text).replace(/\r/g, "").split("\n"), items = [], errors = []; let c = null, mode = "", subjectNow = "", n = 0;
   const optRe = /^\s*\(?([A-Da-d])[.):]\s*(.*)$/, ansRe = /^\s*(?:answer|ans|correct(?:\s+answer)?)\s*[:=\-]?\s*\(?([A-Da-d])\)?(?:[.\s]|$)/i, expRe = /^\s*(?:explanation|exp|reason|solution)\s*[:=\-]\s*(.*)$/i, subRe = /^\s*subject\s*[:=]\s*(.+)$/i, numRe = /^\s*(?:q(?:uestion)?\s*)?(\d{1,3})\s*[.):\-]\s*(.+)$/i;
@@ -428,18 +430,22 @@ function rowsToItems(rows) {
   const head = rows[0].map((x) => String(x).trim().toLowerCase()), at = (...n) => { for (const k of n) { const i = head.indexOf(k); if (i >= 0) return i; } return -1; };
   let ix = { q: at("question", "questions"), a: at("a"), b: at("b"), c: at("c"), d: at("d"), ans: at("answer", "ans", "correct"), exp: at("explanation", "exp"), s: at("subject") }, body = rows;
   if (ix.q >= 0 && ix.a >= 0 && ix.d >= 0 && ix.ans >= 0) body = rows.slice(1); else ix = { q: 0, a: 1, b: 2, c: 3, d: 4, ans: 5, exp: 6, s: 7 };
-  const items = [], errors = [];
+  const items = [], errors = [], odd = new Map();
   body.forEach((r, i) => { const v = (k) => (ix[k] >= 0 && r[ix[k]] != null ? String(r[ix[k]]).trim() : ""), row = i + 1 + (body === rows ? 0 : 1); if (!r.some((x) => String(x).trim())) return;
     const o = { a: v("a"), b: v("b"), c: v("c"), d: v("d") }, text = v("q"), raw = v("ans"); let correct = /^[a-d]$/i.test(raw) ? raw.toLowerCase() : /^[1-4]$/.test(raw) ? LET[+raw - 1] : LET.find((k) => o[k] && norm(o[k]) === norm(raw)) || "";
     if (!text) return errors.push("Row " + row + ": no question"); if (LET.some((k) => !o[k])) return errors.push("Row " + row + ": needs options A to D"); if (!correct) return errors.push("Row " + row + ": Answer must be A, B, C or D");
-    items.push({ text, options: o, correct, explanation: v("exp"), subject: pickSubject(v("s")), guess: false }); });
-  return { items, errors };
+    const sn = v("s"); if (sn && !(cur.grouped ? canonSubject(sn, subjNames(cur)) : sameSubject(sn, cur.subject))) odd.set(sn, (odd.get(sn) || 0) + 1);
+    items.push({ text, options: o, correct, explanation: v("exp"), subject: pickSubject(sn), guess: false }); });
+  return { items, errors, notes: subjectNotes(odd) };
 }
 function wireBulk() {
   $("bkgo").onclick = safe(() => { const t = $("bk").value.trim(); if (!t) return toast("Paste questions or choose a file", true); const L = loader("Checking questions"); let r; try { r = parseBulk(t); L.done(); } catch (e) { L.fail(); throw e; } setPreview(r.items, "Bulk", r.errors); });
   $("bkfile").onchange = safe(async (ev) => { const f = ev.target.files[0]; ev.target.value = ""; if (!f) return;
-    const L = loader("Reading file", ["Opening", "Checking questions"]); let r; try { L.step(0); const X = await loadXLSX(); L.step(1); const wb = X.read(await f.arrayBuffer(), { type: "array" }); r = rowsToItems(X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "", blankrows: false })); L.done(); } catch (e) { L.fail(); throw e; }
-    setPreview(r.items, "File", r.errors); });
+    const L = loader("Reading file", ["Opening", "Checking questions"]); let r; try { L.step(0); const buf = await f.arrayBuffer();
+      if (/\.(csv|tsv|txt)$/i.test(f.name) || /^text\//.test(f.type)) r = rowsToItems(parseCSV(decodeText(buf).text)); // UTF-8 first, so Arabic, Yoruba, Hausa and ₂ ⁻¹ survive
+      else { const X = await loadXLSX(); L.step(1); const wb = X.read(buf, { type: "array", codepage: 65001 }); r = rowsToItems(X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "", blankrows: false, raw: false })); }
+      L.done(); } catch (e) { L.fail(); throw e; }
+    setPreview(r.items, "File", r.errors, r.notes); });
   $("bktpl").onclick = safe(async () => { const L = loader("Preparing template"); try { await saveXLSX("jambplug-questions-template.xlsx", [["Questions", TEMPLATE]]); L.done(); } catch (e) { L.fail(); throw e; } });
 }
 
