@@ -298,3 +298,14 @@ export async function saveXLSX(name, sheets) { const X = await loadXLSX(), wb = 
   sheets.forEach(([title, rows]) => { const ws = X.utils.aoa_to_sheet(rows); ws["!cols"] = (rows[0] || []).map((_, c) => ({ wch: Math.min(40, Math.max(8, ...rows.map((r) => String(r[c] ?? "").length)) + 2) })); X.utils.book_append_sheet(wb, ws, title.slice(0, 31)); });
   X.writeFile(wb, name); }
 export const fmtMarks = (n) => String(Math.round((Number(n) || 0) * 100) / 100);
+
+/* ---------- exam delivery by subject ---------- */
+const nzs = (x) => String(x || "").trim().toLowerCase();
+// An exam reaches a group when its subject is in that group's subject list (English and other common subjects count for every group).
+// A grouped exam reaches a group only if every one of its subjects is in the list. Old exams set to a group, or to everyone, still reach them.
+export function examFits(e, track, subj) {
+  if (e.track === "all" || (e.track && e.track === track)) return true;
+  const have = new Set(subjectsFor(subj || {}, track).map(nzs));
+  if (e.grouped) { const names = (e.subjects || []).map((x) => nzs(x.name)); return names.length > 0 && names.every((n) => have.has(n)); }
+  return have.has(nzs(e.subject));
+}

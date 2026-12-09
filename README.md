@@ -1,10 +1,11 @@
-# JambPlug v16
+# JambPlug v17
 
 ## Deploy
 Upload everything and let Vercel redeploy. No new variables and no Firestore rules change. Phones update on the second open (cache is now `jp-v13`).
 
 ## What changed: JAMB mock builder
-- Classes stay simple: Science, Arts, Commercial. Everyone in a class sees every single-subject exam for that class. Nothing new to set up for the admin.
+- Classes stay simple: Science, Arts, Commercial.
+- **Exams go by subject.** When you create an exam you choose the subject from the lists in Admin > Subjects (no typing). Every group whose list has that subject gets the exam (Mathematics: Science and Commercial; Government: Arts and Commercial; English: everyone). A grouped exam goes to a group only if the group lists all its subjects. The exam form shows who will get it. The old Category box is gone; exams made before this update keep their category and also follow the subject rule.
 - **Exams tab > JAMB mock > Build.** The student picks 3 subjects (or taps a course for a quick pick). English is always included. Sizes: Full (English 60, others 40, 2 hours), Half, Quick.
 - The mock is built on the spot from the questions of published exams the student can already see. Duplicate questions are dropped. Each subject is marked out of 100, so a 4 subject mock is out of 400. If a subject has fewer questions than the size asks for, the mock uses what exists and the start screen shows the count.
 - Results, review, leaderboard and badges work like normal exams (each subject combination counts as its own exam on the leaderboard).

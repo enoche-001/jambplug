@@ -1,4 +1,4 @@
-import { auth, db, API_URL, TRACKS, toast, confirmBox, esc, APP_NAME, ic, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, consumeDrop, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, loadSubjects, subjectsFor, askSignOut, fold, loader, saveXLSX, loadXLSX, fmtMarks, liveStreak, badgeSVG, BADGES, skel } from "./app.js";
+import { auth, db, API_URL, TRACKS, toast, confirmBox, esc, APP_NAME, ic, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, consumeDrop, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, loadSubjects, subjectsFor, askSignOut, fold, loader, saveXLSX, loadXLSX, fmtMarks, liveStreak, badgeSVG, BADGES, skel, examFits } from "./app.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, orderBy, limit, where, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -12,7 +12,10 @@ const ITEMS = [{ label: "Overview" }, { k: "dash", t: "Overview", icon: "home" }
 const TITLES = { dash: "Overview", exams: "Exams", questions: "Questions", students: "Students", classes: "Classes", subjects: "Subjects", ann: "Announcements", results: "Results", lb: "Leaderboard", settings: "Settings" };
 
 /* ---------- helpers ---------- */
-const trackName = (t) => (!t || t === "all" ? "All classes" : TRACKS[t] ? TRACKS[t].label : t);
+const trackName = (t) => (!t || t === "all" ? "All classes" : t === "auto" ? "By subject" : TRACKS[t] ? TRACKS[t].label : t);
+// Which groups (Science / Arts / Commercial) receive this exam, from the subject lists.
+const reachKeys = (e) => Object.keys(TRACKS).filter((k) => examFits(e, k, subj));
+const reachLabel = (e) => (e.track === "all" ? "All classes" : reachKeys(e).map((k) => TRACKS[k].label).join(" + ") || "No class");
 const subjNames = (e) => (e.grouped ? (e.subjects || []).map((s) => s.name) : [e.subject]);
 const totalOf = (e) => Number(e.totalMarks) || e.qCount || 0;
 const ts = (x) => (x && x.toDate ? x.toDate() : null);
@@ -23,7 +26,7 @@ const countOf = (e, name) => (e.subjCounts && e.subjCounts[name]) || 0;
 const eachMark = (e, name) => { const n = e.grouped ? countOf(e, name) : e.qCount || 0; return n ? fmtMarks(markOf(e, name) / n) : "–"; };
 const examReady = (e) => (e.grouped ? (e.subjects || []).length > 0 && e.subjects.every((s) => countOf(e, s.name) > 0) : (e.qCount || 0) > 0);
 const statusTag = (e) => `<span class="tag ${e.published ? "ok" : "gray"}">${e.published ? "Published" : "Draft"}</span>`;
-const examMeta = (e) => `${e.grouped ? subjNames(e).map(esc).join(" · ") : esc(e.subject)} · ${trackName(e.track)} · ${e.duration} min · ${e.qCount || 0} questions · ${fmtMarks(totalOf(e))} marks${e.maxAttempts ? " · " + e.maxAttempts + " attempt" + (e.maxAttempts > 1 ? "s" : "") : ""}`;
+const examMeta = (e) => `${e.grouped ? subjNames(e).map(esc).join(" · ") : esc(e.subject)} · ${reachLabel(e)} · ${e.duration} min · ${e.qCount || 0} questions · ${fmtMarks(totalOf(e))} marks${e.maxAttempts ? " · " + e.maxAttempts + " attempt" + (e.maxAttempts > 1 ? "s" : "") : ""}`;
 const empty = (t) => `<p class="empty">${t}</p>`;
 const ready = hideSplash;
 
@@ -96,31 +99,38 @@ function mountExamForm(box, ex, onSave, label) {
   const locked = (edit && ex.subjCounts) || {}, dl = "dl" + Math.random().toString(36).slice(2, 7);
   box.innerHTML = `<label class="l">Title</label><input data-f="title" value="${esc(edit ? ex.title : "")}" maxlength="80">
     ${edit ? "" : `<div class="seg3" data-f="mode"><button type="button" data-m="single" class="on">One subject</button><button type="button" data-m="group">Grouped (JAMB style)</button></div>`}
-    <div data-f="single"><label class="l">Subject</label><input data-f="subject" list="${dl}" value="${esc(edit && !ex.grouped ? ex.subject : "")}" maxlength="60"><datalist id="${dl}"></datalist></div>
+    <div data-f="single"><label class="l">Subject</label><select data-f="subject"></select></div><datalist id="${dl}"></datalist>
     <div data-f="group" class="hide"><label class="l">Subjects and their marks</label><div data-f="subs"></div>
       <div class="row" style="gap:8px"><input data-f="newsub" list="${dl}" placeholder="Add subject" style="margin:0" maxlength="60"><button type="button" class="btn ghost sm" data-f="addsub">Add</button></div><div class="drop" data-f="sugg" style="margin-top:10px"></div></div>
-    <div class="cols"><div><label class="l">Category</label><select data-f="track"><option value="all">All classes</option>${Object.entries(TRACKS).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join("")}</select></div>
-      <div><label class="l">Total marks</label><input data-f="total" type="number" min="1" max="10000" step="any" value="${total}"></div></div>
+    <div class="panel" data-f="reach" style="margin:4px 0 12px;padding:10px 12px;font-size:.82rem"></div>
+    <div class="cols"><div><label class="l">Total marks</label><input data-f="total" type="number" min="1" max="10000" step="any" value="${total}"></div></div>
     <div class="cols"><div><label class="l">Minutes</label><input data-f="dur" type="number" min="1" max="360" value="${edit ? ex.duration : 30}"></div>
       <div><label class="l">Attempts (0 = unlimited)</label><input data-f="att" type="number" min="0" max="99" value="${edit ? ex.maxAttempts || 0 : 0}"></div></div>
     <button type="button" class="btn full" data-f="save">${label}</button>`;
   const q = (n) => box.querySelector('[data-f="' + n + '"]');
-  q("track").value = edit ? ex.track || "all" : "all";
-  const pool = () => { const k = q("track").value; return (k === "all" ? [...new Set(Object.values(subj).flat())] : subjectsFor(subj, k)); };
+  const pool = () => [...new Set(Object.values(subj).flat())];
+  const draft = () => (grouped ? { grouped: true, subjects: subs, track: "auto" } : { grouped: false, subject: q("subject").value, track: "auto" });
+  const paintReach = () => { const have = grouped ? subs.length : q("subject").value, ks = have ? reachKeys(draft()) : [];
+    q("reach").innerHTML = !have ? "Choose the subject to see which classes get this exam."
+      : ks.length ? `<b>Goes to:</b> ${ks.map((k) => esc(TRACKS[k].label)).join(", ")}${grouped ? "<br><small>A grouped exam goes only to a class that offers all its subjects.</small>" : ""}`
+      : `<b style="color:var(--err)">No class gets this.</b> ${grouped ? "No class lists all of these subjects (check the Subjects tab)." : "No class lists this subject."}`; };
   const paint = () => {
     q("single").classList.toggle("hide", grouped); q("group").classList.toggle("hide", !grouped);
     box.querySelector("#" + dl).innerHTML = pool().map((s) => `<option value="${esc(s)}">`).join("");
+    { const cur = q("subject").value || (edit && !ex.grouped ? ex.subject : ""), opts = pool(); if (cur && !opts.includes(cur)) opts.unshift(cur);
+      q("subject").innerHTML = `<option value="">Choose subject</option>` + opts.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join(""); q("subject").value = cur; }
     q("subs").innerHTML = subs.length ? subs.map((s, i) => `<div class="subrow"><b>${esc(s.name)}</b><input type="number" min="0.01" step="any" data-sm="${i}" value="${s.marks}" aria-label="Marks for ${esc(s.name)}">${locked[s.name] ? "" : `<button type="button" class="btn red sm" data-rm="${i}" aria-label="Remove">${ic("x")}</button>`}</div>`).join("") : empty("No subject yet.");
     q("sugg").innerHTML = pool().filter((s) => !subs.some((x) => x.name === s)).map((s) => `<button type="button" class="fchip" data-sg="${esc(s)}">${ic("plus")}<span>${esc(s)}</span></button>`).join("");
     q("total").value = total;
     q("subs").querySelectorAll("[data-sm]").forEach((x) => (x.oninput = () => { subs[+x.dataset.sm].marks = Number(x.value) || 0; total = sumMarks(subs); q("total").value = total; }));
     q("subs").querySelectorAll("[data-rm]").forEach((x) => (x.onclick = () => { subs.splice(+x.dataset.rm, 1); total = sumMarks(subs); paint(); }));
     q("sugg").querySelectorAll("[data-sg]").forEach((x) => (x.onclick = () => addSub(x.dataset.sg)));
+    paintReach();
   };
+  q("subject").onchange = paintReach;
   const addSub = (name) => { name = String(name || "").trim(); if (!name) return; if (subs.some((s) => s.name.toLowerCase() === name.toLowerCase())) return toast("Already added", true);
     subs.push({ name, marks: subs.length ? subs[0].marks : 100 }); total = sumMarks(subs); q("newsub").value = ""; paint(); };
   q("addsub").onclick = () => addSub(q("newsub").value); q("newsub").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); addSub(q("newsub").value); } };
-  q("track").onchange = paint;
   q("total").oninput = () => { total = Number(q("total").value) || 0; if (grouped && subs.length && total > 0) { splitMarks(total, subs.length).forEach((m, i) => (subs[i].marks = m)); q("subs").querySelectorAll("[data-sm]").forEach((x, i) => (x.value = subs[i].marks)); } };
   if (q("mode")) q("mode").querySelectorAll("button").forEach((b) => (b.onclick = () => { grouped = b.dataset.m === "group"; q("mode").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
     if (grouped && !subs.length) { const first = (subj.all || [])[0]; if (first) { subs.push({ name: first, marks: 100 }); total = 100; } } paint(); }));
@@ -130,9 +140,9 @@ function mountExamForm(box, ex, onSave, label) {
     if (!title) return toast("Add a title", true);
     if (!(duration >= 1 && duration <= 360)) return toast("Minutes must be 1 to 360", true);
     if (!(tm > 0 && tm <= 10000)) return toast("Total marks must be more than 0", true);
-    let data = { title, track: q("track").value, duration, maxAttempts, totalMarks: tm, grouped };
+    let data = { title, track: edit && ex.track ? ex.track : "auto", duration, maxAttempts, totalMarks: tm, grouped };
     if (grouped) { if (subs.length < 2) return toast("Add at least 2 subjects", true); if (subs.some((s) => !(s.marks > 0))) return toast("Every subject needs marks", true); data.subjects = subs.map((s) => ({ name: s.name, marks: Number(s.marks) })); data.subject = subs.map((s) => s.name).join(" · "); }
-    else { const s = q("subject").value.trim(); if (!s) return toast("Add a subject", true); data.subject = s; data.subjects = []; }
+    else { const s = q("subject").value.trim(); if (!s) return toast("Choose a subject", true); data.subject = s; data.subjects = []; }
     q("save").disabled = true; try { await onSave(data); } finally { q("save").disabled = false; }
   });
   paint();

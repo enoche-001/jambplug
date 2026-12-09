@@ -35,7 +35,7 @@
 <div id="modal" class="modal hide"><div class="mbox" id="mbox"></div></div>
 
 <script type="module">
-import { auth, db, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses, askSignOut, fmtMarks } from "./app.js";
+import { auth, db, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses, askSignOut, fmtMarks, examFits } from "./app.js";
 import { mountChat } from "./chat.js";
 import { CLOUDINARY } from "./firebase-config.js";
 import { onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -129,8 +129,8 @@ function go(k, mode) {
 /* ---------- data ---------- */
 async function loadAnns() { try { const s = await getDocs(query(collection(db, "announcements"), orderBy("createdAt", "desc")));
   anns = s.docs.map((d) => d.data()).filter((a) => a.audience === "all" || a.audience === me.track); } catch (e) { anns = []; } }
-async function loadExams() { try { const s = await getDocs(query(collection(db, "exams"), where("published", "==", true)));
-  exams = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.track === "all" || e.track === me.track); } catch (e) { exams = []; } }
+async function loadExams() { try { const [s, sj] = await Promise.all([getDocs(query(collection(db, "exams"), where("published", "==", true))), loadSubjects()]);
+  exams = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => examFits(e, me.track, sj)); } catch (e) { exams = []; } }
 async function loadResults() { try { const s = await getDocs(query(collection(db, "results"), where("uid", "==", user.uid)));
   results = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)); } catch (e) { results = []; } }
 

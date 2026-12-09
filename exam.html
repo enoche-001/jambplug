@@ -25,7 +25,7 @@
   </div>
 </div>
 <script type="module">
-import { auth, db, API_URL, toast, confirmBox, esc, APP_NAME, ic, hydrate, badgeSVG, BADGES, dayKey, getBoard, earnBadges, fmtMarks } from "./app.js";
+import { auth, db, API_URL, toast, confirmBox, esc, APP_NAME, ic, hydrate, badgeSVG, BADGES, dayKey, getBoard, earnBadges, fmtMarks, examFits, loadSubjects } from "./app.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, getDocs, addDoc, collection, query, where, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
@@ -42,7 +42,7 @@ async function loadMock() {
   let cfg; try { cfg = JSON.parse(sessionStorage.getItem("jp_mock")); } catch (e) {}
   if (!cfg || !Array.isArray(cfg.subjects) || !cfg.subjects.length) throw new Error("Build the mock again from the Exams page.");
   const nz = (x) => String(x || "").trim().toLowerCase(), snap = await getDocs(query(collection(db, "exams"), where("published", "==", true)));
-  const pool = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.track === "all" || e.track === me.track);
+  const sj = await loadSubjects(), pool = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => examFits(e, me.track, sj));
   const parts = await Promise.all(cfg.subjects.map(async (name) => {
     const want = (cfg.counts && cfg.counts[name]) || 40, have = [], seen = new Set();
     const src = shuffle(pool.filter((e) => (e.grouped ? (e.subjects || []).some((x) => nz(x.name) === nz(name)) : nz(e.subject) === nz(name))));
@@ -64,7 +64,7 @@ onAuthStateChanged(auth, async (u) => {
       const e = await getDoc(doc(db, "exams", id));
       if (!e.exists() || !e.data().published) return stop("This exam is not available.");
       exam = e.data();
-      if (exam.track !== "all" && exam.track !== me.track) return stop("This exam is for another class.");
+      if (!examFits(exam, me.track, await loadSubjects())) return stop("This exam is for another class.");
       if (exam.maxAttempts > 0) { const r = await getDocs(query(collection(db, "results"), where("uid", "==", u.uid)));
         if (r.docs.filter((d) => d.data().examId === id).length >= exam.maxAttempts) return stop("No attempts left for this exam."); }
       qs = (await getDocs(collection(db, "exams", id, "questions"))).docs.map((d) => ({ id: d.id, ...d.data() }));
