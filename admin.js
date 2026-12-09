@@ -1,4 +1,4 @@
-import { auth, db, API_URL, TRACKS, toast, confirmBox, esc, APP_NAME, ic, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, consumeDrop, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, loadSubjects, subjectsFor, askSignOut, fold, loader, saveXLSX, loadXLSX, fmtMarks, liveStreak, badgeSVG, BADGES, skel } from "./app.js";
+import { auth, db, API_URL, TRACKS, toast, confirmBox, esc, APP_NAME, ic, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, consumeDrop, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, loadSubjects, subjectsFor, askSignOut, fold, loader, saveXLSX, loadXLSX, fmtMarks, liveStreak, badgeSVG, BADGES, skel, examFits, classSubs, mountClassForm } from "./app.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, orderBy, limit, where, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -23,7 +23,9 @@ const countOf = (e, name) => (e.subjCounts && e.subjCounts[name]) || 0;
 const eachMark = (e, name) => { const n = e.grouped ? countOf(e, name) : e.qCount || 0; return n ? fmtMarks(markOf(e, name) / n) : "–"; };
 const examReady = (e) => (e.grouped ? (e.subjects || []).length > 0 && e.subjects.every((s) => countOf(e, s.name) > 0) : (e.qCount || 0) > 0);
 const statusTag = (e) => `<span class="tag ${e.published ? "ok" : "gray"}">${e.published ? "Published" : "Draft"}</span>`;
-const examMeta = (e) => `${e.grouped ? subjNames(e).map(esc).join(" · ") : esc(e.subject)} · ${trackName(e.track)} · ${e.duration} min · ${e.qCount || 0} questions · ${fmtMarks(totalOf(e))} marks${e.maxAttempts ? " · " + e.maxAttempts + " attempt" + (e.maxAttempts > 1 ? "s" : "") : ""}`;
+const reachOf = (e) => classes.filter((c) => examFits(e, c));
+const reachTxt = (e) => { const n = reachOf(e).length; return n + " class" + (n === 1 ? "" : "es"); };
+const examMeta = (e) => `${e.grouped ? subjNames(e).map(esc).join(" · ") : esc(e.subject)} · ${trackName(e.track)} · ${reachTxt(e)} · ${e.duration} min · ${e.qCount || 0} questions · ${fmtMarks(totalOf(e))} marks${e.maxAttempts ? " · " + e.maxAttempts + " attempt" + (e.maxAttempts > 1 ? "s" : "") : ""}`;
 const empty = (t) => `<p class="empty">${t}</p>`;
 const ready = hideSplash;
 
@@ -103,10 +105,17 @@ function mountExamForm(box, ex, onSave, label) {
       <div><label class="l">Total marks</label><input data-f="total" type="number" min="1" max="10000" step="any" value="${total}"></div></div>
     <div class="cols"><div><label class="l">Minutes</label><input data-f="dur" type="number" min="1" max="360" value="${edit ? ex.duration : 30}"></div>
       <div><label class="l">Attempts (0 = unlimited)</label><input data-f="att" type="number" min="0" max="99" value="${edit ? ex.maxAttempts || 0 : 0}"></div></div>
+    <div class="panel" data-f="reach" style="margin:4px 0 12px;padding:10px 12px;font-size:.82rem"></div>
     <button type="button" class="btn full" data-f="save">${label}</button>`;
   const q = (n) => box.querySelector('[data-f="' + n + '"]');
   q("track").value = edit ? ex.track || "all" : "all";
-  const pool = () => { const k = q("track").value; return (k === "all" ? [...new Set(Object.values(subj).flat())] : subjectsFor(subj, k)); };
+  const pool = () => { const k = q("track").value; return [...new Set([...(k === "all" ? Object.values(subj).flat() : subjectsFor(subj, k)), ...classes.flatMap((c) => classSubs(c) || [])])]; };
+  // Which classes will get this exam, from the subject(s) chosen so far.
+  const draft = () => (grouped ? { grouped: true, subjects: subs, track: q("track").value } : { grouped: false, subject: q("single").querySelector("input").value.trim(), track: q("track").value });
+  const paintReach = () => { const r = (grouped ? subs.length : q("single").querySelector("input").value.trim()) ? reachOf(draft()) : [];
+    q("reach").innerHTML = !classes.length ? "No classes yet." : (grouped ? !subs.length : !q("single").querySelector("input").value.trim()) ? "Pick the subject to see which classes get this exam."
+      : r.length ? `<b>Goes to ${r.length} class${r.length === 1 ? "" : "es"}:</b> ${r.map((c) => esc(c.name)).join(", ")}${grouped ? "<br><small>Grouped exams go only to the class with exactly these subjects.</small>" : ""}`
+      : `<b style="color:var(--err)">No class gets this yet.</b> ${grouped ? "No class has exactly these subjects." : "No class offers this subject."}`; };
   const paint = () => {
     q("single").classList.toggle("hide", grouped); q("group").classList.toggle("hide", !grouped);
     box.querySelector("#" + dl).innerHTML = pool().map((s) => `<option value="${esc(s)}">`).join("");
@@ -116,7 +125,9 @@ function mountExamForm(box, ex, onSave, label) {
     q("subs").querySelectorAll("[data-sm]").forEach((x) => (x.oninput = () => { subs[+x.dataset.sm].marks = Number(x.value) || 0; total = sumMarks(subs); q("total").value = total; }));
     q("subs").querySelectorAll("[data-rm]").forEach((x) => (x.onclick = () => { subs.splice(+x.dataset.rm, 1); total = sumMarks(subs); paint(); }));
     q("sugg").querySelectorAll("[data-sg]").forEach((x) => (x.onclick = () => addSub(x.dataset.sg)));
+    paintReach();
   };
+  q("subject").oninput = paintReach;
   const addSub = (name) => { name = String(name || "").trim(); if (!name) return; if (subs.some((s) => s.name.toLowerCase() === name.toLowerCase())) return toast("Already added", true);
     subs.push({ name, marks: subs.length ? subs[0].marks : 100 }); total = sumMarks(subs); q("newsub").value = ""; paint(); };
   q("addsub").onclick = () => addSub(q("newsub").value); q("newsub").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); addSub(q("newsub").value); } };
@@ -133,6 +144,7 @@ function mountExamForm(box, ex, onSave, label) {
     let data = { title, track: q("track").value, duration, maxAttempts, totalMarks: tm, grouped };
     if (grouped) { if (subs.length < 2) return toast("Add at least 2 subjects", true); if (subs.some((s) => !(s.marks > 0))) return toast("Every subject needs marks", true); data.subjects = subs.map((s) => ({ name: s.name, marks: Number(s.marks) })); data.subject = subs.map((s) => s.name).join(" · "); }
     else { const s = q("subject").value.trim(); if (!s) return toast("Add a subject", true); data.subject = s; data.subjects = []; }
+    if (classes.length && !reachOf({ ...data, track: data.track }).length && !(await confirmBox({ title: "No class gets this exam", message: grouped ? "No class has exactly these subjects, so no student will see it. Save anyway?" : "No class offers this subject, so no student will see it. Save anyway?", confirmText: "Save anyway" }))) return;
     q("save").disabled = true; try { await onSave(data); } finally { q("save").disabled = false; }
   });
   paint();
@@ -453,10 +465,11 @@ function openStudent(id) {
 
 /* ---------- classes ---------- */
 function renderClasses() {
-  $("s-classes").innerHTML = fold("New class", `<input id="cn" placeholder="Class name" maxlength="40"><select id="ck">${Object.entries(TRACKS).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join("")}</select><button class="btn full" id="cmk">Create class</button>`, { icon: "plus2", open: !classes.length })
+  $("s-classes").innerHTML = fold("New class", `<div id="cform"></div>`, { icon: "plus2", open: !classes.length })
     + `<div class="panel-h" style="margin:14px 2px 10px"><h3>All classes</h3><span class="tag gray">${classes.length}</span></div><div id="clist"></div>`;
   $("clist").innerHTML = classes.length ? classes.map((c) => `<div class="item"><div class="row sp"><b>${esc(c.name)}</b><span class="tag ${c.full ? "err" : "ok"}">${c.full ? "Full" : "Open"}</span></div>
-    <small>${trackName(c.track)} · ${counts[c.id] || 0} student${(counts[c.id] || 0) === 1 ? "" : "s"}</small>
+    <small>${c.course ? esc(c.course) + " · " : ""}${trackName(c.track)} · ${counts[c.id] || 0} student${(counts[c.id] || 0) === 1 ? "" : "s"}</small>
+    ${classSubs(c) ? `<div class="streakrow" style="margin:6px 0 0">${classSubs(c).map((s) => `<span class="tag gray">${esc(s)}</span>`).join("")}</div>` : `<small style="display:block;margin-top:4px;color:var(--muted)">Old class: no subjects set, follows its group.</small>`}
     <div class="wrapb"><button class="btn ghost sm" data-v="${c.id}">${ic("users")}Students</button><button class="btn ghost sm" data-f="${c.id}">${c.full ? "Reopen" : "Mark full"}</button><button class="btn red sm" data-x="${c.id}">${ic("trash")}</button></div></div>`).join("") : empty("No classes yet.");
   $("clist").querySelectorAll("[data-f]").forEach((b) => (b.onclick = safe(async () => { const c = classes.find((x) => x.id === b.dataset.f); await updateDoc(doc(db, "classes", c.id), { full: !c.full }); c.full = !c.full; toast(c.full ? "Marked full" : "Reopened"); renderClasses(); })));
   $("clist").querySelectorAll("[data-x]").forEach((b) => (b.onclick = safe(async () => { const id = b.dataset.x; if (counts[id]) return toast("Move the students out first", true);
@@ -464,8 +477,8 @@ function renderClasses() {
   $("clist").querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { const c = classes.find((x) => x.id === b.dataset.v), m = users.filter((u) => u.classId === c.id);
     $("mbox").innerHTML = `<div class="row sp" style="margin-bottom:10px"><h3>${esc(c.name)}</h3><button class="btn ghost sm" id="mx">Close</button></div>` + (m.map((u) => `<button class="sprow" data-u="${u.id}">${avatar(u.photoURL, u.name || u.username)}<span class="grow"><b>${esc(u.name || "@" + u.username)}</b><small>${u.username ? "@" + esc(u.username) : ""}</small></span></button>`).join("") || empty("Nobody yet."));
     openModal(); $("mbox").querySelectorAll("[data-u]").forEach((r) => (r.onclick = () => openStudent(r.dataset.u))); }));
-  $("cmk").onclick = safe(async () => { const name = $("cn").value.trim(); if (!name) return toast("Type a class name", true);
-    const L = loader("Creating class"); try { await addDoc(collection(db, "classes"), { name, track: $("ck").value, full: false, createdAt: serverTimestamp() }); await loadAll(); L.done(); } catch (e) { L.fail(); throw e; } toast("Class created"); renderClasses(); });
+  mountClassForm($("cform"), { subj, getClasses: () => classes, onSave: safe(async (data) => {
+    const L = loader("Creating class"); try { await addDoc(collection(db, "classes"), { ...data, full: false, createdAt: serverTimestamp() }); await loadAll(); L.done(); } catch (e) { L.fail(); throw e; } toast("Class created"); renderClasses(); }) });
 }
 
 /* ---------- subjects ---------- */

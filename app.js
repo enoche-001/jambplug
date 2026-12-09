@@ -228,7 +228,7 @@ export function boardHTML(list, myUid, max = 20) {
 export function liveStreak(me) { const y = new Date(); y.setDate(y.getDate() - 1); return me && (me.lastDay === dayKey() || me.lastDay === dayKey(y)) ? me.streak || 0 : 0; }
 export const nextTier = (n) => STREAK_TIERS.find((t) => t[0] > n);
 export const skel = (n = 3) => Array.from({ length: n }, () => '<div class="sk"></div>').join("");
-export const DEFAULT_SUBJECTS = { all: ["English Language"], science: ["Mathematics", "Physics", "Chemistry", "Biology"], arts: ["Literature in English", "Government", "CRK", "History"], commercial: ["Mathematics", "Economics", "Accounting", "Commerce"] };
+export const DEFAULT_SUBJECTS = { all: ["English Language"], science: ["Mathematics", "Physics", "Chemistry", "Biology", "Agricultural Science"], arts: ["Literature in English", "Government", "CRK", "IRK", "History", "Economics"], commercial: ["Mathematics", "Economics", "Accounting", "Commerce", "Government"] };
 export async function loadSubjects() {
   try { const s = await getDoc(doc(db, "settings", "subjects")); if (s.exists()) { const d = s.data(), o = {}; Object.keys(DEFAULT_SUBJECTS).forEach((k) => (o[k] = Array.isArray(d[k]) ? d[k] : DEFAULT_SUBJECTS[k])); return o; } } catch (e) {}
   return JSON.parse(JSON.stringify(DEFAULT_SUBJECTS));
@@ -298,3 +298,55 @@ export async function saveXLSX(name, sheets) { const X = await loadXLSX(), wb = 
   sheets.forEach(([title, rows]) => { const ws = X.utils.aoa_to_sheet(rows); ws["!cols"] = (rows[0] || []).map((_, c) => ({ wch: Math.min(40, Math.max(8, ...rows.map((r) => String(r[c] ?? "").length)) + 2) })); X.utils.book_append_sheet(wb, ws, title.slice(0, 31)); });
   X.writeFile(wb, name); }
 export const fmtMarks = (n) => String(Math.round((Number(n) || 0) * 100) / 100);
+
+/* ---------- JAMB classes: course + 4 subjects, subject-based exam delivery ---------- */
+export const TIERS = ["Alpha", "Beta", "Standard", "Gamma", "Delta", "Sigma", "Omega", "Prime"];
+const COURSE_IDEAS = ["Medicine and Surgery", "Nursing", "Pharmacy", "Engineering", "Computer Science", "Biochemistry", "Agriculture", "Law", "Mass Communication", "English and Literary Studies", "Accounting", "Economics", "Business Administration", "Political Science"];
+const nz = (s) => String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
+export const classSubs = (c) => (c && Array.isArray(c.subjects) && c.subjects.length ? c.subjects : null);
+// Does this exam go to this class? Single exam: the class offers the subject.
+// Grouped exam: its subjects are exactly the class's subjects. Old classes without subjects keep the old category rule.
+export function examFits(e, c, track) {
+  const cs = classSubs(c);
+  if (!cs) { const t = (c && c.track) || track; return e.track === "all" || e.track === t; }
+  const set = new Set(cs.map(nz));
+  if (e.grouped) { const es = (e.subjects || []).map((s) => nz(s.name)); return es.length > 0 && es.length === set.size && es.every((x) => set.has(x)); }
+  return set.has(nz(e.subject));
+}
+// Form used by admin and teacher to create a class: course, group, 3 subjects (English is automatic) and a unique tier name.
+export function mountClassForm(el, { subj, getClasses, onSave }) {
+  const common = subj.all || [], id = "cf" + Math.random().toString(36).slice(2, 7), q = (n) => el.querySelector('[data-f="' + n + '"]');
+  el.innerHTML = `<label class="l">Course</label><input data-f="course" list="${id}" placeholder="e.g. Medicine and Surgery" maxlength="40" autocomplete="off"><datalist id="${id}"></datalist>
+    <label class="l">Group</label><select data-f="track">${Object.entries(TRACKS).map(([k, t]) => `<option value="${k}">${esc(t.label)}</option>`).join("")}</select>
+    <label class="l">Subjects</label><div class="streakrow" style="margin:0 0 8px">${common.map((s) => `<span class="tag">${esc(s)}</span>`).join("")}<span class="tag gray">always included</span></div>
+    <select data-f="s0"></select><select data-f="s1"></select><select data-f="s2"></select>
+    <label class="l">Class name</label><select data-f="tier"></select>
+    <p data-f="prev" style="font-size:.82rem;margin:2px 0 12px"></p><button type="button" class="btn full" data-f="save">Create class</button>`;
+  const pool = () => { const k = q("track").value, seen = new Set(common.map(nz)), out = [];
+    [k, ...["science", "arts", "commercial"].filter((x) => x !== k)].forEach((g) => (subj[g] || []).forEach((s) => { if (!seen.has(nz(s))) { seen.add(nz(s)); out.push(s); } })); return out; };
+  const picked = () => [q("s0").value, q("s1").value, q("s2").value];
+  const fill = () => {
+    const all = pool(), cur = picked();
+    ["s0", "s1", "s2"].forEach((n, i) => { const keep = cur[i], others = cur.filter((_, j) => j !== i && cur[j]);
+      q(n).innerHTML = `<option value="">Subject ${i + 1}</option>` + all.filter((s) => !others.includes(s) || s === keep).map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join(""); q(n).value = all.includes(keep) ? keep : ""; });
+    const classes = getClasses(), course = q("course").value.trim(), used = new Set(classes.map((c) => nz(c.name))), curT = q("tier").value;
+    const free = TIERS.filter((t) => !used.has(nz(course + " " + t)));
+    q("tier").innerHTML = `<option value="">${free.length ? "Choose a name" : "All names taken for this course"}</option>` + free.map((t) => `<option value="${t}">${t}</option>`).join(""); q("tier").value = free.includes(curT) ? curT : "";
+    const courses = [...new Set([...COURSE_IDEAS, ...classes.map((c) => c.course).filter(Boolean)])];
+    el.querySelector("#" + id).innerHTML = courses.map((c) => `<option value="${esc(c)}">`).join("");
+    const p = picked().filter(Boolean); q("prev").innerHTML = course && q("tier").value ? `<b>${esc(course + " " + q("tier").value)}</b> · ${esc([...common, ...p].join(", "))}` : "";
+  };
+  ["course", "track", "s0", "s1", "s2", "tier"].forEach((n) => (q(n)[n === "course" ? "oninput" : "onchange"] = fill));
+  q("save").onclick = async () => {
+    const course = q("course").value.trim().replace(/\s+/g, " "), tier = q("tier").value, subs = picked();
+    if (!course) return toast("Type the course", true);
+    if (subs.some((s) => !s)) return toast("Choose all 3 subjects", true);
+    if (new Set(subs.map(nz)).size < 3) return toast("Subjects must be different", true);
+    if (!tier) return toast("Choose a class name", true);
+    const name = course + " " + tier; if (getClasses().some((c) => nz(c.name) === nz(name))) return toast("That class name already exists", true);
+    q("save").disabled = true;
+    try { await onSave({ name, course, tier, track: q("track").value, subjects: [...common, ...subs] }); q("course").value = ""; ["s0", "s1", "s2"].forEach((n) => (q(n).value = "")); fill(); }
+    finally { q("save").disabled = false; }
+  };
+  fill();
+}

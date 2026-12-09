@@ -25,7 +25,7 @@
   </div>
 </div>
 <script type="module">
-import { auth, db, API_URL, toast, confirmBox, esc, APP_NAME, ic, hydrate, badgeSVG, BADGES, dayKey, getBoard, earnBadges, fmtMarks } from "./app.js";
+import { auth, db, API_URL, toast, confirmBox, esc, APP_NAME, ic, hydrate, badgeSVG, BADGES, dayKey, getBoard, earnBadges, fmtMarks, examFits } from "./app.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, getDocs, addDoc, collection, query, where, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
@@ -45,7 +45,8 @@ onAuthStateChanged(auth, async (u) => {
     const e = await getDoc(doc(db, "exams", id));
     if (!e.exists() || !e.data().published) return stop("This exam is not available.");
     exam = e.data();
-    if (exam.track !== "all" && exam.track !== me.track) return stop("This exam is for another class.");
+    let cls = null; if (me.classId) { try { cls = (await getDoc(doc(db, "classes", me.classId))).data() || null; } catch (e) {} }
+    if (!examFits(exam, cls, me.track)) return stop("This exam is not for your class.");
     if (exam.maxAttempts > 0) { const r = await getDocs(query(collection(db, "results"), where("uid", "==", u.uid)));
       if (r.docs.filter((d) => d.data().examId === id).length >= exam.maxAttempts) return stop("No attempts left for this exam."); }
     qs = (await getDocs(collection(db, "exams", id, "questions"))).docs.map((d) => ({ id: d.id, ...d.data() }));

@@ -35,7 +35,7 @@
 <div id="modal" class="modal hide"><div class="mbox" id="mbox"></div></div>
 
 <script type="module">
-import { auth, db, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses, askSignOut, fmtMarks } from "./app.js";
+import { auth, db, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, examFits, classSubs, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses, askSignOut, fmtMarks } from "./app.js";
 import { mountChat } from "./chat.js";
 import { CLOUDINARY } from "./firebase-config.js";
 import { onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -87,16 +87,30 @@ function showUsername() {
     } catch (e) { toast(e.message === "taken" ? "Someone just took that name. Pick another." : "Could not save: " + e.message, true); $("unsave").disabled = false; }
   };
 }
+/* Review screen: course, class name and the 4 subjects, before the student commits. */
+function reviewClass(c, subs) {
+  return new Promise((resolve) => {
+    let ok = false;
+    $("mbox").innerHTML = `<div class="logo">${ic("school")}</div><h3 style="text-align:center">Review your class</h3>
+      <div class="item"><small>Course</small><br><b>${esc(c.course || c.name)}</b></div>
+      <div class="item"><small>Class</small><br><b>${esc(c.name)}</b></div>
+      <div class="item"><small>Your ${subs.length} subjects</small><div class="streakrow" style="margin-top:6px">${subs.map((x) => `<span class="tag">${esc(x)}</span>`).join("")}</div></div>
+      <p style="font-size:.84rem;margin:10px 0">You will get exams for these subjects only. You can't change your class later.</p>
+      <div class="wrapb"><button class="btn ghost" id="mx">Back</button><button class="btn gold" id="rvj">Join this class</button></div>`;
+    openModal(); const m = $("modal"), mo = new MutationObserver(() => { if (m.classList.contains("hide")) { mo.disconnect(); resolve(ok); } }); mo.observe(m, { attributes: true, attributeFilter: ["class"] });
+    $("rvj").onclick = () => { ok = true; closeLayer(); };
+  });
+}
 async function showClassPick() {
   ready(); $("setup").classList.remove("hide");
   $("setupCard").innerHTML = `${steps(2, "Class")}<div class="logo">${ic("target")}</div><h1>Choose your class</h1><p>You can't change it later.</p><div id="cl">${skel(4)}</div>`;
   const [all, sj] = await Promise.all([loadClasses(), loadSubjects()]); const open = all.filter((c) => !c.full);
   if (!open.length) { $("cl").innerHTML = `<p class="empty">No class is open yet.</p><button class="btn gold full" onclick="location.reload()">Refresh</button><button class="btn ghost full" id="so2" style="margin-top:8px">Sign out</button>`; $("so2").onclick = () => askSignOut(() => signOut(auth)); return; }
   $("cl").innerHTML = Object.keys(TRACKS).map((k) => { const l = open.filter((c) => c.track === k); if (!l.length) return "";
-    return `<div class="group-l">${ic(TRACKS[k].icon)} ${TRACKS[k].label}</div>` + l.map((c) => `<button class="pick" data-c="${c.id}"><b>${esc(c.name)}</b><small>${esc(subjectsFor(sj, k).slice(0, 5).join(", "))}</small></button>`).join(""); }).join("") + '<button id="so2" class="btn ghost full" style="margin-top:6px">Sign out</button>';
+    return `<div class="group-l">${ic(TRACKS[k].icon)} ${TRACKS[k].label}</div>` + l.sort((a, b) => String(a.course || a.name).localeCompare(String(b.course || b.name)) || String(a.name).localeCompare(String(b.name))).map((c) => `<button class="pick" data-c="${c.id}"><b>${esc(c.course || c.name)}</b><small>${c.course ? esc(c.tier || c.name) + " · " : ""}${esc((classSubs(c) || subjectsFor(sj, k).slice(0, 5)).join(", "))}</small></button>`).join(""); }).join("") + '<button id="so2" class="btn ghost full" style="margin-top:6px">Sign out</button>';
   $("so2").onclick = () => askSignOut(() => signOut(auth));
   $("cl").querySelectorAll(".pick").forEach((b) => (b.onclick = async () => { const c = open.find((x) => x.id === b.dataset.c);
-    if (!(await confirmBox({ title: `Join ${c.name}?`, message: "This can't be changed later.", confirmText: "Join", icon: "school" }))) return;
+    if (!(await reviewClass(c, classSubs(c) || subjectsFor(sj, c.track)))) return;
     try { const bt = writeBatch(db); bt.update(doc(db, "users", user.uid), { classId: c.id, className: c.name, track: c.track });
       bt.set(doc(db, "classes", c.id, "members", user.uid), { username: me.username, name: me.name || "", joinedAt: serverTimestamp() }); await bt.commit();
       Object.assign(me, { classId: c.id, className: c.name, track: c.track }); next();
@@ -129,8 +143,9 @@ function go(k, mode) {
 /* ---------- data ---------- */
 async function loadAnns() { try { const s = await getDocs(query(collection(db, "announcements"), orderBy("createdAt", "desc")));
   anns = s.docs.map((d) => d.data()).filter((a) => a.audience === "all" || a.audience === me.track); } catch (e) { anns = []; } }
-async function loadExams() { try { const s = await getDocs(query(collection(db, "exams"), where("published", "==", true)));
-  exams = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.track === "all" || e.track === me.track); } catch (e) { exams = []; } }
+async function loadExams() { try { let cls = null; if (me.classId) { try { cls = (await getDoc(doc(db, "classes", me.classId))).data() || null; } catch (e) {} }
+  const s = await getDocs(query(collection(db, "exams"), where("published", "==", true)));
+  exams = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => examFits(e, cls, me.track)); } catch (e) { exams = []; } }
 async function loadResults() { try { const s = await getDocs(query(collection(db, "results"), where("uid", "==", user.uid)));
   results = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)); } catch (e) { results = []; } }
 
