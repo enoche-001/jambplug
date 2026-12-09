@@ -20,10 +20,11 @@
       <section class="section" id="s-ch"></section>
       <section class="section" id="s-chat"><div id="chatbox"></div></section>
       <section class="section" id="s-lb">
+        <div class="seg3" id="lbView"><button data-v="rank" class="on">Ranking</button><button data-v="prog">My progress</button></div><div id="lbRank">
         <div class="tabs" id="lbScope"><button data-v="day" class="on">Today</button><button data-v="week">This week</button></div>
         <div class="tabs" id="lbWho"><button data-v="all" class="on">Everyone</button><button data-v="mine">My class</button></div>
         <div class="panel"><div class="panel-h"><h3 id="lbTitle">Top students today</h3><button class="btn ghost sm" id="lbRef">Refresh</button></div><div id="lbList"></div>
-          <p style="font-size:.76rem;margin-top:8px">Points = best score per exam, per day.</p></div>
+          <p style="font-size:.76rem;margin-top:8px">Points = best score per exam, per day.</p></div></div><div id="lbProg" class="hide"></div>
       </section>
       <section class="section" id="s-results"><div id="rssearch"></div><div id="rslist"></div></section>
       <section class="section" id="s-ann"><div id="ansearch"></div><div id="anlist"></div></section>
@@ -128,7 +129,7 @@ function go(k, mode) {
   if (mode === "init") history.replaceState({ tab: k }, "", "?tab=" + k); else if (!mode) { const rep = consumeDrop(); if (k !== prev || rep) history[rep ? "replaceState" : "pushState"]({ tab: k }, "", "?tab=" + k); if (!rep) depth++; }
   $("bnav").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
   const run = { dash: renderDash, exams: renderExams, ch: renderChallenges, chat: renderChat, lb: renderLb, results: renderResults, ann: renderAnn, profile: renderProfile, settings: renderSettings }[k];
-  const need = { dash: [loadAnns, loadExams, loadResults], exams: [loadExams, loadResults], ch: [loadResults], results: [loadResults], ann: [loadAnns] }[k] || [];
+  const need = { dash: [loadAnns, loadExams, loadResults], exams: [loadExams, loadResults], ch: [loadResults], lb: [loadResults], results: [loadResults], ann: [loadAnns] }[k] || [];
   $("content").scrollTop = 0;
   if (mode === "init") return run();
   // Every tab switch shows a short loading screen while fresh data comes in.
@@ -150,22 +151,16 @@ const annItem = (a) => `<div class="item gold"><b>${esc(a.title)}</b><p style="m
 const resItem = (r) => `<div class="item"><div class="row sp"><b>${esc(r.title)}</b><span class="tag ${r.pct >= 50 ? "ok" : "err"}">${r.pct}%</span></div>
   <small>${fmtMarks(r.score)}/${fmtMarks(r.total)} marks · ${fmtDate(r.createdAt)}</small><div class="wrapb"><button class="btn ghost sm" data-rv="${r.id}">Review answers</button></div></div>`;
 async function renderDash() {
-  const day = dk(), n = me.totalExams || 0, avg = n ? Math.round((me.sumPct || 0) / n) : 0, an = anns[0], subs = quickSubs();
-  $("s-dash").innerHTML = `<div class="hero"><h2>Hi, ${esc(firstName(me))}</h2><p>${esc(me.className || "")}</p>${levelHTML(me.xp || 0, "on-hero")}
-      <button class="btn light hero-btn" id="goEx">Practise ${ic("arrow")}</button></div>
+  const day = dk(), n = me.totalExams || 0, avg = n ? Math.round((me.sumPct || 0) / n) : 0, an = anns[0], subs = quickSubs(), st = liveStreak(me);
+  $("s-dash").innerHTML = `<div class="hero"><div class="hero-top"><div class="grow"><h2>Hi, ${esc(firstName(me))}</h2><p>${esc(me.className || "")}</p></div><button class="btn light sm hero-btn" id="goEx">Practise ${ic("arrow")}</button></div>${levelHTML(me.xp || 0, "on-hero")}
+      <div class="hstats"><div><b id="myRank">–</b><small>Rank today</small></div><div><b>${st}</b><small>Day streak</small></div><div><b>${avg}%</b><small>Average</small></div><div><b>${n}</b><small>Exams</small></div></div></div>
     ${canInstall() && !localStorage.getItem("jp_noinst") ? `<div class="banner" id="inst">${ic("download")}<span><b>Install the app</b></span><button class="btn sm" id="instGo" style="margin-left:auto">Install</button></div>` : ""}
     ${an ? `<div class="banner" id="goAn">${ic("megaphone")}<span><b>${esc(an.title)}</b> · ${esc(an.body)}</span></div>` : ""}
-    ${riskHTML(me, day)}
-    <div class="stats"><div class="stat"><div class="stat-ic">${ic("exam")}</div><div class="stat-num">${n}</div><div class="stat-label">Exams</div></div>
-      <div class="stat"><div class="stat-ic">${ic("target")}</div><div class="stat-num">${avg}%</div><div class="stat-label">Average</div></div>
-      <div class="stat"><div class="stat-ic">${ic("trophy")}</div><div class="stat-num" id="myRank">–</div><div class="stat-label">Rank today</div></div></div>
-    ${dailyPanel(me, day)}${quickPanel(subs)}${weekPanel(me, results, day)}${streakPanel(me, day)}
-    <div class="cols"><div class="panel"><div class="panel-h"><h3>${ic("trophy")}Top today</h3><button class="btn ghost sm" id="goLb">See all</button></div><div id="miniLb">${skel(3)}</div></div>
-      <div class="panel"><div class="panel-h"><h3>${ic("chart")}Recent results</h3><button class="btn ghost sm" id="goRs">See all</button></div>${results.slice(0, 2).map(resItem).join("") || '<p class="empty">No exams taken yet.</p>'}</div></div>`;
-  $("goEx").onclick = () => go("exams"); $("goLb").onclick = () => go("lb"); $("goRs").onclick = () => go("results"); if ($("goAn")) $("goAn").onclick = () => go("ann");
+    ${riskHTML(me, day)}${dailyPanel(me, day)}${quickPanel(subs)}
+    <div class="panel"><div class="panel-h"><h3>${ic("chart")}Recent results</h3><button class="btn ghost sm" id="goRs">See all</button></div>${results.slice(0, 2).map(resItem).join("") || '<p class="empty">No exams taken yet.</p>'}</div>`;
+  $("goEx").onclick = () => go("exams"); $("goRs").onclick = () => go("results"); if ($("goAn")) $("goAn").onclick = () => go("ann");
   if ($("instGo")) $("instGo").onclick = async () => { if (await runInstall()) return; try { localStorage.setItem("jp_noinst", "1"); } catch (e) {} go("settings"); }; bindReview($("s-dash")); bindEngage($("s-dash"), subs);
-  try { const b = await getBoard("day"); if (cur !== "dash") return; $("miniLb").innerHTML = boardHTML(b, user.uid, 4); const i = b.findIndex((e) => e.uid === user.uid); $("myRank").textContent = i >= 0 ? "#" + (i + 1) : "–"; }
-  catch (e) { if ($("miniLb")) $("miniLb").innerHTML = '<p class="empty">Could not load.</p>'; }
+  try { const b = await getBoard("day"); if (cur !== "dash") return; const i = b.findIndex((e) => e.uid === user.uid); $("myRank").textContent = i >= 0 ? "#" + (i + 1) : "–"; } catch (e) {}
 }
 /* ---------- challenges tab + Quick 10 ---------- */
 function quickSubs() { const offered = new Set(); exams.forEach((e) => (e.grouped ? (e.subjects || []).map((x) => x.name) : [e.subject]).forEach((n) => offered.add(nzs(n))));
@@ -206,6 +201,7 @@ function openMock() {
     <button class="btn gold full" id="mgo" style="margin-top:10px">Start mock</button>`;
   openModal(); const $s = (i) => $("ms" + i);
   (last.subs || []).forEach((v, i) => { if (opts.includes(v)) $s(i).value = v; }); if (MOCK_SIZES.some((z) => z[0] === last.size)) $("msz").value = last.size;
+  if (!(last.subs || []).length && me.target && me.target.course) { const ci = courses.findIndex((c) => c[0] === me.target.course); if (ci >= 0) courses[ci][1].forEach((x, i) => ($s(i).value = opts.find((o) => nzs(o) === nzs(x)) || "")); }
   $("mbox").querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => { const c = courses[+b.dataset.c]; c[1].forEach((x, i) => ($s(i).value = opts.find((o) => nzs(o) === nzs(x)) || "")); }));
   $("mgo").onclick = () => {
     const subs = [0, 1, 2].map((i) => $s(i).value);
@@ -233,7 +229,11 @@ function renderExams() {
   $("exlist").querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => (location.href = "exam.html?id=" + b.dataset.s)));
 }
 function renderChat() { unChat = mountChat($("chatbox"), { db, classId: me.classId, className: me.className, uid: user.uid, username: me.username, role: "student", canMod: false, photoURL: me.photoURL || "", full: matchMedia("(max-width:768px)").matches, onBack: () => (depth > 0 ? history.back() : go("dash", "init")) }); }
+let lbView = "rank";
+document.querySelectorAll("#lbView button").forEach((b) => (b.onclick = () => { lbView = b.dataset.v; document.querySelectorAll("#lbView button").forEach((x) => x.classList.toggle("on", x === b)); renderLb(); }));
 async function renderLb() {
+  if (lbView === "prog") { const day = dk(); $("lbRank").classList.add("hide"); $("lbProg").classList.remove("hide"); $("lbProg").innerHTML = levelPanel(me) + weekPanel(me, results, day) + streakPanel(me, day) + heatPanel(results, day); return; }
+  $("lbRank").classList.remove("hide"); $("lbProg").classList.add("hide");
   $("lbTitle").textContent = (lbScope === "day" ? "Top students today" : "Top students this week") + (lbWho === "mine" ? " · " + (me.className || "") : ""); $("lbList").innerHTML = skel(5);
   try { const b = await getBoard(lbScope, lbWho === "mine" ? { classId: me.classId } : null); if (cur === "lb") $("lbList").innerHTML = boardHTML(b, user.uid, 30); } catch (e) { $("lbList").innerHTML = '<p class="empty">Could not load.</p>'; }
 }
@@ -261,13 +261,16 @@ function renderSettings() {
       <div class="pedit"><label class="pav" for="file" id="pav"><span id="pavw">${avatar(me.photoURL, me.name || me.username, "av xl")}</span><span class="cam">${ic("camera")}</span></label><input id="file" type="file" accept="image/*" class="hide">
         <div class="grow"><b>${esc(shownName(me))}</b><small>@${esc(me.username)} · Tap the camera to change</small>${me.photoURL ? '<button class="btn ghost sm" id="rmPhoto">Remove picture</button>' : ""}</div></div>
       <label class="l">Full name</label><input id="pn" maxlength="40" value="${esc(me.name || "")}" autocomplete="name">
+      <label class="l">About me</label><input id="pb" maxlength="80" placeholder="A short line about you" value="${esc(me.bio || "")}">
+      <label class="l">Target course</label><select id="pc"><option value="">Not set</option>${MOCK_COURSES.map(([c]) => `<option ${(me.target || {}).course === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
+      <label class="l">Target JAMB score (out of 400)</label><input id="ps" type="number" inputmode="numeric" min="0" max="400" value="${(me.target || {}).score || ""}">
       <label class="l">Email</label><input value="${esc(user.email)}" disabled>
       <label class="l">Class</label><input value="${esc(me.className || "")}" disabled>
       <button class="btn full" id="saveProf">Save changes</button></div>` + installCardHTML() + appearanceHTML() + '<p class="credit">Emoji artwork: Twemoji by Twitter, Inc. and contributors, CC-BY 4.0.</p>' +
     `<button class="btn ghost full" id="out3">${ic("logout")}Sign out</button>`;
   hydrate($("s-settings")); bindInstall($("s-settings")); $("out3").onclick = () => askSignOut(() => signOut(auth));
   $("saveProf").onclick = async () => { const name = $("pn").value.trim(); if (!name) return toast("Enter your name", true); $("saveProf").disabled = true;
-    try { await updateDoc(doc(db, "users", user.uid), { name }); await updateProfile(user, { displayName: name }); me.name = name; syncMember(); toast("Profile saved"); } catch (x) { toast(x.message, true); } $("saveProf").disabled = false; };
+    try { const bio = $("pb").value.trim().slice(0, 80), target = { course: $("pc").value, score: Math.max(0, Math.min(400, parseInt($("ps").value) || 0)) }; await updateDoc(doc(db, "users", user.uid), { name, bio, target }); await updateProfile(user, { displayName: name }); Object.assign(me, { name, bio, target }); paintUser(); syncMember(); toast("Profile saved"); } catch (x) { toast(x.message, true); } $("saveProf").disabled = false; };
   if ($("rmPhoto")) $("rmPhoto").onclick = async () => { if (!(await confirmBox({ title: "Remove picture?", message: "", confirmText: "Remove", danger: true }))) return; try { await updateDoc(doc(db, "users", user.uid), { photoURL: "" }); await updateProfile(user, { photoURL: null }); me.photoURL = ""; syncMember(); paintUser(); renderSettings(); toast("Picture removed"); } catch (x) { toast(x.message, true); } };
   $("file").onchange = async (ev) => {
     const f = ev.target.files[0]; if (!f) return;
@@ -284,13 +287,18 @@ function renderSettings() {
   };
 }
 function renderProfile() {
-  const have = new Set(me.badges || []), bdg = (k, e, t) => `<div class="bdg ${have.has(k) ? "" : "off"}">${badgeSVG(k)}<small>${t}</small></div>`;
-  $("s-profile").innerHTML = `<div class="panel"><div class="pedit" style="margin:0"><span class="pav" id="pgo">${avatar(me.photoURL, me.name || me.username, "av xl")}</span>
-      <div class="grow"><h2 style="font-size:1.1rem">${esc(shownName(me))}</h2><p style="font-size:.85rem">@${esc(me.username)}</p><span class="tag" style="margin:6px 0 10px">${esc(me.className || "")}</span><br><button class="btn ghost sm" id="goSet">${ic("edit")}Edit profile</button></div></div></div>
+  const have = new Set(me.badges || []), bdg = (k, e, t) => `<div class="bdg ${have.has(k) ? "" : "off"}">${badgeSVG(k)}<small>${t}</small></div>`, tg = me.target || {}, since = fmtDate(me.createdAt);
+  const row = (k, i, t, sub) => `<button type="button" class="srow" data-go="${k}"><span class="ic">${ic(i)}</span><div class="grow"><b>${t}</b><small>${sub}</small></div><span class="chev2">${ic("arrow")}</span></button>`;
+  $("s-profile").innerHTML = `<div class="panel pcard"><div class="pedit" style="margin:0"><span class="pav" id="pgo">${avatar(me.photoURL, me.name || me.username, "av xl")}</span>
+      <div class="grow"><h2 style="font-size:1.1rem">${esc(shownName(me))}</h2><p style="font-size:.85rem">@${esc(me.username)}</p><div class="chipsrow" style="margin:8px 0 0"><span class="tag">${esc(me.className || "")}</span>${tg.course ? `<span class="tag gray">${ic("target")}${esc(tg.course)}${tg.score ? " · " + tg.score : ""}</span>` : ""}</div></div></div>
+      ${me.bio ? `<p class="bio">${esc(me.bio)}</p>` : ""}</div>
     ${levelPanel(me)}
+    <div class="panel"><div class="panel-h"><h3>${ic("user")}Account</h3></div>${row("settings", "edit", "Edit profile", "Name, picture, about me, target course")}${row("results", "chart", "My results", "Review past exams")}${row("ch", "target", "Challenges", "Daily goals, weekly goal, shields")}${row("ann", "bell", "Announcements", "News from your school")}${row("settings", "sun", "Appearance", "Light, dark or system")}
+      <button type="button" class="srow" data-out><span class="ic">${ic("logout")}</span><div class="grow"><b>Sign out</b></div></button></div>
     <div class="panel"><div class="panel-h"><h3>Streak badges</h3><span class="tag gray">Best ${Math.max(me.bestStreak || 0, liveStreak(me))} days</span></div><div class="badges">${STREAK_TIERS.map((t) => bdg(t[3], t[1], t[2])).join("")}</div></div>
-    <div class="panel"><div class="panel-h"><h3>Achievements</h3></div><div class="badges">${Object.entries(ACH_BADGES).map(([k, [e, t]]) => bdg(k, e, t)).join("")}</div></div>`;
-  $("goSet").onclick = $("pgo").onclick = () => go("settings");
+    <div class="panel"><div class="panel-h"><h3>Achievements</h3></div><div class="badges">${Object.entries(ACH_BADGES).map(([k, [e, t]]) => bdg(k, e, t)).join("")}</div></div>${since ? `<p class="since">Member since ${since}</p>` : ""}`;
+  $("s-profile").querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go))); $("pgo").onclick = () => go("settings");
+  $("s-profile").querySelector("[data-out]").onclick = () => askSignOut(() => signOut(auth));
 }
 document.addEventListener("jp-install", () => { if (cur === "dash") renderDash(); else if (cur === "settings") renderSettings(); });
 </script></body></html>

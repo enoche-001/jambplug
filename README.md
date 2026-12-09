@@ -1,3 +1,9 @@
+# JambPlug v20.2
+- Compact JAMB mock card. Home is lighter: rank, streak, average and exams sit in the purple card; weekly goal, streak badges and activity moved to Board > My progress.
+- Glass look on the top bar, bottom bar, dialogs and the hero stats.
+- Profile: about me, target course and target JAMB score (Settings), account shortcuts, member since. The target course pre-fills the mock builder.
+- Cache `jp-v22`. No rules change.
+
 # JambPlug v20.1
 - **Exams page:** exams are grouped in one dropdown per subject (closed by default; opens when you search or filter). Cards no longer squeeze long titles. The JAMB mock card is bolder.
 - **In the exam:** progress is one dropdown (answered count, bar, question numbers, Submit now). The last question shows Submit instead of Next. Mock and grouped exams show Next subject at the end of each subject.
