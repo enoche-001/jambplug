@@ -1,3 +1,28 @@
+# JambPlug v22.1: server fix (welcome email, result email, Gemini)
+**Why it was not working:** the website is on GitHub Pages but `API_URL` was empty, so the app called `/api/...` on GitHub, which has no server. It now points to Vercel (`firebase-config.js`: `https://jambplug.vercel.app`, change it if your Vercel address is different). Also, `result-email` had no CORS, and `welcome`/`ai-generate` only allowed your site if `ALLOWED_ORIGIN` was set. The GitHub Pages and Vercel addresses are now allowed by default (`api/_cors.js`).
+**Gemini:** if the model names in the list are gone, the server now asks Google which flash models your key can use and tries the newest ones, so a retired model no longer breaks the AI.
+**After uploading:** Vercel must redeploy (it does this by itself when you push). Then open these in a browser and check for `true`:
+- `https://jambplug.vercel.app/api/welcome` shows gmailUserSet, gmailAppPasswordSet, firebaseApiKeySet
+- `https://jambplug.vercel.app/api/ai-generate` shows geminiKeySet
+Vercel env vars: `GMAIL_USER`, `GMAIL_APP_PASSWORD` (a 16-letter Google *App password*, not your normal password), `FIREBASE_API_KEY` (the same apiKey as firebase-config.js), `GEMINI_API_KEY`, optional `PORTAL_URL` (your GitHub Pages address, for the button in emails). Changing env vars needs a redeploy. Removed the stray empty file `api/aa`.
+
+# JambPlug v22: past questions + share score
+No rules change. New file: `share.js`. Cache `jp-v26`.
+- **Past questions:** Admin > Exams > create or edit > Type > *Past question*, then set the year and exam body (JAMB, WAEC, NECO, Post-UTME, Other). Students see it under **Exams > Past questions**, grouped by subject, newest year first, with a year filter and a "JAMB · 2019" tag. Past questions no longer appear in the normal Exams list.
+- **Share score:** the result screen has a *Share score* button. It makes a picture card (score, marks, exam, streak, level, competition rank) and opens the phone's share sheet (WhatsApp status, chats). If the phone cannot share pictures it saves the image and copies the text.
+
+# JambPlug v21.1: update toast
+When you push new files to GitHub, every open or installed copy shows an **Update available** toast within about 3 minutes (or the next time the app is opened or comes back to the screen). It has no close button, only **Update now**, which clears the saved files and reloads. During an exam the toast says to finish first and installs after submit. Nothing to bump by hand: it compares the ETag/Last-Modified of the app files. New file: `update.js`. Cache `jp-v25`.
+Note: GitHub Pages can take a minute or two to publish after a push, so the toast appears after that.
+
+# JambPlug v21: competitions
+**Publish `firestore.rules` again** (new `compEntries` rules), then upload everything (new file: `comp.js`).
+- **Admin:** Exams > create or edit an exam > Type > *Competition*, set the closing date and time. Attempts are forced to 1. It goes to the classes that already get that exam (science, art, commercial or all).
+- **Students:** the competition is pinned on Home (under the purple card) and at the top of Exams, with a live count ("10 people have written"), the closing time with time left, and their own rank once they have written. *Live scoreboard* shows everyone's score, ranked by score then speed.
+- **Once only:** blocked if you already wrote it, and blocked after the closing time (an exam started before closing may finish). The rules also stop a second entry or a late one.
+- After it closes the card stays for 3 days as "Ended", then the exam shows as "Competition ended" in its subject folder.
+- To remove a cheater's entry, delete the document `compEntries/{examId}_{uid}` in the Firebase console.
+
 # JambPlug v20.3
 - Home card: streak is a flame pill with the number in the top right; rank, average and exams are three separate tiles; Practise is a full-width button.
 - **Service worker is now network-first.** The old one served saved files first, so a phone could show new pages with old styles (the squashed text). If you still see it once after updating, open the app twice or clear the site data. Cache `jp-v23`.

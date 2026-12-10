@@ -1,5 +1,5 @@
 import { auth, db, API_URL, TRACKS, toast, confirmBox, esc, APP_NAME, ic, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, consumeDrop, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, loadSubjects, subjectsFor, askSignOut, fold, loader, saveXLSX, loadXLSX, fmtMarks, liveStreak, badgeSVG, BADGES, skel, examFits, hit, searchBar, rich, dirAttr, isMathSubject, norm, decodeText, parseCSV, canonSubject, sameSubject } from "./app.js";
-import { watchEmoji } from "./emoji.js"; watchEmoji();
+import { watchEmoji } from "./emoji.js"; import { watchUpdates } from "./update.js"; watchEmoji(); watchUpdates();
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, orderBy, limit, where, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -109,7 +109,7 @@ const sumMarks = (subs) => Math.round(subs.reduce((a, s) => a + (Number(s.marks)
 
 // One form for both "create" and "edit". onSave(data) gets the finished exam fields.
 function mountExamForm(box, ex, onSave, label) {
-  const edit = !!ex; let grouped = edit ? !!ex.grouped : false, total = edit ? Number(ex.totalMarks) || ex.qCount || 100 : 100;
+  const edit = !!ex, isComp = !!(edit && ex.comp && ex.comp.on), localDT = (ms) => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); }; let kind = isComp ? 1 : edit && ex.pq && ex.pq.on ? 2 : 0; let grouped = edit ? !!ex.grouped : false, total = edit ? Number(ex.totalMarks) || ex.qCount || 100 : 100;
   let subs = edit && ex.grouped ? (ex.subjects || []).map((s) => ({ name: s.name, marks: Number(s.marks) || 0 })) : [];
   const locked = (edit && ex.subjCounts) || {}, dl = "dl" + Math.random().toString(36).slice(2, 7);
   box.innerHTML = `<label class="l">Title</label><input data-f="title" value="${esc(edit ? ex.title : "")}" maxlength="80">
@@ -121,6 +121,9 @@ function mountExamForm(box, ex, onSave, label) {
     <div class="cols"><div><label class="l">Total marks</label><input data-f="total" type="number" min="1" max="10000" step="any" value="${total}"></div></div>
     <div class="cols"><div><label class="l">Minutes</label><input data-f="dur" type="number" min="1" max="360" value="${edit ? ex.duration : 30}"></div>
       <div><label class="l">Attempts (0 = unlimited)</label><input data-f="att" type="number" min="0" max="99" value="${edit ? ex.maxAttempts || 0 : 0}"></div></div>
+    <label class="l">Type</label><div class="seg3" data-f="ctype"><button type="button" data-c="0" class="${kind === 0 ? "on" : ""}">Normal</button><button type="button" data-c="2" class="${kind === 2 ? "on" : ""}">Past question</button><button type="button" data-c="1" class="${kind === 1 ? "on" : ""}">Competition</button></div>
+    <div data-f="pbox" class="${kind === 2 ? "" : "hide"}"><div class="cols"><div><label class="l">Year</label><input data-f="pyear" type="number" min="1980" max="2100" placeholder="2019" value="${edit && ex.pq && ex.pq.year ? ex.pq.year : ""}"></div><div><label class="l">Exam body</label><select data-f="pbody">${["JAMB", "WAEC", "NECO", "Post-UTME", "Other"].map((b) => `<option ${edit && ex.pq && ex.pq.body === b ? "selected" : ""}>${b}</option>`).join("")}</select></div></div><p style="font-size:.78rem;margin:2px 0 12px">Appears under Exams > Past questions for the classes that get this exam, grouped by subject, newest year first.</p></div>
+    <div data-f="cbox" class="${kind === 1 ? "" : "hide"}"><label class="l">Closes at</label><input data-f="cend" type="datetime-local" value="${isComp ? localDT(ex.comp.endsAt) : ""}"><p style="font-size:.78rem;margin:2px 0 12px">Pinned on every student's Home and Exams page, with a live scoreboard for the classes that get this exam. Each student can write it once, only before this time.</p></div>
     <button type="button" class="btn full" data-f="save">${label}</button>`;
   const q = (n) => box.querySelector('[data-f="' + n + '"]');
   const pool = () => [...new Set(Object.values(subj).flat())];
@@ -143,6 +146,7 @@ function mountExamForm(box, ex, onSave, label) {
     paintReach();
   };
   q("subject").onchange = paintReach;
+  q("ctype").querySelectorAll("button").forEach((b) => (b.onclick = () => { kind = +b.dataset.c; q("ctype").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); q("cbox").classList.toggle("hide", kind !== 1); q("pbox").classList.toggle("hide", kind !== 2); }));
   const addSub = (name) => { name = String(name || "").trim(); if (!name) return; if (subs.some((s) => s.name.toLowerCase() === name.toLowerCase())) return toast("Already added", true);
     subs.push({ name, marks: subs.length ? subs[0].marks : 100 }); total = sumMarks(subs); q("newsub").value = ""; paint(); };
   q("addsub").onclick = () => addSub(q("newsub").value); q("newsub").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); addSub(q("newsub").value); } };
@@ -156,6 +160,8 @@ function mountExamForm(box, ex, onSave, label) {
     if (!(duration >= 1 && duration <= 360)) return toast("Minutes must be 1 to 360", true);
     if (!(tm > 0 && tm <= 10000)) return toast("Total marks must be more than 0", true);
     let data = { title, track: edit && ex.track ? ex.track : "auto", duration, maxAttempts, totalMarks: tm, grouped };
+    if (kind === 2) { const year = parseInt(q("pyear").value, 10); if (!(year >= 1980 && year <= 2100)) return toast("Enter the year, for example 2019", true); data.pq = { on: true, year, body: q("pbody").value }; } else data.pq = { on: false };
+    if (kind === 1) { const end = new Date(q("cend").value).getTime(); if (!end) return toast("Choose when the competition closes", true); if (end <= Date.now() && !(isComp && ex.comp.endsAt === end)) return toast("The closing time must be in the future", true); data.comp = { on: true, endsAt: end }; data.maxAttempts = 1; } else data.comp = { on: false };
     if (grouped) { if (subs.length < 2) return toast("Add at least 2 subjects", true); if (subs.some((s) => !(s.marks > 0))) return toast("Every subject needs marks", true); data.subjects = subs.map((s) => ({ name: s.name, marks: Number(s.marks) })); data.subject = subs.map((s) => s.name).join(" · "); }
     else { const s = q("subject").value.trim(); if (!s) return toast("Choose a subject", true); data.subject = s; data.subjects = []; }
     q("save").disabled = true; try { await onSave(data); } finally { q("save").disabled = false; }
@@ -174,7 +180,7 @@ function renderExams() {
   const paintEx = () => {
   const list = exams.filter((e) => hit(F.ex.q, e.title, e.subject, subjNames(e).join(" ")) && (!F.ex.st || (F.ex.st === "pub") === !!e.published) && (!F.ex.tr || e.track === "all" || reachKeys(e).includes(F.ex.tr)));
   $("excnt").textContent = list.length === exams.length ? exams.length : list.length + " of " + exams.length;
-  $("elist").innerHTML = list.length ? list.map((e) => `<div class="item"><div class="row sp"><b>${esc(e.title)}</b>${statusTag(e)}</div><small>${examMeta(e)}</small>
+  $("elist").innerHTML = list.length ? list.map((e) => `<div class="item"><div class="row sp"><b>${esc(e.title)}</b><span>${e.comp && e.comp.on ? '<span class="tag warn">Competition</span> ' : ""}${e.pq && e.pq.on ? `<span class="tag">${esc(e.pq.body || "PQ")} ${esc(e.pq.year)}</span> ` : ""}${statusTag(e)}</span></div><small>${examMeta(e)}</small>
     <div class="wrapb"><button class="btn sm" data-m="${e.id}">${ic("plus")}Questions</button><button class="btn ghost sm" data-e="${e.id}">${ic("edit")}Edit</button><button class="btn ghost sm" data-p="${e.id}">${e.published ? "Unpublish" : "Publish"}</button><button class="btn red sm" data-x="${e.id}">${ic("trash")}</button></div></div>`).join("") : empty(exams.length ? "No exams match." : "No exams yet.");
   $("elist").querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => openQuestions(b.dataset.m)));
   $("elist").querySelectorAll("[data-e]").forEach((b) => (b.onclick = () => editExam(exams.find((x) => x.id === b.dataset.e))));

@@ -8,7 +8,7 @@
 <div class="bar"><b id="et">Exam</b><div class="tbar-r"><span class="timer hide" id="timer"></span><button class="tbtn sm" data-theme-toggle></button></div></div>
 <div class="wrap">
   <div id="msg" class="panel"><p>Loading…</p></div>
-  <div id="intro" class="panel hide"><h2 id="it"></h2><div class="chipsrow" id="ichips"></div><p style="font-size:.86rem">The timer starts when you press Start.</p>
+  <div id="intro" class="panel hide"><h2 id="it"></h2><div class="chipsrow" id="ichips"></div><div id="cnote" class="cnote hide"></div><p style="font-size:.86rem">The timer starts when you press Start.</p>
     <div class="wrapb"><button class="btn" id="start">Start exam</button><button class="btn ghost" id="cancel">Back</button></div></div>
   <div id="run" class="hide">
     <div class="stabs hide" id="stabs"></div>
@@ -22,19 +22,22 @@
     <div class="panel hide" id="xp"></div>
     <div class="panel" id="bd"></div>
     <div class="panel"><h3 style="margin-bottom:10px">Review your answers</h3><div id="rev"></div></div>
-    <div class="wrapb"><button class="btn" id="again">More exams</button><button class="btn ghost" id="lbb">Leaderboard</button></div>
+    <div class="wrapb"><button class="btn gold" id="shareBtn">Share score</button><button class="btn" id="again">More exams</button><button class="btn ghost" id="lbb">Leaderboard</button></div>
   </div>
 </div>
 <script type="module">
 import { auth, db, API_URL, toast, confirmBox, esc, APP_NAME, ic, hydrate, badgeSVG, BADGES, dayKey, getBoard, earnBadges, fmtMarks, examFits, loadSubjects, reviewHTML, wireReview, rich, dirOf, dirAttr, isMathSubject } from "./app.js";
 import { watchEmoji } from "./emoji.js";
+import { watchUpdates } from "./update.js";
+import { shareResult } from "./share.js";
+import { compInfo, ranked, closesText } from "./comp.js";
 import { applyExam, levelInfo } from "./engage.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { doc, getDoc, getDocs, addDoc, collection, query, where, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { doc, getDoc, getDocs, addDoc, setDoc, collection, query, where, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
 const QS = new URLSearchParams(location.search), MOCK = QS.get("mock") === "1"; let id = MOCK ? "mock" : QS.get("id");
 let user, me, exam, qs = [], flat = [], groups = [], start = [], gOf = [], lastIn = {}, ans = {}, idx = 0, endAt = 0, tick, startedAt = 0, done = false;
-document.title = APP_NAME; watchEmoji();
+document.title = APP_NAME; watchEmoji(); watchUpdates({ busy: () => startedAt > 0 && !done });
 const stop = (t) => { $("msg").innerHTML = `<p style="color:var(--text)">${esc(t)}</p><div class="wrapb"><button class="btn" onclick="location.href='home.html'">Back</button></div>`; $("msg").classList.remove("hide"); };
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const okSvg = (s) => typeof s === "string" && /^<svg[\s>]/i.test(s.trim()) && !/<\s*(script|style|foreignObject|image|use|a|iframe)\b|\son\w+\s*=|javascript:|href\s*=|xlink/i.test(s);
@@ -68,6 +71,8 @@ onAuthStateChanged(auth, async (u) => {
       if (!e.exists() || !e.data().published) return stop("This exam is not available.");
       exam = e.data();
       if (!examFits(exam, me.track, await loadSubjects())) return stop("This exam is for another class.");
+      const ci = compInfo(exam);
+      if (ci) { if (!ci.active) return stop("This competition has ended."); if ((await getDoc(doc(db, "compEntries", id + "_" + u.uid))).exists()) return stop("You have already written this competition. It can only be written once."); exam.maxAttempts = 1; }
       if (exam.maxAttempts > 0) { const r = await getDocs(query(collection(db, "results"), where("uid", "==", u.uid)));
         if (r.docs.filter((d) => d.data().examId === id).length >= exam.maxAttempts) return stop("No attempts left for this exam."); }
       qs = (await getDocs(collection(db, "exams", id, "questions"))).docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -78,6 +83,7 @@ onAuthStateChanged(auth, async (u) => {
     groups.forEach((g, gi) => { start[gi] = flat.length; g.list.forEach((q) => { flat.push(q); gOf.push(gi); }); });
     const out = r2(groups.reduce((a, g) => a + g.marks, 0));
     $("et").textContent = exam.title; $("it").textContent = exam.title;
+    { const ci = compInfo(exam); if (ci) { $("cnote").classList.remove("hide"); $("cnote").innerHTML = `${ic("trophy")}<span><b>Competition</b> · one attempt only. Closes ${closesText(ci.end)}.</span>`; } }
     $("ichips").innerHTML = `<span class="tag">${flat.length} questions</span><span class="tag">${exam.duration} min</span><span class="tag">${fmtMarks(out)} marks</span>` + (groups.length > 1 ? groups.map((g) => `<span class="tag gray">${esc(g.name)}${MOCK ? " · " + g.list.length : ""}</span>`).join("") : `<span class="tag gray">${esc(exam.subject)}</span>`);
     $("msg").classList.add("hide"); $("intro").classList.remove("hide");
   } catch (err) { stop("Could not load the exam: " + err.message); }
@@ -148,6 +154,10 @@ async function finish(auto) {
   try { await addDoc(collection(db, "results"), { uid: user.uid, name, email: user.email, track: me.track || "", classId: me.classId || "", username: me.username || "", examId: id, title: exam.title, subject: exam.subject,
       score, total, pct, correct, questions: flat.length, breakdown: grouped ? breakdown : [], seconds, answers: log, createdAt: serverTimestamp() });
   } catch (e) { toast("Could not save your result: " + e.message, true); }
+  const ci = compInfo(exam); let rankTxt = "";
+  if (ci) { try { await setDoc(doc(db, "compEntries", id + "_" + user.uid), { examId: id, uid: user.uid, name: me.username || name, className: me.className || "", photoURL: me.photoURL || "", track: me.track || "", score, total, pct, seconds, createdAt: serverTimestamp() });
+      const all = ranked((await getDocs(query(collection(db, "compEntries"), where("examId", "==", id)))).docs.map((d) => d.data())), at = all.findIndex((x) => x.uid === user.uid);
+      if (at >= 0) { $("rs").textContent += ` · Competition rank #${at + 1} of ${all.length}`; rankTxt = `Rank #${at + 1} of ${all.length}`; } } catch (e) { toast("Could not enter the scoreboard: " + e.message, true); } }
   let newBadges = [], eng = null;
   try {
     const day = dayKey(), lref = doc(db, "leaderboard", day + "_" + user.uid), uref = doc(db, "users", user.uid);
@@ -166,6 +176,7 @@ async function finish(auto) {
   if (eng) showXP(eng, newBadges);
   try { const b = await getBoard("day"), i = b.findIndex((x) => x.uid === user.uid); if (i >= 0) $("rr").innerHTML = `${ic("trophy")} #${i + 1} today`; } catch (e) {}
   if (newBadges.length) $("bd").innerHTML = `<h3 style="margin-bottom:8px">New badge${newBadges.length > 1 ? "s" : ""}</h3><div class="badges">${newBadges.map((k) => `<div class="bdg">${badgeSVG(k)}<small>${BADGES[k][1]}</small></div>`).join("")}</div>`; else $("bd").classList.add("hide");
+  $("shareBtn").onclick = async () => { const b = $("shareBtn"); b.disabled = true; try { const r = await shareResult({ name: (me.name || "").trim().split(/\s+/)[0], title: exam.title, pct, score: fmtMarks(score), total: fmtMarks(total), correct, count: flat.length, streak: eng ? eng.streak : 0, level: eng ? eng.level : 0, rank: rankTxt, url: location.href.replace(/[^/]*(\?.*)?$/, "") }); if (r === "saved") toast("Picture saved. Text copied, paste it with your picture."); } catch (e) { toast("Could not share", true); } b.disabled = false; };
   try { fetch(API_URL + "/api/result-email", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (await user.getIdToken()) },
       body: JSON.stringify({ title: exam.title, subject: exam.subject, score, total, pct, seconds }) }).catch(() => {}); } catch (e) {}
 }

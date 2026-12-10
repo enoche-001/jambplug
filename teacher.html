@@ -22,10 +22,11 @@
 import { auth, db, TRACKS, toast, esc, hideSplash, buildNav, loadSubjects, subjectsFor, hit, searchBar } from "./app.js";
 import { mountChat } from "./chat.js";
 import { watchEmoji } from "./emoji.js";
+import { watchUpdates } from "./update.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i); let user, t, tMem = [], tQ = "", classes = [], subj = {}, unChat = null;
-const ready = hideSplash; watchEmoji();
+const ready = hideSplash; watchEmoji(); watchUpdates();
 onAuthStateChanged(auth, async (u) => {
   if (!u) { try { localStorage.removeItem("jp_teacher_in"); } catch (e) {} return location.replace("teacher-login.html"); }
   try { localStorage.setItem("jp_teacher_in", "1"); } catch (e) {}

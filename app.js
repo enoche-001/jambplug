@@ -61,7 +61,8 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&am
 export async function sendWelcome(user) {
   try {
     const token = await user.getIdToken();
-    await fetch(API_URL + "/api/welcome", { method: "POST", headers: { Authorization: "Bearer " + token } });
+    const r = await fetch(API_URL + "/api/welcome", { method: "POST", headers: { Authorization: "Bearer " + token } });
+    if (!r.ok) console.warn("welcome email failed:", r.status, await r.text().catch(() => ""));
   } catch (e) { console.warn("welcome email skipped", e); }
 }
 
