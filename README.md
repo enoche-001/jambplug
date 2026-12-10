@@ -1,3 +1,12 @@
+# JambPlug v25: app-style student portal, profile picture fix
+No rules change. Cache `jp-v30`. Files changed: `home.html`, `portal.css`, `app.js`, `sw.js`.
+- **No more sticky title bar.** The bar that showed "My Profile", "Exam Hall" and so on is gone. Each page now starts with a short title that scrolls away with the page, with your picture on the left and a bell on the right (red dot when there is a notice you have not opened).
+- **New Home:** greeting with your picture and streak, a goal card with a progress ring (today's 3 challenges), rank / average / exams, a **Practise** button, an 8-icon menu (Exams, Quick 10, JAMB mock, Past papers, Challenges, Class chat, Saved, Results), swipeable **Subjects** cards (tap one to start a Quick 10), and your last 3 results. The Overview / Practice / Notices tabs are removed; Notices are behind the bell.
+- **New bottom bar:** Home, Exams, a round **Practise** button in the middle (opens a sheet to pick a subject, Surprise me, or JAMB mock), Ranks, and Me (shows your picture).
+- **Shorter names:** Home, Exams, Saved, Challenges, Class chat, Ranks, Results, Notices, Profile, Settings. Exam cards are single rows with a Start button. The profile card is blue.
+- **Profile picture fixes:** it now shows on every page (header, Home, bottom bar, side menu). Google photos load again (they need `no-referrer`), a failed load is retried once before falling back to initials, and your own picture is shown even in Low-data mode (only other people's pictures are hidden there).
+- Admin and teacher pages are not touched.
+
 # JambPlug v24: tidy Home, calm colours, new menu names
 No rules change. Cache `jp-v29`. Files changed: `home.html`, `portal.css`, `sw.js`.
 - **Home is now three small tabs:** *Overview* (hero card with your initials, streak, level, rank/average/exams, competition strip, newest notice, recent results), *Practice* (today's challenges, Quick 10, saved questions) and *Notices*.

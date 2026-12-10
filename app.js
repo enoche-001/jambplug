@@ -213,7 +213,14 @@ export const firstName = (u) => String((u && u.name) || "").trim().split(/\s+/)[
 export const shownName = (u) => String((u && u.name) || "").trim() || (u && u.username ? "@" + u.username : "Student");
 export const initials = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase() || "?";
 export const fmtDate = (ts) => (ts && ts.toDate ? ts.toDate().toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
-export const avatar = (url, name, cls = "av") => { const i = esc(initials(name)).replace(/[^\w?]/g, ""); return url && !document.documentElement.classList.contains("low") ? `<img class="${cls}" src="${esc(url)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=&quot;${cls}&quot;>${i}</span>'">` : `<span class="${cls}">${esc(initials(name))}</span>`; };
+// Profile pictures: Google photo links need no-referrer to load, a failed load is retried once, and your own picture is
+// shown even in low-data mode (only other people's pictures are hidden there).
+window.__avErr = (el) => {
+  if (!el.dataset.t) { el.dataset.t = "1"; setTimeout(() => { try { el.src = el.getAttribute("src"); } catch (e) {} }, 1200); return; }
+  const s = document.createElement("span"); s.className = el.className; s.textContent = el.dataset.i || "?"; el.replaceWith(s);
+};
+export const avatar = (url, name, cls = "av", own = false) => { const ini = esc(initials(name)), low = document.documentElement.classList.contains("low") && !own;
+  return url && !low ? `<img class="${cls}" src="${esc(url)}" alt="" data-i="${ini}" referrerpolicy="no-referrer" decoding="async"${own ? "" : ' loading="lazy"'} onerror="window.__avErr(this)">` : `<span class="${cls}">${ini}</span>`; };
 
 export function buildNav(el, items, onPick) {
   el.innerHTML = items.map((i) => i.label ? `<div class="nav-label">${i.label}</div>` : `<div class="nav-item" data-k="${i.k}">${ICON[i.icon]}<span>${i.t}</span></div>`).join("");

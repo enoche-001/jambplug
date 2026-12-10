@@ -5,7 +5,7 @@
 <div id="splash"><div class="sp-stage"><i class="sp-ring"></i><i class="sp-dot"></i><i class="sp-dot"></i><i class="sp-dot"></i><div class="sp-core"><svg viewBox="0 0 48 48"><path d="M24 12l14 7-14 7-14-7z" fill="#fff"/><path d="M17 24v6c0 2 3.5 4 7 4s7-2 7-4v-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 19v9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></div></div><div class="sp-name" id="spn">JambPlug</div></div>
 <div id="setup" class="login onb hide"><div class="auth-deco"><span class="d1"></span><span class="d2"></span><span class="d3"></span><span class="d4"></span></div><button class="tbtn auth-theme" data-theme-toggle></button><div class="lcard" id="setupCard" role="dialog" aria-modal="true" aria-live="polite"></div></div>
 
-<div id="shell" class="shell has-bnav hide">
+<div id="shell" class="shell app2 has-bnav hide">
   <div id="ov" class="overlay"></div>
   <aside class="sidebar" id="sb">
     <div class="sb-brand"><div class="sb-mark" data-logo></div><div class="sb-brand-text"><h2 id="bn"></h2><span>Student portal</span></div></div>
@@ -13,8 +13,8 @@
     <div class="sb-footer"><div class="ucard"><div id="uavw"></div><div class="grow"><div class="un" id="un"></div><div class="ur" id="ur"></div></div></div><button class="btn-out" id="out"><span data-i="logout"></span>Sign out</button></div>
   </aside>
   <div class="main">
-    <div class="topbar"><div class="row"><div class="hamburger" id="hb"><span></span><span></span><span></span></div><div class="topbar-l"><h1 id="tt"></h1><p id="ts"></p></div></div><div class="tbar-r"><button class="tbtn sm" data-theme-toggle></button></div></div>
-    <div class="content" id="content"><div class="tabload hide" id="tabload" role="status" aria-live="polite"></div>
+    <div class="hamburger" id="hb" hidden></div>
+    <div class="content" id="content"><header class="ah hide" id="ah"><button class="ah-av" id="ahAv" type="button" aria-label="Open profile"></button><h1 id="tt"></h1><button class="ah-ic" id="ahBell" type="button" aria-label="Notices"></button></header><div class="tabload hide" id="tabload" role="status" aria-live="polite"></div>
       <section class="section" id="s-dash"></section>
       <section class="section" id="s-exams"><div class="seg3" id="exView"><button data-v="exam" class="on">Exams</button><button data-v="pq">Past questions</button></div><div id="mockbar"></div><div id="exsearch"></div><div id="exlist"></div></section>
       <section class="section" id="s-ch"></section>
@@ -37,15 +37,15 @@
   </div>
 </div>
 <nav class="bnav hide" id="bnav"></nav>
-<div id="modal" class="modal hide"><div class="mbox" id="mbox"></div></div>
+<div id="modal" class="modal sheetm hide"><div class="mbox" id="mbox"></div></div>
 
 <script type="module">
-import { auth, db, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses, askSignOut, fmtMarks, examFits, hit, searchBar, reviewHTML, wireReview, firstName, shownName, fold, rich, dirAttr, isMathSubject } from "./app.js";
+import { auth, db, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses, askSignOut, fmtMarks, examFits, hit, searchBar, reviewHTML, wireReview, firstName, shownName, fold, rich, dirAttr, isMathSubject } from "./app.js";
 import { watchEmoji } from "./emoji.js";
 import { watchUpdates } from "./update.js";
 import { compInfo, compCardHTML, scoreboardHTML, compOver, ranked, leftText } from "./comp.js";
 import { loadSaved, savedList, savedCount, unsaveQuestion, wireStudy, okSvg, myChallenges, shareChallenge } from "./study.js";
-import { dk, levelInfo, challengeState } from "./engage.js";
+import { dk, levelInfo, challengeState, atRisk, streakLive } from "./engage.js";
 import { levelHTML, riskHTML, dailyPanel, weekPanel, shieldPanel, streakPanel, heatPanel, levelPanel, quickPanel } from "./challenges.js";
 import { mountChat } from "./chat.js";
 import { CLOUDINARY } from "./firebase-config.js";
@@ -57,10 +57,9 @@ document.title = APP_NAME; $("bn").textContent = $("spn").textContent = APP_NAME
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 const ready = hideSplash;
 
-const ITEMS = [{ label: "Study Hub" }, { k: "dash", t: "Home Base", icon: "home" }, { k: "exams", t: "Exam Hall", icon: "exam" }, { k: "saved", t: "Saved Vault", icon: "bookmark" }, { k: "ch", t: "Challenge Arena", icon: "target" }, { k: "chat", t: "Class Lounge", icon: "chat" }, { k: "lb", t: "Top Ranks", icon: "trophy" }, { k: "hall", t: "Hall of Fame", icon: "crown" },
-  { label: "My Space" }, { k: "results", t: "Score History", icon: "chart" }, { k: "ann", t: "Notice Board", icon: "bell" }, { k: "profile", t: "My Profile", icon: "user" }, { k: "settings", t: "Preferences", icon: "gear" }];
-const BN = [["dash", "Home", "home"], ["exams", "Exams", "exam"], ["chat", "Lounge", "chat"], ["lb", "Ranks", "trophy"], ["profile", "Me", "user"]];
-const TITLES = { dash: ["Home Base", "Your day at a glance"], exams: ["Exam Hall", "Practise and past questions"], ch: ["Challenge Arena", "Daily goals and friends"], comp: ["Competition", "Live scoreboard"], saved: ["Saved Vault", "Questions you kept"], hall: ["Hall of Fame", "Competition winners"], chat: ["Class Lounge", "Talk with your class"], lb: ["Top Ranks", "See who is leading"], results: ["Score History", "Every exam you wrote"], ann: ["Notice Board", "News from your school"], profile: ["My Profile", "Your details and badges"], settings: ["Preferences", "Look, data and account"] };
+const ITEMS = [{ label: "Study" }, { k: "dash", t: "Home", icon: "home" }, { k: "exams", t: "Exams", icon: "exam" }, { k: "saved", t: "Saved", icon: "bookmark" }, { k: "ch", t: "Challenges", icon: "target" }, { k: "chat", t: "Class chat", icon: "chat" }, { k: "lb", t: "Ranks", icon: "trophy" }, { k: "hall", t: "Hall of fame", icon: "crown" },
+  { label: "Me" }, { k: "results", t: "Results", icon: "chart" }, { k: "ann", t: "Notices", icon: "bell" }, { k: "profile", t: "Profile", icon: "user" }, { k: "settings", t: "Settings", icon: "gear" }];
+const TITLES = { dash: ["Home"], exams: ["Exams"], ch: ["Challenges"], comp: ["Competition"], saved: ["Saved questions"], hall: ["Hall of fame"], chat: ["Class chat"], lb: ["Ranks"], results: ["Results"], ann: ["Notices"], profile: ["Profile"], settings: ["Settings"] };
 
 onAuthStateChanged(auth, async (u) => {
   if (!u) { try { localStorage.removeItem("jp_in"); } catch (e) {} return location.replace("index.html"); }
@@ -121,20 +120,23 @@ async function startShell() {
   try { const k = "jp_ms_" + user.uid, v = (me.photoURL || "-") + "|" + (me.name || ""); if (localStorage.getItem(k) !== v) { syncMember(); localStorage.setItem(k, v); } } catch (e) {}
   $("shell").classList.remove("hide"); $("bnav").classList.remove("hide"); closeSb = wireSidebar();
   buildNav($("nav"), ITEMS, go); hydrate(); $("out").onclick = () => askSignOut(() => signOut(auth)); paintUser();
-  $("bnav").innerHTML = BN.map(([k, t, i]) => `<button data-k="${k}">${ICON[i]}<span>${t}</span></button>`).join(""); $("bnav").querySelectorAll("button").forEach((b) => (b.onclick = () => go(b.dataset.k)));
+  const nb = (k, t, i) => `<button data-k="${k}">${ICON[i]}<span>${t}</span></button>`;
+  $("bnav").innerHTML = nb("dash", "Home", "home") + nb("exams", "Exams", "exam") + `<button class="fab" id="fab" type="button" aria-label="Practise now">${ICON.zap}</button>` + nb("lb", "Ranks", "trophy") + `<button data-k="profile" id="navMe"><span class="nav-av" id="navMeAv"></span><span>Me</span></button>`;
+  $("bnav").querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => go(b.dataset.k))); $("fab").onclick = openQuick;
+  $("ahAv").onclick = () => go("profile"); $("ahBell").innerHTML = ic("bell") + '<i class="bell-dot hide"></i>'; $("ahBell").onclick = () => go("ann"); paintMe();
   const first = new URLSearchParams(location.search).get("tab") || "dash"; go(first, "init"); ready();
-  [subj] = await Promise.all([loadSubjects(), loadAnns(), loadExams(), loadResults(), loadSaved(user.uid)]); if (!["chat", "settings"].includes(cur)) go(cur, "pop");
+  [subj] = await Promise.all([loadSubjects(), loadAnns(), loadExams(), loadResults(), loadSaved(user.uid)]); paintBell(); if (!["chat", "settings"].includes(cur)) go(cur, "pop");
   watchEmoji(); watchUpdates(); checkWins();
 }
 let cur = "dash", depth = 0;
-function paintUser() { $("uavw").innerHTML = avatar(me.photoURL, me.name || me.username, "uav"); $("un").textContent = shownName(me); $("ur").textContent = [me.username ? "@" + me.username : "", me.className || TRACKS[me.track]?.label || ""].filter(Boolean).join(" · "); }
+function paintUser() { paintMe(); if (cur === "dash" && $("dashBody")) paintDash(); $("uavw").innerHTML = avatar(me.photoURL, me.name || me.username, "uav", true); $("un").textContent = shownName(me); $("ur").textContent = [me.username ? "@" + me.username : "", me.className || TRACKS[me.track]?.label || ""].filter(Boolean).join(" · "); }
 window.addEventListener("popstate", (e) => { const k = e.state && e.state.tab; if (k && TITLES[k] && me && me.classId) { depth = Math.max(0, depth - 1); go(k, "pop"); } });
 function go(k, mode) {
   if (!TITLES[k] || (k === "comp" && !compId)) k = "dash"; const prev = cur; if (unChat) { unChat(); unChat = null; } cur = k;
   document.querySelectorAll(".section").forEach((s) => s.classList.toggle("active", s.id === "s-" + k));
-  $("tt").textContent = TITLES[k][0]; $("ts").textContent = TITLES[k][1]; markActive($("nav"), k); closeSb && closeSb();
+  $("tt").textContent = TITLES[k][0]; $("ah").classList.toggle("hide", k === "dash" || k === "chat"); $("shell").dataset.k = k; if (k === "ann") markSeen(); markActive($("nav"), k); closeSb && closeSb();
   if (mode === "init") history.replaceState({ tab: k }, "", "?tab=" + k); else if (!mode) { const rep = consumeDrop(); if (k !== prev || rep) history[rep ? "replaceState" : "pushState"]({ tab: k }, "", "?tab=" + k); if (!rep) depth++; }
-  $("bnav").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
+  $("bnav").querySelectorAll("button[data-k]").forEach((b) => b.classList.toggle("on", b.dataset.k === k || (b.dataset.k === "profile" && k === "settings")));
   const run = { dash: renderDash, exams: renderExams, ch: renderChallenges, comp: renderComp, saved: renderSaved, hall: renderHall, chat: renderChat, lb: renderLb, results: renderResults, ann: renderAnn, profile: renderProfile, settings: renderSettings }[k];
   const need = { dash: [loadAnns, loadExams, loadResults], exams: [loadExams, loadResults], ch: [loadResults], lb: [loadResults], comp: [loadExams], results: [loadResults], ann: [loadAnns] }[k] || [];
   $("content").scrollTop = 0;
@@ -157,30 +159,65 @@ async function loadResults() { try { const s = await getDocs(query(collection(db
 const annItem = (a) => `<div class="item gold"><b>${esc(a.title)}</b><p style="margin:4px 0;color:var(--text);font-size:.88rem">${esc(a.body).replace(/\n/g, "<br>")}</p><small>${fmtDate(a.createdAt)}</small></div>`;
 const resItem = (r) => `<div class="item"><div class="row sp"><b>${esc(r.title)}</b><span class="tag ${r.pct >= 50 ? "ok" : "err"}">${r.pct}%</span></div>
   <small>${fmtMarks(r.score)}/${fmtMarks(r.total)} marks · ${fmtDate(r.createdAt)}</small><div class="wrapb"><button class="btn ghost sm" data-rv="${r.id}">Review answers</button></div></div>`;
-let dashTab = "home", myRankTxt = "–", compOpen = false;
+let myRankTxt = "–", compOpen = false;
+/* ---------- own picture + notice dot (shown on every page) ---------- */
+function paintMe() {
+  const nm = me.name || me.username;
+  if ($("ahAv")) $("ahAv").innerHTML = avatar(me.photoURL, nm, "av-img", true);
+  if ($("navMeAv")) $("navMeAv").innerHTML = avatar(me.photoURL, nm, "av-img", true);
+}
+const annNewest = () => (anns[0] && anns[0].createdAt && anns[0].createdAt.seconds) || 0;
+const annSeen = () => { try { return +localStorage.getItem("jp_ann_" + user.uid) || 0; } catch (e) { return 0; } };
+function markSeen() { try { localStorage.setItem("jp_ann_" + user.uid, String(annNewest())); } catch (e) {} paintBell(); }
+function paintBell() { const on = annNewest() > annSeen(); document.querySelectorAll(".bell-dot").forEach((d) => d.classList.toggle("hide", !on)); }
+/* ---------- home ---------- */
+const TILES = [["exams", "Exams", "exam"], ["quick", "Quick 10", "zap"], ["mock", "JAMB mock", "rocket"], ["pq", "Past papers", "book"], ["ch", "Challenges", "target"], ["chat", "Class chat", "chat"], ["saved", "Saved", "bookmark"], ["results", "Results", "chart"]];
+const SUBHUE = ["#2f6bed,#5b8cff", "#0f7c8a,#32b6c4", "#3d4fc4,#6a7cf0", "#1d5fa8,#4aa0e6", "#0b6e63,#2fb39f", "#4a3fb0,#7f74e6"];
+function ringSVG(p) { const r = 34, c = 2 * Math.PI * r; return `<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="${r}" class="rg-bg"/><circle cx="40" cy="40" r="${r}" class="rg-fg" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - p)).toFixed(1)}" transform="rotate(-90 40 40)"/></svg>`; }
 function dashBody() {
-  const day = dk(), n = me.totalExams || 0, avg = n ? Math.round((me.sumPct || 0) / n) : 0, an = anns[0], subs = quickSubs(), st = liveStreak(me);
-  if (dashTab === "practice") return `${riskHTML(me, day)}${dailyPanel(me, day)}${quickPanel(subs)}${savedPanel() || '<div class="panel"><p class="empty">Questions you save while reviewing answers will wait for you here.</p></div>'}`;
-  if (dashTab === "news") return `${canInstall() && !localStorage.getItem("jp_noinst") ? `<div class="banner" id="inst">${ic("download")}<span><b>Install the app</b></span><button class="btn sm" id="instGo" style="margin-left:auto">Install</button></div>` : ""}
-    ${anns.slice(0, 3).map(annItem).join("") || '<div class="panel"><p class="empty">No notices right now.</p></div>'}${anns.length > 3 ? '<button class="btn ghost full" id="goAn">All notices ' + ic("arrow") + "</button>" : ""}`;
-  return `<div class="hero"><div class="hero-top"><div class="hero-id">${avatar(me.photoURL, me.name || me.username, "hero-av")}<div class="grow"><h2>Hi, ${esc(firstName(me))}</h2><p>${esc(me.className || "")}</p></div></div><div class="streak-pill ${st ? "" : "off"}" title="Day streak" aria-label="${st} day streak">${ic("flame")}<b>${st}</b></div></div>${levelHTML(me.xp || 0, "on-hero")}
-      <div class="hstats"><div class="ht"><span class="ht-ic">${ic("trophy")}</span><b id="myRank">${myRankTxt}</b><small>Rank today</small></div><div class="ht"><span class="ht-ic">${ic("target")}</span><b>${avg}%</b><small>Average</small></div><div class="ht"><span class="ht-ic">${ic("exam")}</span><b>${n}</b><small>Exams</small></div></div>
-      <button class="btn light full hero-btn" id="goEx">Practise ${ic("arrow")}</button></div>
-    ${riskHTML(me, day)}<div data-compbox></div>
-    ${an ? `<button class="banner" id="goAn" type="button">${ic("megaphone")}<span><b>${esc(an.title)}</b> · ${esc(an.body)}</span></button>` : ""}
-    <div class="panel"><div class="panel-h"><h3>${ic("chart")}Recent results</h3><button class="btn ghost sm" id="goRs">See all</button></div>${results.slice(0, 2).map(resItem).join("") || '<p class="empty">No exams taken yet.</p>'}</div>`;
+  const day = dk(), n = me.totalExams || 0, avg = n ? Math.round((me.sumPct || 0) / n) : 0, st = liveStreak(me), subs = quickSubs();
+  const cs = challengeState(me, day), tot = cs.length || 3, done = cs.filter((c) => c.done).length, left = tot - done, hr = new Date().getHours(), hi = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
+  const tile = ([k, t, i]) => `<button type="button" class="tile" data-tile="${k}"><span class="tile-i">${ic(i)}${k === "saved" && savedCount() ? `<em>${savedCount() > 99 ? "99+" : savedCount()}</em>` : ""}</span><span class="tile-t">${t}</span></button>`;
+  const res = (r) => `<button type="button" class="rrow" data-rv="${r.id}"><span class="rr-i ${r.pct >= 50 ? "ok" : "err"}">${ic(r.pct >= 50 ? "check" : "help")}</span><span class="grow"><b>${esc(r.title)}</b><small>${fmtDate(r.createdAt)}</small></span><span class="rr-p ${r.pct >= 50 ? "ok" : "err"}">${r.pct}%</span></button>`;
+  const inst = canInstall() && !localStorage.getItem("jp_noinst") ? `<div class="inst" id="inst">${ic("download")}<b>Install JambPlug</b><button class="btn sm" id="instGo">Install</button></div>` : "";
+  return `<div class="hm-bg"><div class="hm-top"><button type="button" class="hm-me" data-go="profile">${avatar(me.photoURL, me.name || me.username, "hm-av", true)}<span><small>${hi}</small><b>${esc(firstName(me))}</b></span></button>
+      <div class="hm-r"><span class="hm-streak ${st ? "" : "off"}" aria-label="${st} day streak">${ic("flame")}<b>${st}</b></span><button type="button" class="hm-ic" data-go="ann" aria-label="Notices">${ic("bell")}<i class="bell-dot hide"></i></button></div></div>
+    <div class="goal"><div class="goal-row"><div class="ring">${ringSVG(done / tot)}<b>${done}/${tot}</b></div><div class="goal-t"><b>Today's goal</b><small>${left ? left + (left === 1 ? " challenge" : " challenges") + " to go" : "All done. Well done!"}</small></div></div>
+      <div class="gstats"><div><b id="myRank">${myRankTxt}</b><small>Rank today</small></div><div><b>${avg}%</b><small>Average</small></div><div><b>${n}</b><small>Exams</small></div></div>
+      <button type="button" class="goal-cta" id="goEx">Practise ${ic("arrow")}</button></div></div>
+    <div class="hm-body">${inst}${st && atRisk(me, day) ? `<div class="risk2">${ic("flame")}<b>Your ${st}-day streak ends tonight</b><button class="btn sm" data-quick>Quick 10</button></div>` : ""}
+      <div class="tiles">${TILES.map(tile).join("")}</div><div data-compbox></div>
+      ${subs.length ? `<div class="sec-h"><h3>Subjects</h3><button type="button" data-tile="exams">See all</button></div><div class="subrow">${subs.slice(0, 10).map((x, i) => `<button type="button" class="subc" data-sub="${esc(x)}" style="--g:${SUBHUE[i % SUBHUE.length]}"><span class="subc-i">${ic("zap")}</span><b>${esc(x)}</b><small>Quick 10</small></button>`).join("")}</div>` : ""}
+      <div class="sec-h"><h3>Recent results</h3>${results.length ? '<button type="button" data-tile="results">See all</button>' : ""}</div>
+      ${results.length ? `<div class="rlist">${results.slice(0, 3).map(res).join("")}</div>` : `<div class="rempty">${ic("exam")}<b>No exams yet</b><small>Your scores will show up here.</small><button class="btn sm" data-tile="exams">Start an exam</button></div>`}</div>`;
 }
 function paintDash() {
   const box = $("dashBody"); if (!box) return; box.innerHTML = dashBody();
-  document.querySelectorAll("#dashTabs button").forEach((b) => b.classList.toggle("on", b.dataset.v === dashTab));
-  if ($("goEx")) $("goEx").onclick = () => go("exams"); if ($("goRs")) $("goRs").onclick = () => go("results"); if ($("goAn")) $("goAn").onclick = () => go("ann");
+  box.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go)));
+  box.querySelectorAll("[data-tile]").forEach((b) => (b.onclick = () => tileGo(b.dataset.tile)));
+  box.querySelectorAll("[data-sub]").forEach((b) => (b.onclick = () => startQuick(b.dataset.sub)));
+  $("goEx").onclick = openQuick;
   if ($("instGo")) $("instGo").onclick = async () => { if (await runInstall()) return; try { localStorage.setItem("jp_noinst", "1"); } catch (e) {} go("settings"); };
-  bindReview(box); bindEngage(box, quickSubs()); paintComps();
+  bindReview(box); bindEngage(box, quickSubs()); paintComps(); paintBell();
+}
+function tileGo(k) {
+  if (k === "quick") return openQuick(); if (k === "mock") return openMock();
+  if (k === "pq" || k === "exams") { exView = k === "pq" ? "pq" : "exam"; document.querySelectorAll("#exView button").forEach((x) => x.classList.toggle("on", x.dataset.v === exView)); exSub = ""; exYr = ""; }
+  go(k === "pq" ? "exams" : k);
+}
+/* Quick practice sheet (the round button in the middle of the bottom bar) */
+function openQuick() {
+  const subs = quickSubs();
+  $("mbox").innerHTML = `<div class="row sp"><h3>Practise now</h3><button class="btn ghost sm" id="mx">Close</button></div>
+    ${subs.length ? `<p class="sh-s">Pick a subject for 10 quick questions.</p><div class="qgrid">${subs.map((x) => `<button type="button" class="qchip" data-q="${esc(x)}">${esc(x)}</button>`).join("")}</div>` : '<p class="empty">No exams to practise yet. Check back soon.</p>'}
+    <div class="sh-a">${subs.length ? '<button class="btn full" id="qAny">Surprise me</button>' : ""}<button class="btn ghost full" id="qMock">${ic("rocket")}JAMB mock</button></div>`;
+  openModal();
+  $("mbox").querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => startQuick(b.dataset.q)));
+  if ($("qAny")) $("qAny").onclick = () => { const l = quickSubs(); startQuick(l[Math.floor(Math.random() * l.length)]); };
+  $("qMock").onclick = () => { closeLayer(); setTimeout(openMock, 180); };
 }
 async function renderDash() {
-  $("s-dash").innerHTML = `<div class="seg3 dtabs" id="dashTabs" role="tablist"><button data-v="home" class="on">Overview</button><button data-v="practice">Practice</button><button data-v="news">Notices${anns.length ? `<i class="dot"></i>` : ""}</button></div><div id="dashBody"></div>`;
-  document.querySelectorAll("#dashTabs button").forEach((b) => (b.onclick = () => { dashTab = b.dataset.v; paintDash(); $("content").scrollTop = 0; }));
-  paintDash(); watchComps();
+  $("s-dash").innerHTML = '<div id="dashBody"></div>'; paintDash(); watchComps();
   try { const b = await getBoard("day"); if (cur !== "dash") return; const i = b.findIndex((e) => e.uid === user.uid); myRankTxt = i >= 0 ? "#" + (i + 1) : "–"; if ($("myRank")) $("myRank").textContent = myRankTxt; } catch (e) {}
 }
 const savedPanel = () => { const n = savedCount(); return n ? `<div class="panel q10"><div class="q10-t"><span class="sh-ic">${ic("bookmark")}</span><div class="grow"><b>Saved Vault</b><small>${n} question${n === 1 ? "" : "s"} waiting to be practised again.</small></div></div><div class="q10-r"><button class="btn gold" data-go="saved">Practise</button></div></div>` : ""; };
@@ -380,7 +417,7 @@ const lowPanel = () => { const L = window.JPLow || { on: () => false, auto: () =
   return `<div class="panel"><div class="panel-h"><h3>${ic("signal")}Low-data mode</h3></div><label class="swrow" for="lowT"><div class="grow"><b>Save data</b><small>Turns off blur effects, emoji pictures and profile photos, and checks for updates less often. Good for slow connections and cheap phones.${L.auto() ? " It is on now because your phone has Data Saver on or the connection is slow." : ""}</small></div><span class="sw"><input type="checkbox" id="lowT" ${L.on() ? "checked" : ""}><i></i></span></label></div>`; };
 function renderSettings() {
   $("s-settings").innerHTML = `<div class="panel"><div class="panel-h"><h3>${ic("user")}Profile</h3></div>
-      <div class="pedit"><label class="pav" for="file" id="pav"><span id="pavw">${avatar(me.photoURL, me.name || me.username, "av xl")}</span><span class="cam">${ic("camera")}</span></label><input id="file" type="file" accept="image/*" class="hide">
+      <div class="pedit"><label class="pav" for="file" id="pav"><span id="pavw">${avatar(me.photoURL, me.name || me.username, "av xl", true)}</span><span class="cam">${ic("camera")}</span></label><input id="file" type="file" accept="image/*" class="hide">
         <div class="grow"><b>${esc(shownName(me))}</b><small>@${esc(me.username)} · Tap the camera to change</small>${me.photoURL ? '<button class="btn ghost sm" id="rmPhoto">Remove picture</button>' : ""}</div></div>
       <label class="l">Full name</label><input id="pn" maxlength="40" value="${esc(me.name || "")}" autocomplete="name">
       <label class="l">About me</label><input id="pb" maxlength="80" placeholder="A short line about you" value="${esc(me.bio || "")}">
@@ -413,7 +450,7 @@ function renderSettings() {
 function renderProfile() {
   const have = new Set(me.badges || []), bdg = (k, e, t) => `<div class="bdg ${have.has(k) ? "" : "off"}">${badgeSVG(k)}<small>${t}</small></div>`, tg = me.target || {}, since = fmtDate(me.createdAt);
   const row = (k, i, t, sub) => `<button type="button" class="srow" data-go="${k}"><span class="ic">${ic(i)}</span><div class="grow"><b>${t}</b><small>${sub}</small></div><span class="chev2">${ic("arrow")}</span></button>`;
-  $("s-profile").innerHTML = `<div class="panel pcard"><div class="pedit" style="margin:0"><span class="pav" id="pgo">${avatar(me.photoURL, me.name || me.username, "av xl")}</span>
+  $("s-profile").innerHTML = `<div class="panel pcard"><div class="pedit" style="margin:0"><span class="pav" id="pgo">${avatar(me.photoURL, me.name || me.username, "av xl", true)}</span>
       <div class="grow"><h2 style="font-size:1.1rem">${esc(shownName(me))}</h2><p style="font-size:.85rem">@${esc(me.username)}</p><div class="chipsrow" style="margin:8px 0 0"><span class="tag">${esc(me.className || "")}</span>${tg.course ? `<span class="tag gray">${ic("target")}${esc(tg.course)}${tg.score ? " · " + tg.score : ""}</span>` : ""}${(me.compWon || []).length ? `<span class="tag warn">${ic("trophy")}${(me.compWon || []).length} competition win${(me.compWon || []).length === 1 ? "" : "s"}</span>` : ""}</div></div></div>
       ${me.bio ? `<p class="bio">${esc(me.bio)}</p>` : ""}</div>
     ${levelPanel(me)}
