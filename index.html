@@ -11,6 +11,8 @@
   <h1 id="ttl">Welcome Back</h1><div class="sub" id="sub">Sign in</div>
   <div id="cfgwarn" class="warn hide"><span data-i="info"></span><span>Add your Firebase details in <b>firebase-config.js</b>.</span></div>
   <div class="seg2"><button id="tIn" class="on">Sign in</button><button id="tUp">Create account</button></div>
+  <div class="socials top"><button class="social wide" id="google" type="button" aria-label="Continue with Google" data-google></button></div>
+  <div class="or" style="margin:16px 0">or use email</div>
   <form id="frm" novalidate>
   <div class="field hide" id="f_name"><span data-i="user"></span><input id="name" type="text" placeholder="Full name" autocomplete="name" aria-label="Full name"></div><div class="ferr" id="e_name" role="alert"></div>
   <div class="field" id="f_email"><span data-i="mail"></span><input id="email" type="email" placeholder="Email" autocomplete="email" inputmode="email" aria-label="Email"></div><div class="ferr" id="e_email" role="alert"></div>
@@ -18,8 +20,6 @@
   <div class="hint hide" id="pwhint">At least 6 characters</div>
   <div class="auth-row" id="inrow"><label class="chk"><input type="checkbox" id="rem" checked><i data-i="check"></i>Remember me</label><a href="#" id="forgot">Forgot password?</a></div>
   <button id="go" class="btn-login" type="submit"><span id="gol" class="inlsp">Login</span><span class="go" data-i="arrow"></span></button></form>
-  <div class="or" style="margin:22px 0 16px">or</div>
-  <div class="socials"><button class="social" id="google" aria-label="Continue with Google" data-google></button></div>
 </div></main></div>
 <script type="module">
 import { auth, db, configured, APP_NAME, toast, sendWelcome, GOOGLE, SPINNER } from "./app.js";
@@ -27,7 +27,7 @@ import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithP
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
 let mode = "in";
-document.title = APP_NAME; $("google").innerHTML = GOOGLE;
+document.title = APP_NAME; $("google").innerHTML = GOOGLE + "<span>Continue with Google</span>";
 if (!configured) $("cfgwarn").classList.remove("hide");
 const errs = {};
 function fieldErr(k, msg) { const e = $("e_" + k), f = $("f_" + k); e.textContent = msg || ""; e.classList.toggle("on", !!msg); f.classList.toggle("bad", !!msg); }

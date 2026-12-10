@@ -346,13 +346,13 @@ export const searchBar = (id, placeholder, value, filters = []) => `<div class="
 
 /* ---------- answer review: clean cards, "See explanation" dropdown, All / Wrong / Skipped filter ---------- */
 export function reviewHTML(answers, opts = {}) {
-  const list = answers || [], L = (k) => String(k || "").toUpperCase(), wrong = list.filter((a) => a.a && a.a !== a.c).length, skipped = list.filter((a) => !a.a).length;
+  const list = answers || [], L = (k) => String(k || "").toUpperCase(), wrong = list.filter((a) => a.a && a.a !== a.c).length, right = list.filter((a) => a.a && a.a === a.c).length, skipped = list.filter((a) => !a.a).length;
   const item = (a, n) => { const right = a.a === a.c, state = !a.a ? "skip" : right ? "ok" : "no";
     return `<div class="rv ${state}"><div class="rv-h"><span class="rv-n">${n + 1}</span><div class="rv-q"${dirAttr(a.t)}>${rich(a.t, { math: (a.m || isMathSubject(a.s)) })}${a.s ? ` <span class="tag gray">${esc(a.s)}</span>` : ""}</div><span class="rv-st">${state === "ok" ? "Correct" : state === "no" ? "Wrong" : "Skipped"}</span></div>
       <div class="rv-a"><div class="rv-ans ${state === "ok" ? "ok" : state === "no" ? "no" : "mute"}"><small>Your answer</small><b${a.a ? dirAttr((a.o || {})[a.a]) : ""}>${a.a ? L(a.a) + ". " + rich((a.o || {})[a.a], { math: (a.m || isMathSubject(a.s)) }) : "Not answered"}</b></div>${right ? "" : `<div class="rv-ans ok"><small>Correct answer</small><b${dirAttr((a.o || {})[a.c])}>${L(a.c)}. ${rich((a.o || {})[a.c], { math: (a.m || isMathSubject(a.s)) })}</b></div>`}</div>
       ${a.e ? `<details class="rv-ex"><summary><span>${ic("bulb")}See explanation</span><i></i></summary><p${dirAttr(a.e)}>${rich(a.e, { math: (a.m || isMathSubject(a.s)) })}</p></details>` : ""}
       ${opts.act ? `<div class="rv-act"><button type="button" class="rvb" data-sv="${n}">${ic("bookmark")}<span>Save</span></button><button type="button" class="rvb" data-rp="${n}">${ic("flag")}<span>Report</span></button></div>` : ""}</div>`; };
-  return `<div class="rvwrap" data-f="all"><div class="tabs rvtabs"><button type="button" data-f="all" class="on">All ${list.length}</button><button type="button" data-f="no">Wrong ${wrong}</button><button type="button" data-f="skip">Skipped ${skipped}</button></div><div class="rvlist">${list.map(item).join("") || '<p class="empty">Nothing to review.</p>'}</div><p class="empty rvnone">Nothing here.</p></div>`;
+  return `<div class="rvwrap" data-f="all"><div class="tabs rvtabs"><button type="button" data-f="all" class="on">All ${list.length}</button><button type="button" data-f="ok">Correct ${right}</button><button type="button" data-f="no">Wrong ${wrong}</button><button type="button" data-f="skip">Skipped ${skipped}</button></div><div class="rvlist">${list.map(item).join("") || '<p class="empty">Nothing to review.</p>'}</div><p class="empty rvnone">Nothing here.</p></div>`;
 }
 export function wireReview(root) {
   root.querySelectorAll(".rvwrap").forEach((w) => { const tabs = w.querySelectorAll(".rvtabs button");

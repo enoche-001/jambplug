@@ -134,7 +134,7 @@ window.addEventListener("popstate", (e) => { const k = e.state && e.state.tab; i
 function go(k, mode) {
   if (!TITLES[k] || (k === "comp" && !compId)) k = "dash"; const prev = cur; if (unChat) { unChat(); unChat = null; } cur = k;
   document.querySelectorAll(".section").forEach((s) => s.classList.toggle("active", s.id === "s-" + k));
-  $("tt").textContent = TITLES[k][0]; $("ah").classList.toggle("hide", k === "dash" || k === "chat"); $("shell").dataset.k = k; if (k === "ann") markSeen(); markActive($("nav"), k); closeSb && closeSb();
+  $("tt").textContent = TITLES[k][0]; $("ah").classList.toggle("hide", k === "dash" || k === "chat" || k === "profile"); $("shell").dataset.k = k; if (k === "ann") markSeen(); markActive($("nav"), k); closeSb && closeSb();
   if (mode === "init") history.replaceState({ tab: k }, "", "?tab=" + k); else if (!mode) { const rep = consumeDrop(); if (k !== prev || rep) history[rep ? "replaceState" : "pushState"]({ tab: k }, "", "?tab=" + k); if (!rep) depth++; }
   $("bnav").querySelectorAll("button[data-k]").forEach((b) => b.classList.toggle("on", b.dataset.k === k || (b.dataset.k === "profile" && k === "settings")));
   const run = { dash: renderDash, exams: renderExams, ch: renderChallenges, comp: renderComp, saved: renderSaved, hall: renderHall, chat: renderChat, lb: renderLb, results: renderResults, ann: renderAnn, profile: renderProfile, settings: renderSettings }[k];
@@ -171,7 +171,7 @@ const annSeen = () => { try { return +localStorage.getItem("jp_ann_" + user.uid)
 function markSeen() { try { localStorage.setItem("jp_ann_" + user.uid, String(annNewest())); } catch (e) {} paintBell(); }
 function paintBell() { const on = annNewest() > annSeen(); document.querySelectorAll(".bell-dot").forEach((d) => d.classList.toggle("hide", !on)); }
 /* ---------- home ---------- */
-const TILES = [["exams", "Exams", "exam"], ["quick", "Quick 10", "zap"], ["mock", "JAMB mock", "rocket"], ["pq", "Past papers", "book"], ["ch", "Challenges", "target"], ["chat", "Class chat", "chat"], ["saved", "Saved", "bookmark"], ["results", "Results", "chart"]];
+const TILES = [["exams", "Exams", "exam"], ["quick", "Quick 10", "zap"], ["mock", "JAMB mock", "rocket"], ["pq", "Past papers", "book"], ["ch", "Challenges", "target"], ["chat", "Class chat", "chat"], ["saved", "Saved", "bookmark"], ["hall", "Hall of fame", "crown"]];
 const SUBHUE = ["#2f6bed,#5b8cff", "#0f7c8a,#32b6c4", "#3d4fc4,#6a7cf0", "#1d5fa8,#4aa0e6", "#0b6e63,#2fb39f", "#4a3fb0,#7f74e6"];
 function ringSVG(p) { const r = 34, c = 2 * Math.PI * r; return `<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="${r}" class="rg-bg"/><circle cx="40" cy="40" r="${r}" class="rg-fg" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - p)).toFixed(1)}" transform="rotate(-90 40 40)"/></svg>`; }
 function dashBody() {
@@ -210,7 +210,7 @@ function openQuick() {
   const subs = quickSubs();
   $("mbox").innerHTML = `<div class="row sp"><h3>Practise now</h3><button class="btn ghost sm" id="mx">Close</button></div>
     ${subs.length ? `<p class="sh-s">Pick a subject for 10 quick questions.</p><div class="qgrid">${subs.map((x) => `<button type="button" class="qchip" data-q="${esc(x)}">${esc(x)}</button>`).join("")}</div>` : '<p class="empty">No exams to practise yet. Check back soon.</p>'}
-    <div class="sh-a">${subs.length ? '<button class="btn full" id="qAny">Surprise me</button>' : ""}<button class="btn ghost full" id="qMock">${ic("rocket")}JAMB mock</button></div>`;
+    <div class="sh-a"><button class="btn full" id="qMock">${ic("rocket")}Create JAMB mock</button>${subs.length ? '<button class="btn ghost full" id="qAny">Surprise me</button>' : ""}</div>`;
   openModal();
   $("mbox").querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => startQuick(b.dataset.q)));
   if ($("qAny")) $("qAny").onclick = () => { const l = quickSubs(); startQuick(l[Math.floor(Math.random() * l.length)]); };
@@ -448,16 +448,21 @@ function renderSettings() {
   };
 }
 function renderProfile() {
-  const have = new Set(me.badges || []), bdg = (k, e, t) => `<div class="bdg ${have.has(k) ? "" : "off"}">${badgeSVG(k)}<small>${t}</small></div>`, tg = me.target || {}, since = fmtDate(me.createdAt);
-  const row = (k, i, t, sub) => `<button type="button" class="srow" data-go="${k}"><span class="ic">${ic(i)}</span><div class="grow"><b>${t}</b><small>${sub}</small></div><span class="chev2">${ic("arrow")}</span></button>`;
-  $("s-profile").innerHTML = `<div class="panel pcard"><div class="pedit" style="margin:0"><span class="pav" id="pgo">${avatar(me.photoURL, me.name || me.username, "av xl", true)}</span>
-      <div class="grow"><h2 style="font-size:1.1rem">${esc(shownName(me))}</h2><p style="font-size:.85rem">@${esc(me.username)}</p><div class="chipsrow" style="margin:8px 0 0"><span class="tag">${esc(me.className || "")}</span>${tg.course ? `<span class="tag gray">${ic("target")}${esc(tg.course)}${tg.score ? " · " + tg.score : ""}</span>` : ""}${(me.compWon || []).length ? `<span class="tag warn">${ic("trophy")}${(me.compWon || []).length} competition win${(me.compWon || []).length === 1 ? "" : "s"}</span>` : ""}</div></div></div>
-      ${me.bio ? `<p class="bio">${esc(me.bio)}</p>` : ""}</div>
-    ${levelPanel(me)}
-    <div class="panel"><div class="panel-h"><h3>${ic("user")}Account</h3></div>${row("settings", "edit", "Edit profile", "Name, picture, about me, target course")}${row("results", "chart", "My results", "Review past exams")}${row("saved", "bookmark", "My saved", "Questions you bookmarked")}${row("hall", "crown", "Hall of fame", "Winners of past competitions")}${row("ch", "target", "Challenges", "Daily goals, friend challenges")}${row("ann", "bell", "Announcements", "News from your school")}${row("settings", "sun", "Appearance", "Light, dark or system")}
-      <button type="button" class="srow" data-out><span class="ic">${ic("logout")}</span><div class="grow"><b>Sign out</b></div></button></div>
-    <div class="panel"><div class="panel-h"><h3>Streak badges</h3><span class="tag gray">Best ${Math.max(me.bestStreak || 0, liveStreak(me))} days</span></div><div class="badges">${STREAK_TIERS.map((t) => bdg(t[3], t[1], t[2])).join("")}</div></div>
-    <div class="panel"><div class="panel-h"><h3>Achievements</h3></div><div class="badges">${Object.entries(ACH_BADGES).map(([k, [e, t]]) => bdg(k, e, t)).join("")}</div></div>${since ? `<p class="since">Member since ${since}</p>` : ""}`;
+  const have = new Set(me.badges || []), tg = me.target || {}, since = fmtDate(me.createdAt), L = levelInfo(me.xp || 0), best = Math.max(me.bestStreak || 0, liveStreak(me)), wins = (me.compWon || []).length;
+  const bdg = (k, t) => `<div class="bdg ${have.has(k) ? "" : "off"}">${badgeSVG(k)}<small>${t}</small></div>`;
+  const row = (k, i, t, extra) => `<button type="button" class="srow" data-go="${k}"><span class="ic">${ic(i)}</span><div class="grow"><b>${t}</b></div>${extra || ""}<span class="chev2">${ic("arrow")}</span></button>`;
+  const sN = STREAK_TIERS.filter((t) => have.has(t[3])).length, aN = Object.keys(ACH_BADGES).filter((k) => have.has(k)).length;
+  $("s-profile").innerHTML = `<div class="hm-bg pf-bg"><div class="pf-top"><button type="button" class="pf-av" id="pgo" aria-label="Change picture">${avatar(me.photoURL, me.name || me.username, "pf-img", true)}<span class="cam">${ic("camera")}</span></button>
+      <h2>${esc(shownName(me))}</h2><p>@${esc(me.username)}</p>
+      <div class="pf-chips">${me.className ? `<span>${ic("school")}${esc(me.className)}</span>` : ""}${tg.course ? `<span>${ic("target")}${esc(tg.course)}${tg.score ? " · " + tg.score : ""}</span>` : ""}${wins ? `<span>${ic("trophy")}${wins} win${wins === 1 ? "" : "s"}</span>` : ""}</div>${me.bio ? `<p class="pf-bio">${esc(me.bio)}</p>` : ""}</div>
+    <div class="pf-card"><div class="gstats"><div><b>${L.level}</b><small>Level</small></div><div><b>${me.totalExams || 0}</b><small>Exams</small></div><div><b>${best}</b><small>Best streak</small></div></div>
+      <div class="pf-xp"><div class="row"><span>${L.title}</span><span>${L.into} / ${L.need} XP</span></div><div class="xpbar"><i style="width:${Math.max(3, L.pct)}%"></i></div></div></div></div>
+    <div class="hm-body pf-body"><div class="mg-t">Activity</div><div class="mgroup">${row("results", "chart", "Results")}${row("saved", "bookmark", "Saved questions", savedCount() ? `<em>${savedCount()}</em>` : "")}${row("ch", "target", "Challenges")}${row("ann", "bell", "Notices")}</div>
+      <div class="mg-t">Account</div><div class="mgroup">${row("settings", "edit", "Edit profile")}${row("settings", "sun", "Appearance")}<button type="button" class="srow danger" data-out><span class="ic">${ic("logout")}</span><div class="grow"><b>Sign out</b></div></button></div>
+      <div class="mg-t">Badges</div>
+      <details class="panel pdd bdd"><summary><span class="pdd-t"><b>Streak badges</b><small>${sN} of ${STREAK_TIERS.length} earned</small></span><i class="pdd-c"></i></summary><div class="badges">${STREAK_TIERS.map((t) => bdg(t[3], t[2])).join("")}</div></details>
+      <details class="panel pdd bdd"><summary><span class="pdd-t"><b>Achievements</b><small>${aN} of ${Object.keys(ACH_BADGES).length} earned</small></span><i class="pdd-c"></i></summary><div class="badges">${Object.entries(ACH_BADGES).map(([k, [e, t]]) => bdg(k, t)).join("")}</div></details>
+      ${since ? `<p class="since">Member since ${since}</p>` : ""}</div>`;
   $("s-profile").querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go))); $("pgo").onclick = () => go("settings");
   $("s-profile").querySelector("[data-out]").onclick = () => askSignOut(() => signOut(auth));
 }

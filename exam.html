@@ -19,12 +19,13 @@
   </div>
   <div id="res" class="hide">
     <div class="rhero"><p>Your score</p><div class="big" id="rp"></div><h2 id="rg" style="margin-top:8px"></h2><p id="rs"></p><p id="rr" class="inl" style="margin-top:6px;color:#fff"></p></div>
+    <div class="rstats" id="rstat"></div>
+    <div class="rbtns"><button class="btn" id="again">More exams</button><button class="btn ghost" id="lbb">Leaderboard</button><button class="btn ghost" id="shareBtn">Share score</button><button class="btn ghost hide" id="chBtn">Challenge a friend</button></div>
     <div class="panel hide" id="bk"></div>
     <div class="panel hide" id="chb"></div>
     <div class="panel hide" id="xp"></div>
     <div class="panel" id="bd"></div>
-    <div class="panel"><h3 style="margin-bottom:10px">Review your answers</h3><div id="rev"></div></div>
-    <div class="wrapb"><button class="btn gold" id="shareBtn">Share score</button><button class="btn hide" id="chBtn">Challenge a friend</button><button class="btn" id="again">More exams</button><button class="btn ghost" id="lbb">Leaderboard</button></div>
+    <details class="panel pdd rvdd" id="rvdd"><summary><span class="pdd-t"><b>Review answers</b><small id="rvsum"></small></span><i class="pdd-c"></i></summary><div id="rev"></div></details>
   </div>
 </div>
 <script type="module">
@@ -183,6 +184,8 @@ async function finish(auto) {
   $("run").classList.add("hide"); $("timer").classList.add("hide"); $("res").classList.remove("hide");
   $("rp").textContent = fmtMarks(score) + "/" + fmtMarks(total); $("rg").textContent = pct + "%"; $("rs").textContent = `${correct} of ${flat.length} correct` + (auto ? " · time up" : "");
   if (grouped) { $("bk").classList.remove("hide"); $("bk").innerHTML = `<div class="bk">${breakdown.map((b) => `<div><span>${esc(b.subject)}</span><b>${fmtMarks(b.got)}/${fmtMarks(b.out)}</b></div>`).join("")}</div>`; }
+  { const w = log.filter((a) => a.a && a.a !== a.c).length, sk = log.filter((a) => !a.a).length;
+    $("rstat").innerHTML = `<div class="ok"><b>${correct}</b><small>Correct</small></div><div class="no"><b>${w}</b><small>Wrong</small></div><div><b>${sk}</b><small>Skipped</small></div>`; $("rvsum").textContent = "Tap to see every question and its explanation"; }
   $("rev").innerHTML = reviewHTML(log, { act: true }); wireReview($("rev"));
   wireStudy($("rev"), log, { examId: id, examTitle: exam.title, subject: exam.subject, username: me.username || "", fig: (i) => (flat[i] && okSvg(flat[i].diagramSvg) ? flat[i].diagramSvg : "") });
   hydrate($("res"));

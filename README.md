@@ -1,3 +1,10 @@
+# JambPlug v26: Google on top, tidy profile, results with a review dropdown
+No rules change. Cache `jp-v31`. Files changed: `index.html`, `home.html`, `exam.html`, `app.js`, `portal.css`, `sw.js`.
+- **Login:** *Continue with Google* is now a full-width button right under the Sign in / Create account tabs, above the email form.
+- **Practise sheet (middle button):** *Create JAMB mock* is the blue main button; *Surprise me* is the quiet outlined one.
+- **After an exam:** the result page now shows score, Correct / Wrong / Skipped counts, then the buttons (More exams, Leaderboard, Share score, Challenge a friend) at the top. All questions are hidden inside a *Review answers* dropdown; open it to filter All / Correct / Wrong / Skipped, and each question still has its own *See explanation* dropdown.
+- **Profile tab:** blue header with your picture (tap the camera to change it), class and target chips, Level / Exams / Best streak and the XP bar. Below: grouped lists (Activity, Account) and the badges tucked into two dropdowns.
+
 # JambPlug v25: app-style student portal, profile picture fix
 No rules change. Cache `jp-v30`. Files changed: `home.html`, `portal.css`, `app.js`, `sw.js`.
 - **No more sticky title bar.** The bar that showed "My Profile", "Exam Hall" and so on is gone. Each page now starts with a short title that scrolls away with the page, with your picture on the left and a bell on the right (red dot when there is a notice you have not opened).
