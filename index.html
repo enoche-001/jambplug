@@ -22,11 +22,11 @@
   <button id="go" class="btn-login" type="submit"><span id="gol" class="inlsp">Login</span><span class="go" data-i="arrow"></span></button></form>
 </div></main></div>
 <script type="module">
-import { auth, db, configured, APP_NAME, toast, sendWelcome, GOOGLE, SPINNER } from "./app.js";
+import { auth, db, configured, APP_NAME, toast, GOOGLE, SPINNER } from "./app.js";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, updateProfile, onAuthStateChanged, sendPasswordResetEmail, setPersistence, browserLocalPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
-let mode = "in";
+let mode = "in", busy = false;
 document.title = APP_NAME; $("google").innerHTML = GOOGLE + "<span>Continue with Google</span>";
 if (!configured) $("cfgwarn").classList.remove("hide");
 const errs = {};
@@ -43,10 +43,13 @@ $("tIn").onclick=()=>setMode("in"); $("tUp").onclick=()=>setMode("up");
 if (new URLSearchParams(location.search).get("mode") === "signup") setMode("up");
 const keep = () => setPersistence(auth, $("rem").checked ? browserLocalPersistence : browserSessionPersistence).catch(() => {});
 
+// Creates the student's profile once. Email sign-ups must verify a code first (needsVerify); everyone gets one welcome email (welcomePending),
+// which home.html sends after verification and marks as done, so it can never be lost to a page redirect.
 async function ensureProfile(user, name) {
   const ref = doc(db, "users", user.uid);
   if ((await getDoc(ref)).exists()) return false;
-  await setDoc(ref, { name: name || user.displayName || "", email: user.email, photoURL: user.photoURL || "", track: null, classId: null, totalExams: 0, sumPct: 0, streak: 0, bestStreak: 0, lastDay: "", badges: [], createdAt: serverTimestamp() });
+  const viaEmail = user.providerData.some((p) => p.providerId === "password");
+  await setDoc(ref, { name: name || user.displayName || "", email: user.email, photoURL: user.photoURL || "", track: null, classId: null, totalExams: 0, sumPct: 0, streak: 0, bestStreak: 0, lastDay: "", badges: [], needsVerify: viaEmail, welcomePending: true, createdAt: serverTimestamp() });
   return true;
 }
 const nice = (e) => ({ "auth/invalid-credential":"Wrong email or password","auth/email-already-in-use":"That email already has an account","auth/weak-password":"Password must be at least 6 characters","auth/invalid-email":"That email doesn't look right","auth/popup-closed-by-user":"Google sign-in was closed","auth/unauthorized-domain":"Add this site in Firebase > Authentication > Authorized domains" }[e.code] || e.message);
@@ -62,21 +65,25 @@ $("frm").onsubmit = async (ev) => {
   const label = $("gol").textContent; $("go").disabled = true; $("gol").innerHTML = SPINNER + "Please wait..."; await keep();
   try {
     if (mode==="up") {
+      busy = true;
       const c = await createUserWithEmailAndPassword(auth, email, pw);
       await updateProfile(c.user, { displayName: name });
-      await ensureProfile(c.user, name); sendWelcome(c.user);
+      await ensureProfile(c.user, name);
+      try { localStorage.setItem("jp_in", "1"); } catch (e) {}
+      location.replace("verify.html");
     } else { await signInWithEmailAndPassword(auth, email, pw); }
-  } catch (e) { toast(nice(e), true); $("go").disabled = false; $("gol").textContent = label; }
+  } catch (e) { busy = false; toast(nice(e), true); $("go").disabled = false; $("gol").textContent = label; }
 };
 $("google").onclick = async () => {
   if (!configured) return toast("Finish firebase-config.js first", true);
   await keep();
-  try { const c = await signInWithPopup(auth, new GoogleAuthProvider()); if (await ensureProfile(c.user)) sendWelcome(c.user); }
-  catch (e) { toast(nice(e), true); }
+  busy = true;
+  try { const c = await signInWithPopup(auth, new GoogleAuthProvider()); await ensureProfile(c.user); location.replace("home.html"); }
+  catch (e) { busy = false; toast(nice(e), true); }
 };
 $("forgot").onclick = async (e) => { e.preventDefault(); const em=$("email").value.trim();
   if(!em) return toast("Type your email first", true);
   try{ await sendPasswordResetEmail(auth, em); toast("Reset link sent"); }catch(x){ toast(nice(x), true); } };
-onAuthStateChanged(auth, (u) => { if (u) { try { localStorage.setItem("jp_in", "1"); } catch (e) {} location.replace("home.html"); } else { try { localStorage.removeItem("jp_in"); } catch (e) {} $("lw").style.visibility = "visible"; } });
+onAuthStateChanged(auth, (u) => { if (u && busy) return; if (u) { try { localStorage.setItem("jp_in", "1"); } catch (e) {} location.replace("home.html"); } else { try { localStorage.removeItem("jp_in"); } catch (e) {} $("lw").style.visibility = "visible"; } });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script></body></html>

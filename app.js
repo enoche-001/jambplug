@@ -57,13 +57,20 @@ export const alertBox = (o) => dialog({ ...o, single: true });
 export const SPINNER = '<svg class="spin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="42 60" stroke-linecap="round"/></svg>';
 export const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-// Asks the server to email a welcome message. Never blocks sign-up if it fails.
-export async function sendWelcome(user) {
+// Calls one of the email endpoints on Vercel as the signed-in user. Returns { ok, status, ...json }.
+export async function callApi(path, user, body) {
   try {
     const token = await user.getIdToken();
-    const r = await fetch(API_URL + "/api/welcome", { method: "POST", headers: { Authorization: "Bearer " + token } });
-    if (!r.ok) console.warn("welcome email failed:", r.status, await r.text().catch(() => ""));
-  } catch (e) { console.warn("welcome email skipped", e); }
+    const r = await fetch(API_URL + path, { method: "POST", keepalive: true, headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+    const j = await r.json().catch(() => ({}));
+    return { ...j, ok: r.ok && j.ok !== false, status: r.status };
+  } catch (e) { return { ok: false, status: 0, message: "Could not reach the server. Check your connection." }; }
+}
+// Asks the server to email a welcome message. Resolves true only when the server really sent it.
+export async function sendWelcome(user) {
+  const r = await callApi("/api/welcome", user);
+  if (!r.ok) console.warn("welcome email failed:", r.status, r.message || "");
+  return r.ok;
 }
 
 /* ---------- shared UI + data helpers ---------- */

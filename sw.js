@@ -1,7 +1,7 @@
 // Opens fast, but always prefers the newest files so pages and styles never get out of step.
 // Network first (3.5 s), then the saved copy. Raise V to drop every phone's old copy.
-const V = "jp-v32";
-const FILES = ["./", "index.html", "home.html", "exam.html", "portal.css", "theme.js", "app.js", "richtext.js", "chat.js", "emoji.js", "engage.js", "challenges.js", "comp.js", "study.js", "update.js", "share.js", "firebase-config.js", "manifest.webmanifest", "icon-192.png", "icon-maskable-512.png"];
+const V = "jp-v33";
+const FILES = ["./", "index.html", "verify.html", "home.html", "exam.html", "portal.css", "theme.js", "app.js", "richtext.js", "chat.js", "emoji.js", "engage.js", "challenges.js", "comp.js", "study.js", "update.js", "share.js", "firebase-config.js", "manifest.webmanifest", "icon-192.png", "icon-maskable-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(FILES).catch(() => {})).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== V).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", (e) => {

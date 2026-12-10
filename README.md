@@ -1,3 +1,9 @@
+# JambPlug v27: welcome email fixed, email verification code
+**Why the welcome email never arrived:** the app asked for it *while the page was already moving to home.html*, so the request was cancelled (and for Google sign-in, home.html created the profile first, so the welcome was skipped entirely). Now every new profile is marked `welcomePending`, and home.html sends the welcome and only marks it done when the server confirms it sent. It retries on the next open until it works.
+**Email sign-ups now verify a 6-digit code:** after *Create account* the student lands on `verify.html`, gets a code by Gmail (valid 10 min, resend after 30 s), and cannot reach the app until it matches. Google sign-ups skip this. Existing students are untouched (only new profiles carry `needsVerify`). The welcome email is sent after verification.
+New files: `verify.html`, `api/_mail.js`, `api/send-code.js`, `api/verify-code.js`. Changed: `api/welcome.js`, `app.js`, `index.html`, `home.html`, `sw.js` (cache `jp-v33`). No Firestore rules change, no new env vars (optional `CODE_SECRET`, any long random text, signs the codes).
+**Test after deploy:** open `https://jambplug.vercel.app/api/welcome?check=1`. You want `gmailLogin: "ok"` and the three `...Set` values `true`. If `gmailLogin` shows an error it tells you what is wrong with the Gmail login.
+
 # JambPlug v26: Google on top, tidy profile, results with a review dropdown
 No rules change. Cache `jp-v31`. Files changed: `index.html`, `home.html`, `exam.html`, `app.js`, `portal.css`, `sw.js`.
 - **Login:** *Continue with Google* is now a full-width button right under the Sign in / Create account tabs, above the email form.

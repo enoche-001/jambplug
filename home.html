@@ -40,7 +40,7 @@
 <div id="modal" class="modal sheetm hide"><div class="mbox" id="mbox"></div></div>
 
 <script type="module">
-import { auth, db, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses, askSignOut, fmtMarks, examFits, hit, searchBar, reviewHTML, wireReview, firstName, shownName, fold, rich, dirAttr, isMathSubject } from "./app.js";
+import { auth, db, sendWelcome, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses, askSignOut, fmtMarks, examFits, hit, searchBar, reviewHTML, wireReview, firstName, shownName, fold, rich, dirAttr, isMathSubject } from "./app.js";
 import { watchEmoji } from "./emoji.js";
 import { watchUpdates } from "./update.js";
 import { compInfo, compCardHTML, scoreboardHTML, compOver, ranked, leftText } from "./comp.js";
@@ -66,9 +66,12 @@ onAuthStateChanged(auth, async (u) => {
   try { localStorage.setItem("jp_in", "1"); } catch (e) {}
   user = u; const ref = doc(db, "users", u.uid); let s;
   try { s = await getDoc(ref);
-    if (!s.exists()) { await setDoc(ref, { name: u.displayName || "", email: u.email, photoURL: u.photoURL || "", track: null, classId: null, totalExams: 0, sumPct: 0, streak: 0, bestStreak: 0, lastDay: "", badges: [], createdAt: serverTimestamp() }); s = await getDoc(ref); }
+    if (!s.exists()) { await setDoc(ref, { name: u.displayName || "", email: u.email, photoURL: u.photoURL || "", track: null, classId: null, totalExams: 0, sumPct: 0, streak: 0, bestStreak: 0, lastDay: "", badges: [], needsVerify: u.providerData.some((p) => p.providerId === "password"), welcomePending: true, createdAt: serverTimestamp() }); s = await getDoc(ref); }
   } catch (e) { ready(); return alertBox({ title: "Could not load your account", message: e.message, confirmText: "Retry" }).then(() => location.reload()); }
-  me = s.data(); next();
+  me = s.data();
+  if (me.needsVerify === true) return location.replace("verify.html");   // email sign-ups must enter their emailed code first
+  if (me.welcomePending === true) sendWelcome(u).then((ok) => { if (ok) updateDoc(ref, { welcomePending: false }).catch(() => {}); });   // one welcome email, retried until it really sends
+  next();
 });
 function next() { if (!me.username) showUsername(); else if (!me.classId) showClassPick(); else { $("setup").classList.add("hide"); if (goNext()) return; startShell(); } }
 function goNext() { let n = null; try { n = localStorage.getItem("jp_next"); localStorage.removeItem("jp_next"); } catch (e) {} if (n && /^exam\.html\?ch=[a-z0-9]{6,20}$/.test(n)) { location.replace(n); return true; } return false; }

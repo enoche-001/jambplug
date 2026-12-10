@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0f5fe"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="theme.js"></script>
+<title>Verify your email</title><link rel="stylesheet" href="portal.css"></head><body>
+<div class="auth" id="lw" style="visibility:hidden">
+<aside class="auth-side"><div class="brand"><span class="m" data-logo></span>JambPlug</div>
+  <div><h2>One quick step</h2><ul><li><span data-i="mail"></span>We emailed you a 6-digit code</li><li><span data-i="lock"></span>It keeps your account safe</li></ul></div><small></small></aside>
+<main class="auth-main"><div class="auth-deco"><span class="d1"></span><span class="d2"></span><span class="d3"></span><span class="d4"></span></div><button class="tbtn auth-theme" data-theme-toggle></button>
+<div class="auth-card">
+  <div class="auth-logo" data-logo></div>
+  <h1>Verify your email</h1><div class="sub" id="sub">Sending your code…</div>
+  <form id="frm" novalidate>
+    <div class="field" id="f_code"><span data-i="lock"></span><input id="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code" aria-label="6-digit code"></div><div class="ferr" id="e_code" role="alert"></div>
+    <button id="go" class="btn-login" type="submit"><span id="gol" class="inlsp">Verify</span><span class="go" data-i="arrow"></span></button>
+  </form>
+  <div class="auth-row" style="margin-top:14px;justify-content:space-between"><a href="#" id="resend">Resend code</a><a href="#" id="out">Use a different account</a></div>
+</div></main></div>
+<script type="module">
+import { auth, db, APP_NAME, toast, callApi, SPINNER } from "./app.js";
+import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+const $ = (i) => document.getElementById(i);
+document.title = "Verify your email · " + APP_NAME;
+let user, token = "", cool = 0, timer;
+const err = (m) => { $("e_code").textContent = m || ""; $("e_code").classList.toggle("on", !!m); $("f_code").classList.toggle("bad", !!m); };
+$("code").addEventListener("input", () => { $("code").value = $("code").value.replace(/\D/g, "").slice(0, 6); err(""); });
+const key = () => "jp_vc_" + user.uid;
+function tick() { clearInterval(timer); const r = $("resend");
+  const draw = () => { const left = Math.ceil((cool - Date.now()) / 1000); if (left > 0) { r.textContent = "Resend code in " + left + "s"; r.style.pointerEvents = "none"; r.style.opacity = ".6"; } else { r.textContent = "Resend code"; r.style.pointerEvents = ""; r.style.opacity = ""; clearInterval(timer); } };
+  draw(); timer = setInterval(draw, 1000); }
+async function send(manual) {
+  cool = Date.now() + 30000; tick();
+  const r = await callApi("/api/send-code", user);
+  if (r.ok) { token = r.token; try { sessionStorage.setItem(key(), JSON.stringify({ token, at: Date.now() })); } catch (e) {}
+    $("sub").textContent = "We sent a 6-digit code to " + user.email + ". It expires in 10 minutes."; if (manual) toast("New code sent"); }
+  else { $("sub").textContent = "We could not send the code to " + user.email + "."; if (r.status === 429) { toast(r.message, true); } else { err(r.message || "Could not send the code. Tap Resend code."); cool = Date.now() + 5000; tick(); } }
+}
+$("resend").onclick = (e) => { e.preventDefault(); send(true); };
+$("out").onclick = async (e) => { e.preventDefault(); try { localStorage.removeItem("jp_in"); } catch (x) {} await signOut(auth); location.replace("index.html"); };
+$("frm").onsubmit = async (ev) => {
+  ev.preventDefault(); if ($("go").disabled) return;
+  const code = $("code").value; if (code.length !== 6) return err("Enter the 6-digit code from your email");
+  if (!token) return err("No code was sent yet. Tap Resend code.");
+  $("go").disabled = true; $("gol").innerHTML = SPINNER + "Checking...";
+  const r = await callApi("/api/verify-code", user, { code, token });
+  if (r.ok) {
+    try { await updateDoc(doc(db, "users", user.uid), { needsVerify: false }); try { sessionStorage.removeItem(key()); } catch (e) {} location.replace("home.html"); return; }
+    catch (e) { err("Verified, but could not save it: " + e.message); }
+  } else err(r.message || "Could not check the code.");
+  $("go").disabled = false; $("gol").textContent = "Verify";
+};
+onAuthStateChanged(auth, async (u) => {
+  if (!u) { try { localStorage.removeItem("jp_in"); } catch (e) {} return location.replace("index.html"); }
+  user = u;
+  try { const s = await getDoc(doc(db, "users", u.uid)); if (s.exists() && s.data().needsVerify !== true) return location.replace("home.html"); } catch (e) {}
+  $("lw").style.visibility = "visible";
+  let saved = null; try { saved = JSON.parse(sessionStorage.getItem(key()) || "null"); } catch (e) {}
+  if (saved && Date.now() - saved.at < 9 * 60 * 1000) { token = saved.token; cool = saved.at + 30000; tick(); $("sub").textContent = "We sent a 6-digit code to " + u.email + ". It expires in 10 minutes."; }
+  else send(false);
+});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script></body></html>
