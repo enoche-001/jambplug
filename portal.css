@@ -598,3 +598,76 @@ html.low .topbar,html.low .bnav,html.low .toast,html.low .rxpick,html.low .panel
 html.low .panel,html.low .comp,html.low .mockcard,html.low .btn.gold,html.low .streak-pill{box-shadow:none}
 html.low .confetti,html.low .auth-deco,html.low .hero::before,html.low .mockcard::after{display:none}
 html.low .live i{animation:none}
+
+/* ===== v24: calm look, tidy Home, collapsible competition ===== */
+:root{--gap:14px;--soft:#4f7be8}
+:root[data-theme=dark]{--soft:#5f86e8}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+/* one calm blue family: no purple, orange or red blocks */
+.main{background:radial-gradient(520px 320px at 100% 0,color-mix(in srgb,var(--btn) 9%,transparent),transparent 70%)}
+.hero,:root[data-theme=dark] .hero{background:linear-gradient(145deg,#2f5fd0 0%,#3c6fe0 100%);box-shadow:0 10px 26px color-mix(in srgb,#2f5fd0 22%,transparent)}
+:root[data-theme=dark] .hero{background:linear-gradient(145deg,#243f85 0%,#2d52a8 100%);box-shadow:none}
+.hero::before{background:rgba(255,255,255,.07)}.hero::after{background:rgba(255,255,255,.05)}
+.btn.gold{background:var(--btn);color:#fff;box-shadow:none;font-weight:700}.btn.gold:hover{background:var(--btn-h)}
+.streak-pill svg{filter:none;color:#ffd08a;fill:rgba(255,208,138,.35)}
+.streak-pill{box-shadow:none}
+.item.gold,.cnote{background:var(--s2);border-color:var(--border)}
+.cnote svg{color:var(--primary)}
+.live{color:var(--ok)}.live i{background:var(--ok);animation-name:livep2}
+@keyframes livep2{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 50%,transparent)}100%{box-shadow:0 0 0 7px transparent}}
+.risk{background:var(--s2);border-color:var(--border)}.risk-ic{background:var(--primary-l);color:var(--primary)}
+.panel{box-shadow:none;border-radius:18px;padding:16px 18px}
+/* spacing rhythm */
+.content{padding:18px clamp(14px,4vw,24px) 120px}
+.section>*,.section>#dashBody>*{margin-bottom:var(--gap)}
+.section>*:last-child,#dashBody>*:last-child{margin-bottom:0}
+.hero,.panel,.banner,.risk,.comp,.cstrip{margin-bottom:var(--gap)}
+.panel-h{margin-bottom:12px}
+/* Home tabs */
+.dtabs{margin-bottom:var(--gap)}
+.seg3 button{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;position:relative;padding:10px 6px;font-size:.84rem}
+.dtabs .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--primary);margin-left:6px;vertical-align:middle}
+.dtabs button.on .dot{background:#fff}
+/* hero: initials avatar + calmer tiles */
+.hero-id{display:flex;align-items:center;gap:12px;min-width:0;flex:1}
+.hero-av{flex:none;width:46px;height:46px;border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:1rem;letter-spacing:.02em;color:#fff;background:rgba(255,255,255,.18);border:1.5px solid rgba(255,255,255,.4)}
+.hero-top{flex-wrap:wrap;align-items:center}
+.hero h2{font-size:clamp(1.1rem,5.2vw,1.35rem);line-height:1.2;overflow-wrap:anywhere}
+.hero p{font-size:.82rem;overflow-wrap:anywhere}
+.hstats{gap:8px!important}
+.hstats>.ht{padding:10px 4px 9px!important;border-radius:16px!important;background:rgba(255,255,255,.12);box-shadow:none}
+.hstats .ht b{font-size:clamp(1rem,5vw,1.2rem)!important}
+.hstats .ht small{white-space:normal!important;line-height:1.25;font-size:clamp(.64rem,2.8vw,.72rem)!important}
+.ht-ic{width:28px;height:28px}
+/* collapsible competition strip */
+.cstrip{border:1px solid var(--border);border-radius:18px;background:var(--surface);overflow:hidden}
+.cs-h{width:100%;display:flex;align-items:center;gap:12px;padding:12px 14px;background:none;border:0;color:var(--text);font:inherit;text-align:left;cursor:pointer;min-height:56px}
+.cs-ic{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--primary-l);color:var(--primary)}.cs-ic svg{width:18px;height:18px}
+.cs-t{flex:1;min-width:0}.cs-t b{display:block;font-size:.92rem;font-weight:700;line-height:1.25}
+.cs-t small{display:block;color:var(--muted);font-size:.76rem;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-more{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:.78rem;font-weight:700;color:var(--primary)}
+.cs-chev{display:grid;transition:transform .2s}.cs-chev svg{width:16px;height:16px}.cstrip.open .cs-chev{transform:rotate(180deg)}
+.cs-b{display:none;padding:0 12px 12px}.cstrip.open .cs-b{display:block}
+.cs-b .comp{margin:8px 0 0}.cs-b .comp:first-child{margin-top:0}
+.cstrip.ended .cs-ic{background:var(--s2);color:var(--muted)}
+@media(max-width:340px){.cs-more{font-size:0}.cs-more .cs-chev{font-size:1rem}}
+/* competition card: quiet surface */
+.comp{background:var(--s2);border:1px solid var(--border);box-shadow:none;border-radius:16px}
+.comp.ended{background:var(--s2)}
+.comp-tag,.comp-m svg{color:var(--primary)}
+.comp-me{background:var(--ok-bg)}
+/* banner as a tidy tappable row */
+.banner{width:100%;text-align:left;font:inherit;color:var(--text);cursor:pointer;border-radius:16px}
+/* menu: clean rows, group labels */
+.nav-label{margin:18px 0 6px;letter-spacing:.14em}
+.nav-item{padding:11px 12px;font-size:.88rem}
+.nav-item.active{box-shadow:inset 3px 0 0 var(--primary)}
+.hamburger{flex:none}
+.topbar-l p{font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar{padding-left:clamp(12px,4vw,24px);padding-right:clamp(12px,4vw,24px)}
+/* flexible text for big fonts / small screens */
+.btn,button{overflow-wrap:anywhere}
+.btn{min-height:42px}
+.content h3{overflow-wrap:anywhere}
+@media(max-width:360px){.hero{padding:18px}.panel{padding:14px}.hstats{gap:6px!important}}
+html.low .hero{box-shadow:none}

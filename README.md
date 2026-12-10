@@ -1,3 +1,10 @@
+# JambPlug v24: tidy Home, calm colours, new menu names
+No rules change. Cache `jp-v29`. Files changed: `home.html`, `portal.css`, `sw.js`.
+- **Home is now three small tabs:** *Overview* (hero card with your initials, streak, level, rank/average/exams, competition strip, newest notice, recent results), *Practice* (today's challenges, Quick 10, saved questions) and *Notices*.
+- **Competition is collapsed:** Home shows one slim row, "Competition ongoing" with the subject and time left and a **Details** button. Tap it to open the full card (count of people, closing time, Write now, Live scoreboard). After it ends the row says "Competition ended".
+- **New menu and page names:** Home Base, Exam Hall, Saved Vault, Challenge Arena, Class Lounge, Top Ranks, Hall of Fame, Score History, Notice Board, My Profile, Preferences. Each page title has a short line under it.
+- **Calmer colours:** one blue family. The purple hero, orange gold buttons and the red live dot are gone (Live is a soft green). Even spacing between cards, and text that wraps instead of overflowing at large font sizes.
+
 # JambPlug v23: saved questions, report, friend challenges, hall of fame, low-data mode
 **Publish `firestore.rules` again** (new rules for `users/{uid}/saved`, `reports`, `challenges`), then upload everything (new file: `study.js`). Cache `jp-v28`. Without the new rules, Save, Report and Challenge show an error and nothing else breaks.
 - **My saved:** every question in the answer review (after an exam, and *Review answers* in My results) has **Save** and **Report** buttons. Saved questions are in the menu under **My saved** (also on Profile, and a card on Home once you have some). Filter by subject, then **Practise** (up to 20 at a time, counts like Quick 10). Up to 200 per student. The same question saved twice is kept once.
