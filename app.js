@@ -139,7 +139,11 @@ const P = {
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M7.5 8a2.5 2.5 0 1 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.500 2.500 0 1 1 0 5"/>',
   zap: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
-  keyboard: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'
+  keyboard: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+  bookmark: '<path d="M6 3h12v18l-6-4-6 4z"/>',
+  flag: '<path d="M5 21V4M5 4h12l-2.500 4 2.500 4H5"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>',
+  signal: '<path d="M4 20h.01M9 20v-5M14 20v-10M19 20V4"/>'
 };
 /* ---- back button: overlays (modal, sidebar) close first, then pages step back through history ---- */
 const layers = []; let dropped = false;
@@ -161,7 +165,7 @@ export const GOOGLE = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#
 const BADGE_DEF = { streak3: ["flame", "#4f9bf2"], streak7: ["bolt", "#2f6bed"], streak14: ["sparkle", "#5b5fe0"], streak30: ["moon", "#8a5be0"], streak60: ["gem", "#0f9aa8"], streak100: ["rocket", "#14a06c"],
   streak180: ["shield", "#d9971a"], streak365: ["crown", "#e5742a"], streak500: ["columns", "#d9485f"], streak730: ["award", "#b07a12"],
   first_exam: ["target", "#2f6bed"], veteran: ["award", "#5b5fe0"], score70: ["star", "#0f9aa8"], score90: ["star", "#d9971a"], perfect: ["checkc", "#14a06c"],
-  daily_hero: ["target", "#e5742a"], weekly_warrior: ["shield", "#5b5fe0"], level5: ["bolt", "#14a06c"], level10: ["crown", "#d9971a"] };
+  daily_hero: ["target", "#e5742a"], weekly_warrior: ["shield", "#5b5fe0"], level5: ["bolt", "#14a06c"], level10: ["crown", "#d9971a"], comp_winner: ["trophy", "#d9971a"] };
 export function badgeSVG(key, cls = "") {
   const d = BADGE_DEF[key] || ["star", "#2f6bed"], num = key.startsWith("streak") ? key.slice(6) : "", p = P[d[0]];
   const glyph = num ? `<g transform="translate(20 13)" fill="${d[0] === "bolt" || d[0] === "sparkle" || d[0] === "crown" ? "var(--bc)" : "none"}" fill-opacity=".25" stroke="var(--bc)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</g><text x="32" y="53" text-anchor="middle" font-family="DM Sans,sans-serif" font-weight="800" font-size="${num.length > 2 ? 10 : 12}" fill="var(--bc)">${num}</text>`
@@ -174,7 +178,7 @@ export function rankSVG(i) {
 }
 export const STREAK_TIERS = [[3, "flame", "3 days", "streak3"], [7, "bolt", "1 week", "streak7"], [14, "sparkle", "2 weeks", "streak14"], [30, "moon", "1 month", "streak30"], [60, "gem", "2 months", "streak60"],
   [100, "rocket", "100 days", "streak100"], [180, "shield", "6 months", "streak180"], [365, "crown", "1 year", "streak365"], [500, "columns", "500 days", "streak500"], [730, "award", "2 years", "streak730"]];
-export const ACH_BADGES = { first_exam: ["target", "First exam"], veteran: ["award", "10 exams"], score70: ["star", "Scored 70%+"], score90: ["star", "Scored 90%+"], perfect: ["checkc", "Perfect score"], daily_hero: ["target", "Daily hero"], weekly_warrior: ["shield", "Weekly warrior"], level5: ["bolt", "Level 5"], level10: ["crown", "Level 10"] };
+export const ACH_BADGES = { first_exam: ["target", "First exam"], veteran: ["award", "10 exams"], score70: ["star", "Scored 70%+"], score90: ["star", "Scored 90%+"], perfect: ["checkc", "Perfect score"], daily_hero: ["target", "Daily hero"], weekly_warrior: ["shield", "Weekly warrior"], level5: ["bolt", "Level 5"], level10: ["crown", "Level 10"], comp_winner: ["trophy", "Competition winner"] };
 export const BADGES = { ...ACH_BADGES, ...Object.fromEntries(STREAK_TIERS.map((t) => [t[3], [t[1], t[2] + " streak"]])) };
 
 /* ---- theme + static icon hydration ---- */
@@ -209,7 +213,7 @@ export const firstName = (u) => String((u && u.name) || "").trim().split(/\s+/)[
 export const shownName = (u) => String((u && u.name) || "").trim() || (u && u.username ? "@" + u.username : "Student");
 export const initials = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase() || "?";
 export const fmtDate = (ts) => (ts && ts.toDate ? ts.toDate().toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
-export const avatar = (url, name, cls = "av") => { const i = esc(initials(name)).replace(/[^\w?]/g, ""); return url ? `<img class="${cls}" src="${esc(url)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=&quot;${cls}&quot;>${i}</span>'">` : `<span class="${cls}">${esc(initials(name))}</span>`; };
+export const avatar = (url, name, cls = "av") => { const i = esc(initials(name)).replace(/[^\w?]/g, ""); return url && !document.documentElement.classList.contains("low") ? `<img class="${cls}" src="${esc(url)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=&quot;${cls}&quot;>${i}</span>'">` : `<span class="${cls}">${esc(initials(name))}</span>`; };
 
 export function buildNav(el, items, onPick) {
   el.innerHTML = items.map((i) => i.label ? `<div class="nav-label">${i.label}</div>` : `<div class="nav-item" data-k="${i.k}">${ICON[i.icon]}<span>${i.t}</span></div>`).join("");
@@ -334,12 +338,13 @@ export const hit = (q, ...fields) => { const t = String(q || "").trim().toLowerC
 export const searchBar = (id, placeholder, value, filters = []) => `<div class="sbar"><div class="sbox"><span class="si">${ic("search")}</span><input id="${id}" type="search" placeholder="${esc(placeholder)}" value="${esc(value || "")}" autocomplete="off" enterkeyhint="search" aria-label="${esc(placeholder)}"></div>${filters.map((f) => `<select id="${f.id}" aria-label="Filter">${f.options.map(([v, l]) => `<option value="${esc(v)}" ${String(f.value || "") === String(v) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`).join("")}</div>`;
 
 /* ---------- answer review: clean cards, "See explanation" dropdown, All / Wrong / Skipped filter ---------- */
-export function reviewHTML(answers) {
+export function reviewHTML(answers, opts = {}) {
   const list = answers || [], L = (k) => String(k || "").toUpperCase(), wrong = list.filter((a) => a.a && a.a !== a.c).length, skipped = list.filter((a) => !a.a).length;
   const item = (a, n) => { const right = a.a === a.c, state = !a.a ? "skip" : right ? "ok" : "no";
     return `<div class="rv ${state}"><div class="rv-h"><span class="rv-n">${n + 1}</span><div class="rv-q"${dirAttr(a.t)}>${rich(a.t, { math: (a.m || isMathSubject(a.s)) })}${a.s ? ` <span class="tag gray">${esc(a.s)}</span>` : ""}</div><span class="rv-st">${state === "ok" ? "Correct" : state === "no" ? "Wrong" : "Skipped"}</span></div>
       <div class="rv-a"><div class="rv-ans ${state === "ok" ? "ok" : state === "no" ? "no" : "mute"}"><small>Your answer</small><b${a.a ? dirAttr((a.o || {})[a.a]) : ""}>${a.a ? L(a.a) + ". " + rich((a.o || {})[a.a], { math: (a.m || isMathSubject(a.s)) }) : "Not answered"}</b></div>${right ? "" : `<div class="rv-ans ok"><small>Correct answer</small><b${dirAttr((a.o || {})[a.c])}>${L(a.c)}. ${rich((a.o || {})[a.c], { math: (a.m || isMathSubject(a.s)) })}</b></div>`}</div>
-      ${a.e ? `<details class="rv-ex"><summary><span>${ic("bulb")}See explanation</span><i></i></summary><p${dirAttr(a.e)}>${rich(a.e, { math: (a.m || isMathSubject(a.s)) })}</p></details>` : ""}</div>`; };
+      ${a.e ? `<details class="rv-ex"><summary><span>${ic("bulb")}See explanation</span><i></i></summary><p${dirAttr(a.e)}>${rich(a.e, { math: (a.m || isMathSubject(a.s)) })}</p></details>` : ""}
+      ${opts.act ? `<div class="rv-act"><button type="button" class="rvb" data-sv="${n}">${ic("bookmark")}<span>Save</span></button><button type="button" class="rvb" data-rp="${n}">${ic("flag")}<span>Report</span></button></div>` : ""}</div>`; };
   return `<div class="rvwrap" data-f="all"><div class="tabs rvtabs"><button type="button" data-f="all" class="on">All ${list.length}</button><button type="button" data-f="no">Wrong ${wrong}</button><button type="button" data-f="skip">Skipped ${skipped}</button></div><div class="rvlist">${list.map(item).join("") || '<p class="empty">Nothing to review.</p>'}</div><p class="empty rvnone">Nothing here.</p></div>`;
 }
 export function wireReview(root) {

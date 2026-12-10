@@ -37,6 +37,39 @@ service cloud.firestore {
       allow update: if isAdmin() || (signedIn() && request.auth.uid == uid && usernameOk() && classOk());
     }
 
+    // Saved questions: each student keeps their own bookmarks.
+    match /users/{uid}/saved/{k} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.t is string && request.resource.data.t.size() <= 4000;
+    }
+
+    // "Report this question": a student can send one report per question; only the admin can read them.
+    match /reports/{rid} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && rid == request.resource.data.key + '_' + request.auth.uid
+        && request.resource.data.reason is string && request.resource.data.reason.size() <= 40
+        && request.resource.data.text is string && request.resource.data.text.size() <= 4000
+        && request.resource.data.get('note', '') is string && request.resource.data.get('note', '').size() <= 300;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Friend challenges: the questions of a Quick 10 are copied into one document; each player writes one score.
+    match /challenges/{cid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.qs is list && request.resource.data.qs.size() >= 1 && request.resource.data.qs.size() <= 30;
+      allow update: if false;
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      match /scores/{sid} {
+        allow read: if signedIn();
+        allow create: if signedIn() && sid == request.auth.uid && request.resource.data.uid == request.auth.uid
+          && request.resource.data.pct is number && request.resource.data.pct >= 0 && request.resource.data.pct <= 100;
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+    }
+
     match /classes/{cid} {
       allow read: if signedIn();
       allow create, update, delete: if isAdmin();

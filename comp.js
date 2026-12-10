@@ -2,6 +2,8 @@
    Every finished attempt writes one entry to compEntries/{examId}_{uid}; this file only draws them. */
 import { esc, ic, avatar } from "./app.js";
 export const compInfo = (e) => { const c = e && e.comp; if (!c || !c.on || !c.endsAt) return null; const now = Date.now(); return { end: c.endsAt, active: now < c.endsAt, recent: now < c.endsAt + 3 * 864e5 }; };
+/* true once nobody can enter any more (closing time + exam length + the 3 minutes the rules allow) */
+export const compOver = (e) => { const c = e && e.comp; return !!(c && c.on && c.endsAt && Date.now() > c.endsAt + (Number(e.duration) || 0) * 60000 + 180000); };
 export const ranked = (list) => [...(list || [])].sort((a, b) => (b.pct || 0) - (a.pct || 0) || (b.score || 0) - (a.score || 0) || (a.seconds || 0) - (b.seconds || 0));
 const t12 = (d) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 export function closesText(ms) {

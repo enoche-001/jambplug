@@ -12,5 +12,11 @@
   if (mq && mq.addEventListener) mq.addEventListener("change", function () { if (get() === "system") apply(); });
   window.JPTheme = { get: get, set: set, eff: function () { return eff(get()); }, toggle: function () { set(eff(get()) === "dark" ? "light" : "dark"); } };
   try { if ((window.matchMedia && matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone) root.classList.add("app"); } catch (e) {}
+  // Low-data mode: turned on by the student (Settings) or automatically when the phone says Data Saver is on or the connection is 2G.
+  var LK = "jp_low";
+  function lowOn() { try { var v = localStorage.getItem(LK); if (v === "1") return true; if (v === "0") return false; var c = navigator.connection; return !!(c && (c.saveData || /2g$/.test(c.effectiveType || ""))); } catch (e) { return false; } }
+  function lowAuto() { try { return localStorage.getItem(LK) === null && lowOn(); } catch (e) { return false; } }
+  if (lowOn()) root.classList.add("low");
+  window.JPLow = { on: lowOn, auto: lowAuto, set: function (v) { try { localStorage.setItem(LK, v ? "1" : "0"); } catch (e) {} root.classList.toggle("low", !!v); } };
   apply();
 })();

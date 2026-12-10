@@ -60,6 +60,6 @@ export function levelPanel(me) {
 
 export function quickPanel(subjects) {
   if (!subjects.length) return "";
-  return `<div class="panel q10"><div class="q10-t"><span class="sh-ic">${ic("zap")}</span><div class="grow"><b>Quick 10</b><small>10 questions, 10 minutes. The fastest way to keep your streak alive.</small></div></div>
+  return `<div class="panel q10"><div class="q10-t"><span class="sh-ic">${ic("zap")}</span><div class="grow"><b>Quick 10</b><small>10 questions, 10 minutes. Keeps your streak alive. Afterwards you can challenge a friend with the same questions.</small></div></div>
     <div class="q10-r"><select id="q10s" aria-label="Subject">${subjects.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("")}</select><button class="btn gold" id="q10go">Start</button><button class="btn ghost" id="q10any">Surprise me</button></div></div>`;
 }

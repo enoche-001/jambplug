@@ -2,6 +2,7 @@ const DATA = {"cats":[["smileys","😀","Smileys",["😀","😃","😄","😁","
 /* JambPlug emoji: our own picture set (Twemoji artwork) so every phone shows the same emoji, not its device default.
    Graphics: Twemoji, copyright Twitter, Inc. and other contributors, licensed CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
    Sprites: emoji-a.svg (smileys, people, hearts), emoji-b.svg (everything else), emoji-c.svg (skin tones). They load only when an emoji is shown. */
+const LOW = () => document.documentElement.classList.contains("low");
 const FILE = {}; DATA.A.forEach((i) => (FILE[i] = "emoji-a.svg")); DATA.B.forEach((i) => (FILE[i] = "emoji-b.svg")); DATA.C.forEach((i) => (FILE[i] = "emoji-c.svg"));
 export const CATS = DATA.cats.map(([k, icon, name, list]) => ({ k, icon, name, list }));
 export const QUICK = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
@@ -11,11 +12,11 @@ const RE = /(\p{Regional_Indicator}{2})|([#*0-9]\uFE0F?\u20E3)|(\p{Extended_Pict
 const HAS = new RegExp(RE.source, "u");
 export function idOf(s) { const c = [...String(s)].map((x) => x.codePointAt(0).toString(16)); return (c.includes("200d") ? c : c.filter((x) => x !== "fe0f")).join("-"); }
 /* one emoji as a small picture, or null when we have no artwork for it (the phone's own emoji is then left alone) */
-export function emojiSVG(ch) { const id = idOf(ch), f = FILE[id]; return f ? `<svg class="emo" role="img" aria-label="${ch}"><use href="${f}#e${id}"/></svg>` : null; }
+export function emojiSVG(ch) { if (LOW()) return null; const id = idOf(ch), f = FILE[id]; return f ? `<svg class="emo" role="img" aria-label="${ch}"><use href="${f}#e${id}"/></svg>` : null; }
 /* text that is already HTML-escaped -> same text with emoji pictures */
 export function emojify(html) { return String(html == null ? "" : html).replace(RE, (m) => emojiSVG(m) || m); }
 /* how many emoji when a message is ONLY 1 to 3 emoji (shown big, like WhatsApp); otherwise 0 */
-export function emojiOnly(text) { const t = String(text || "").replace(/\s+/g, ""); if (!t) return 0; const m = t.match(RE); if (!m || m.join("") !== t || m.length > 3) return 0; return m.every((x) => FILE[idOf(x)]) ? m.length : 0; }
+export function emojiOnly(text) { if (LOW()) return 0; const t = String(text || "").replace(/\s+/g, ""); if (!t) return 0; const m = t.match(RE); if (!m || m.join("") !== t || m.length > 3) return 0; return m.every((x) => FILE[idOf(x)]) ? m.length : 0; }
 export const withTone = (ch, tone) => { if (!tone || !TONEABLE.has(idOf(ch))) return ch; return [...ch].filter((c) => c !== "\uFE0F").join("") + tone; };
 
 /* ---- turn emoji already on the page into pictures (and keep doing it for anything added later) ---- */
@@ -35,7 +36,7 @@ export function emojiRoot(root) {
 }
 let watching = false;
 export function watchEmoji(root = document.body) {
-  if (watching || !root) return; watching = true; let q = new Set(), t = 0;
+  if (watching || !root || LOW()) return; watching = true; let q = new Set(), t = 0;
   const run = () => { t = 0; const l = [...q]; q = new Set(); l.forEach((n) => { if (n.isConnected) emojiRoot(n); }); };
   new MutationObserver((ms) => { ms.forEach((m) => { if (m.type === "characterData") q.add(m.target); else m.addedNodes.forEach((n) => q.add(n)); }); if (!t) t = requestAnimationFrame(run); })
     .observe(root, { childList: true, subtree: true, characterData: true });
@@ -52,7 +53,7 @@ export function mountPicker(host, { onPick, onBack }) {
   function paint() {
     const rec = recentEmoji();
     host.innerHTML = `<div class="ep"><div class="ep-top"><div class="ep-tabs" role="tablist">${rec.length ? `<button type="button" class="on" data-t="recent" aria-label="Recent"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>` : ""}${CATS.map((c, i) => `<button type="button" data-t="${c.k}" class="${!rec.length && !i ? "on" : ""}" aria-label="${c.name}">${emojiSVG(c.icon) || c.icon}</button>`).join("")}</div>
-      <button type="button" class="ep-tone" aria-label="Skin tone" title="Skin tone">${emojiSVG(withTone("👍", TONES[tone]))}</button>${onBack ? `<button type="button" class="ep-bk" aria-label="Delete"><svg class="i" viewBox="0 0 24 24"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zM17 9l-5 6M12 9l5 6"/></svg></button>` : ""}</div>
+      <button type="button" class="ep-tone" aria-label="Skin tone" title="Skin tone">${emojiSVG(withTone("👍", TONES[tone])) || withTone("👍", TONES[tone])}</button>${onBack ? `<button type="button" class="ep-bk" aria-label="Delete"><svg class="i" viewBox="0 0 24 24"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zM17 9l-5 6M12 9l5 6"/></svg></button>` : ""}</div>
       <div class="ep-body">${rec.length ? `<div class="ep-h" data-s="recent">Recent</div><div class="ep-g">${rec.map(btn).join("")}</div>` : ""}${CATS.map((c) => `<div class="ep-h" data-s="${c.k}">${c.name}</div><div class="ep-g">${c.list.map((ch) => btn(withTone(ch, TONES[tone]))).join("")}</div>`).join("")}</div></div>`;
     const body = host.querySelector(".ep-body"), tabs = host.querySelectorAll(".ep-tabs button");
     tabs.forEach((b) => (b.onclick = () => { const h = body.querySelector(`[data-s="${b.dataset.t}"]`); if (h) body.scrollTo({ top: h.offsetTop - 2, behavior: "smooth" }); }));
