@@ -17,21 +17,8 @@ const SITE = 'https://jambplug.vercel.app';
 const MODELS = String(process.env.GEMINI_MODEL || 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite').split(',').map(x => x.trim().replace(/^models\//, '')).filter(Boolean);
 const MODEL = MODELS[0];
 
-function allowedOrigins() {
-  const list = [SITE];
-  String(process.env.ALLOWED_ORIGIN || '').split(/[\s,]+/).forEach(function (x) {
-    if (x && x !== '*') { try { var o = new URL(x).origin; if (list.indexOf(o) < 0) list.push(o); } catch (e) {} }
-  });
-  return list;
-}
-function setCors(req, res, headers) {
-  const list = allowedOrigins();
-  const o = req.headers.origin;
-  res.setHeader('Access-Control-Allow-Origin', o && list.includes(o) ? o : list[list.length - 1]);
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', headers);
-  res.setHeader('Vary', 'Origin');
-}
+const cors = require('./_cors');
+const setCors = (req, res, headers) => cors(req, res, headers);
 
 function uidFromToken(t) {
   try {
@@ -141,7 +128,7 @@ module.exports = async (req, res) => {
   if (!b.topic && !b.material) return res.status(400).json({ ok: false, message: 'Give a topic or upload teaching material.' });
 
   let text = '', lastErr = null, usedModel = '';
-  for (const model of MODELS) {
+  const runModels = async (list) => { for (const model of list) {
     let r, data = {};
     try {
       r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
@@ -167,6 +154,18 @@ module.exports = async (req, res) => {
       break;
     }
     text = cand.content.parts.map(p => p.text || '').join(''); usedModel = model; lastErr = null; break;
+  } };
+  await runModels(MODELS);
+  // If none of the configured model names exist (Google retires models), ask Google which models this key can use and try the newest "flash" ones.
+  if (lastErr && !usedModel && [400, 404].includes(lastErr.status)) {
+    try {
+      const lr = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+      const ld = await lr.json(), ver = (n) => (n.match(/\d+(?:\.\d+)?/) || ['0'])[0] * 1;
+      const found = (ld.models || []).filter(m => /flash/i.test(m.name) && !/image|tts|embed|live|audio|native|robotics|computer/i.test(m.name) && (m.supportedGenerationMethods || []).includes('generateContent'))
+        .map(m => m.name.replace(/^models\//, '')).filter(n => !MODELS.includes(n))
+        .sort((x, y) => ver(y) - ver(x) || (/lite/.test(x) ? 1 : 0) - (/lite/.test(y) ? 1 : 0)).slice(0, 3);
+      if (found.length) { lastErr = null; await runModels(found); }
+    } catch (e) { /* keep the first error */ }
   }
   if (lastErr) {
     if (lastErr.blocked || lastErr.status === 0) return res.status(502).json({ ok: false, message: lastErr.message });

@@ -3,14 +3,7 @@
 // Vercel env vars: GMAIL_USER, GMAIL_APP_PASSWORD, FIREBASE_API_KEY (the same apiKey as the website),
 //                  ALLOWED_ORIGIN (website address), and optional APP_NAME, PORTAL_URL.
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-function cors(req, res) {
-  const list = String(process.env.ALLOWED_ORIGIN || '').split(/[\s,]+/).map((x) => { try { return new URL(x).origin; } catch (e) { return ''; } }).filter(Boolean);
-  const o = req.headers.origin;
-  res.setHeader('Access-Control-Allow-Origin', o && list.includes(o) ? o : (list[0] || 'null'));
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
-  res.setHeader('Vary', 'Origin');
-}
+const cors = require('./_cors');
 module.exports = async (req, res) => {
   cors(req, res);
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -40,6 +33,7 @@ module.exports = async (req, res) => {
     });
     return res.status(200).json({ ok: true });
   } catch (e) {
+    console.error('welcome failed:', e);
     return res.status(500).json({ ok: false, message: String(e.message || e) });
   }
 };

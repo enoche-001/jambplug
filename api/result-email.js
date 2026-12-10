@@ -2,7 +2,10 @@
 // Body: { title, subject, score, total, pct, grade, remark, seconds }
 // Emails the result to the verified email of that signed-in student only.
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const cors = require('./_cors');
 module.exports = async (req, res) => {
+  cors(req, res);
+  if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method === 'GET') return res.status(200).json({ ok: true, service: 'result-email', gmailUserSet: !!process.env.GMAIL_USER, gmailAppPasswordSet: !!process.env.GMAIL_APP_PASSWORD, firebaseApiKeySet: !!process.env.FIREBASE_API_KEY });
   if (req.method !== 'POST') return res.status(405).json({ ok: false, message: 'Method not allowed' });
   try {
