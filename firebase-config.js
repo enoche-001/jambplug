@@ -8,5 +8,5 @@ export const firebaseConfig = {
   appId: "1:853828904896:web:19259a161256d94d1eca25"
 };
 export const APP_NAME = "JambPlug";   // shown on pages and in emails
-export const API_URL = "";            // empty = the server is in this same repo/site (leave as is)
+export const API_URL = "https://jambplug.vercel.app";   // your Vercel server (welcome email, result email, AI). Change this if your Vercel address is different.
 export const CLOUDINARY = { cloudName: "qycexiiv", uploadPreset: "jamb_plug" }; // profile pictures only

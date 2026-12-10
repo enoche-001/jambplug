@@ -81,6 +81,19 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Competition scoreboard: one entry per student per competition, written once, only while it is open.
+    match /compEntries/{eid} {
+      function ex(id) { return get(/databases/$(database)/documents/exams/$(id)).data; }
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && eid == request.resource.data.examId + '_' + request.auth.uid
+        && request.resource.data.pct is number && request.resource.data.pct >= 0 && request.resource.data.pct <= 100
+        && ex(request.resource.data.examId).get('comp', {}).get('on', false) == true
+        && request.time.toMillis() <= ex(request.resource.data.examId).comp.endsAt + ex(request.resource.data.examId).duration * 60000 + 180000;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
     match /leaderboard/{lbId} {
       allow read: if signedIn();
       allow create, update: if signedIn() && request.resource.data.uid == request.auth.uid
