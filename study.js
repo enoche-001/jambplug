@@ -109,8 +109,8 @@ export async function createChallenge({ user, me, exam, flat, pct, score, total,
   await b.commit(); return cid;
 }
 export async function shareChallenge(cid, { pct, subject }) {
-  const url = chLink(cid), text = pct == null ? `Take my JambPlug Quick 10${subject ? " (" + subject + ")" : ""}. Same 10 questions for everyone. Can you beat me?` : `I got ${pct}% on a JambPlug Quick 10${subject ? " (" + subject + ")" : ""}. Same 10 questions. Can you beat me?`;
-  try { if (navigator.share) { await navigator.share({ title: "JambPlug challenge", text, url }); return "shared"; } } catch (e) { if (e && e.name === "AbortError") return "cancel"; }
+  const url = chLink(cid), text = pct == null ? `Take my PrepHub Quick 10${subject ? " (" + subject + ")" : ""}. Same 10 questions for everyone. Can you beat me?` : `I got ${pct}% on a PrepHub Quick 10${subject ? " (" + subject + ")" : ""}. Same 10 questions. Can you beat me?`;
+  try { if (navigator.share) { await navigator.share({ title: "PrepHub challenge", text, url }); return "shared"; } } catch (e) { if (e && e.name === "AbortError") return "cancel"; }
   try { await navigator.clipboard.writeText(text + " " + url); } catch (e) {} return "copied";
 }
 export async function challengeScores(cid) { return (await getDocs(collection(db, "challenges", cid, "scores"))).docs.map((d) => d.data()); }

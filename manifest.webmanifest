@@ -1,7 +1,7 @@
 {
  "id": "./index.html",
- "name": "JambPlug",
- "short_name": "JambPlug",
+ "name": "PrepHub",
+ "short_name": "PrepHub",
  "description": "JAMB practice exams.",
  "start_url": "./index.html",
  "scope": "./",

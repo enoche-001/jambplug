@@ -6,7 +6,7 @@ export function drawCard(d) {
   const W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d"), F = "'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
   const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, "#2f6bed"); g.addColorStop(1, "#7b4fe0"); c.fillStyle = g; c.fillRect(0, 0, W, H);
   c.fillStyle = "rgba(255,255,255,.09)"; c.beginPath(); c.arc(W - 120, 160, 330, 0, 7); c.fill(); c.beginPath(); c.arc(60, H - 80, 280, 0, 7); c.fill();
-  c.textAlign = "center"; c.fillStyle = "#fff"; c.font = `800 60px ${F}`; c.fillText("JambPlug", W / 2, 130);
+  c.textAlign = "center"; c.fillStyle = "#fff"; c.font = `800 60px ${F}`; c.fillText("PrepHub", W / 2, 130);
   c.fillStyle = "rgba(255,255,255,.16)"; rr(c, 90, 200, W - 180, 820, 56); c.fill(); c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 3; c.stroke();
   c.fillStyle = "rgba(255,255,255,.85)"; c.font = `600 44px ${F}`; c.fillText(d.name ? d.name + " scored" : "I scored", W / 2, 290);
   c.fillStyle = "#fff"; c.font = `800 330px ${F}`; c.fillText(d.pct + "%", W / 2, 610);
@@ -20,8 +20,8 @@ export function drawCard(d) {
   return cv;
 }
 export async function shareResult(d) {
-  const cv = drawCard(d), blob = await new Promise((r) => cv.toBlob(r, "image/png")), text = `I scored ${d.pct}% on "${d.title}" on JambPlug. Can you beat me? ${d.url}`, file = new File([blob], "my-jambplug-score.png", { type: "image/png" });
-  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text, title: "My JambPlug score" }); return "shared"; } } catch (e) { if (e && e.name === "AbortError") return "cancel"; }
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "my-jambplug-score.png"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  const cv = drawCard(d), blob = await new Promise((r) => cv.toBlob(r, "image/png")), text = `I scored ${d.pct}% on "${d.title}" on PrepHub. Can you beat me? ${d.url}`, file = new File([blob], "my-prephub-score.png", { type: "image/png" });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text, title: "My PrepHub score" }); return "shared"; } } catch (e) { if (e && e.name === "AbortError") return "cancel"; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "my-prephub-score.png"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   try { await navigator.clipboard.writeText(text); } catch (e) {} return "saved";
 }

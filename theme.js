@@ -1,4 +1,4 @@
-/* JambPlug theme: light / dark / system. Load as a plain script in <head> so there is no flash. */
+/* PrepHub theme: light / dark / system. Load as a plain script in <head> so there is no flash. */
 (function () {
   var K = "jp_theme", root = document.documentElement, mq = window.matchMedia && matchMedia("(prefers-color-scheme: dark)");
   function get() { try { return localStorage.getItem(K) || "system"; } catch (e) { return "system"; } }

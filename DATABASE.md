@@ -1,4 +1,4 @@
-# JambPlug database map (Firestore)
+# PrepHub database map (Firestore)
 
 Rule of the app: **a student's profile is saved only when they finish sign-up** (username + class). Until then nothing about them is in Firestore.
 (Their login itself lives in *Authentication > Users*, which is separate from Firestore.)

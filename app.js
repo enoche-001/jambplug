@@ -216,7 +216,7 @@ export function hydrate(root = document) {
 }
 document.addEventListener("jp-theme", paintTheme);
 hydrate();
-export function appearanceHTML() { return '<div class="panel"><div class="panel-h"><h3>' + ic("sun") + 'Appearance</h3></div><p style="font-size:.84rem;margin-bottom:12px">Choose how JambPlug looks on this device. System follows your phone setting.</p><div class="seg" data-theme-seg></div></div>'; }
+export function appearanceHTML() { return '<div class="panel"><div class="panel-h"><h3>' + ic("sun") + 'Appearance</h3></div><p style="font-size:.84rem;margin-bottom:12px">Choose how PrepHub looks on this device. System follows your phone setting.</p><div class="seg" data-theme-seg></div></div>'; }
 export function earnBadges(have, { totalExams, pct, streak, level = 0, allDaily = false, weekly = false }) {
   const s = new Set(have); s.add("first_exam"); if (totalExams >= 10) s.add("veteran"); if (pct >= 70) s.add("score70"); if (pct >= 90) s.add("score90"); if (pct === 100) s.add("perfect");
   if (allDaily) s.add("daily_hero"); if (weekly) s.add("weekly_warrior"); if (level >= 5) s.add("level5"); if (level >= 10) s.add("level10");
@@ -300,7 +300,7 @@ export function installCardHTML() {
   const body = deferred ? `<button class="btn full" data-install>${ic("download")}Install app</button>`
     : isIOS() ? `<p style="font-size:.84rem">Tap <b>Share</b>, then <b>Add to Home Screen</b>.</p>`
     : `<p style="font-size:.84rem">Browser menu, then <b>Install app</b>.</p>`;
-  return `<div class="panel"><div class="panel-h"><h3>${ic("download")}Install JambPlug</h3></div>${body}</div>`;
+  return `<div class="panel"><div class="panel-h"><h3>${ic("download")}Install PrepHub</h3></div>${body}</div>`;
 }
 export function bindInstall(root = document) { root.querySelectorAll("[data-install]").forEach((b) => { b.onclick = async () => { await runInstall(); }; }); }
 

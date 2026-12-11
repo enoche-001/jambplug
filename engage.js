@@ -1,4 +1,4 @@
-/* JambPlug engagement: XP + levels, daily challenges, weekly goal, streak shields.
+/* PrepHub engagement: XP + levels, daily challenges, weekly goal, streak shields.
    Plain functions only (no Firebase), so exam.html applies them inside its transaction and home.html uses the same code to draw them. */
 export const WEEK_GOAL = 5;                 // practise on 5 of 7 days
 export const WEEKLY_XP = 100, ALL_DAILY_XP = 30, TIER_XP = 50, MAX_SHIELDS = 2;

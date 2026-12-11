@@ -453,7 +453,7 @@ function wireBulk() {
       else { const X = await loadXLSX(); L.step(1); const wb = X.read(buf, { type: "array", codepage: 65001 }); r = rowsToItems(X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "", blankrows: false, raw: false })); }
       L.done(); } catch (e) { L.fail(); throw e; }
     setPreview(r.items, "File", r.errors, r.notes); });
-  $("bktpl").onclick = safe(async () => { const L = loader("Preparing template"); try { await saveXLSX("jambplug-questions-template.xlsx", [["Questions", TEMPLATE]]); L.done(); } catch (e) { L.fail(); throw e; } });
+  $("bktpl").onclick = safe(async () => { const L = loader("Preparing template"); try { await saveXLSX("prephub-questions-template.xlsx", [["Questions", TEMPLATE]]); L.done(); } catch (e) { L.fail(); throw e; } });
 }
 
 /* ---------- students ---------- */

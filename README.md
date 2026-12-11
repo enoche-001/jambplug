@@ -1,8 +1,8 @@
-# JambPlug v30: the login is created only after the email code is confirmed
+# PrepHub v30: the login is created only after the email code is confirmed
 Email sign-up now goes: name + email + password > a 6-digit code is emailed (no account exists yet) > the student enters it > only then Firebase creates the login > username and class > the profile is saved to the database. Quit at any step before the code is confirmed and nothing is added to Authentication or Firestore. Google sign-up is unchanged. `api/send-code.js` and `api/verify-code.js` no longer need a login (the code is tied to the email address). `verify.html` is removed; the code step is inside `index.html`. Cache `jp-v35`. No rules change.
 If the phone cannot reach the server, email sign-up shows an error and the student can use *Continue with Google* instead.
 
-# JambPlug v28: profile saved only after sign-up is finished
+# PrepHub v28: profile saved only after sign-up is finished
 **Publish `firestore.rules` again** (users can now only be created complete). Cache `jp-v34`.
 - **Nothing is saved until the student finishes.** Sign-up (email or Google) now writes nothing to Firestore. The username and class steps run in memory, and when the student taps *Join*, the profile, the username claim and the class membership are saved together in one batch (all or nothing). Stop halfway and the database stays clean. The rules enforce this too.
 - **Email verification** is remembered on that phone (`jp_vok_<uid>`) so a student who verified but stopped before choosing a class is not asked for a new code on the same phone.
@@ -11,20 +11,20 @@ If the phone cannot reach the server, email sign-up shows an error and the stude
 - Removed the teacher portal (`teacher.html`, `teacher-login.html`, the `teachers` collection). Admin is the only staff role.
 - New file `DATABASE.md`: the map of every collection, and what to delete / keep when clearing the database.
 
-# JambPlug v27: welcome email fixed, email verification code
+# PrepHub v27: welcome email fixed, email verification code
 **Why the welcome email never arrived:** the app asked for it *while the page was already moving to home.html*, so the request was cancelled (and for Google sign-in, home.html created the profile first, so the welcome was skipped entirely). Now every new profile is marked `welcomePending`, and home.html sends the welcome and only marks it done when the server confirms it sent. It retries on the next open until it works.
 **Email sign-ups now verify a 6-digit code:** after *Create account* the student lands on `verify.html`, gets a code by Gmail (valid 10 min, resend after 30 s), and cannot reach the app until it matches. Google sign-ups skip this. Existing students are untouched (only new profiles carry `needsVerify`). The welcome email is sent after verification.
 New files: `verify.html`, `api/_mail.js`, `api/send-code.js`, `api/verify-code.js`. Changed: `api/welcome.js`, `app.js`, `index.html`, `home.html`, `sw.js` (cache `jp-v33`). No Firestore rules change, no new env vars (optional `CODE_SECRET`, any long random text, signs the codes).
 **Test after deploy:** open `https://backend.prephub.com.ng/api/welcome?check=1`. You want `gmailLogin: "ok"` and the three `...Set` values `true`. If `gmailLogin` shows an error it tells you what is wrong with the Gmail login.
 
-# JambPlug v26: Google on top, tidy profile, results with a review dropdown
+# PrepHub v26: Google on top, tidy profile, results with a review dropdown
 No rules change. Cache `jp-v31`. Files changed: `index.html`, `home.html`, `exam.html`, `app.js`, `portal.css`, `sw.js`.
 - **Login:** *Continue with Google* is now a full-width button right under the Sign in / Create account tabs, above the email form.
 - **Practise sheet (middle button):** *Create JAMB mock* is the blue main button; *Surprise me* is the quiet outlined one.
 - **After an exam:** the result page now shows score, Correct / Wrong / Skipped counts, then the buttons (More exams, Leaderboard, Share score, Challenge a friend) at the top. All questions are hidden inside a *Review answers* dropdown; open it to filter All / Correct / Wrong / Skipped, and each question still has its own *See explanation* dropdown.
 - **Profile tab:** blue header with your picture (tap the camera to change it), class and target chips, Level / Exams / Best streak and the XP bar. Below: grouped lists (Activity, Account) and the badges tucked into two dropdowns.
 
-# JambPlug v25: app-style student portal, profile picture fix
+# PrepHub v25: app-style student portal, profile picture fix
 No rules change. Cache `jp-v30`. Files changed: `home.html`, `portal.css`, `app.js`, `sw.js`.
 - **No more sticky title bar.** The bar that showed "My Profile", "Exam Hall" and so on is gone. Each page now starts with a short title that scrolls away with the page, with your picture on the left and a bell on the right (red dot when there is a notice you have not opened).
 - **New Home:** greeting with your picture and streak, a goal card with a progress ring (today's 3 challenges), rank / average / exams, a **Practise** button, an 8-icon menu (Exams, Quick 10, JAMB mock, Past papers, Challenges, Class chat, Saved, Results), swipeable **Subjects** cards (tap one to start a Quick 10), and your last 3 results. The Overview / Practice / Notices tabs are removed; Notices are behind the bell.
@@ -33,14 +33,14 @@ No rules change. Cache `jp-v30`. Files changed: `home.html`, `portal.css`, `app.
 - **Profile picture fixes:** it now shows on every page (header, Home, bottom bar, side menu). Google photos load again (they need `no-referrer`), a failed load is retried once before falling back to initials, and your own picture is shown even in Low-data mode (only other people's pictures are hidden there).
 - Admin and teacher pages are not touched.
 
-# JambPlug v24: tidy Home, calm colours, new menu names
+# PrepHub v24: tidy Home, calm colours, new menu names
 No rules change. Cache `jp-v29`. Files changed: `home.html`, `portal.css`, `sw.js`.
 - **Home is now three small tabs:** *Overview* (hero card with your initials, streak, level, rank/average/exams, competition strip, newest notice, recent results), *Practice* (today's challenges, Quick 10, saved questions) and *Notices*.
 - **Competition is collapsed:** Home shows one slim row, "Competition ongoing" with the subject and time left and a **Details** button. Tap it to open the full card (count of people, closing time, Write now, Live scoreboard). After it ends the row says "Competition ended".
 - **New menu and page names:** Home Base, Exam Hall, Saved Vault, Challenge Arena, Class Lounge, Top Ranks, Hall of Fame, Score History, Notice Board, My Profile, Preferences. Each page title has a short line under it.
 - **Calmer colours:** one blue family. The purple hero, orange gold buttons and the red live dot are gone (Live is a soft green). Even spacing between cards, and text that wraps instead of overflowing at large font sizes.
 
-# JambPlug v23: saved questions, report, friend challenges, hall of fame, low-data mode
+# PrepHub v23: saved questions, report, friend challenges, hall of fame, low-data mode
 **Publish `firestore.rules` again** (new rules for `users/{uid}/saved`, `reports`, `challenges`), then upload everything (new file: `study.js`). Cache `jp-v28`. Without the new rules, Save, Report and Challenge show an error and nothing else breaks.
 - **My saved:** every question in the answer review (after an exam, and *Review answers* in My results) has **Save** and **Report** buttons. Saved questions are in the menu under **My saved** (also on Profile, and a card on Home once you have some). Filter by subject, then **Practise** (up to 20 at a time, counts like Quick 10). Up to 200 per student. The same question saved twice is kept once.
 - **Report this question:** pick a reason (wrong answer, unclear, typo, missing picture, other) and an optional note. One report per student per question. **There is no admin screen yet**: read them in the Firebase console under `reports` (fields: reason, note, text, examId, examTitle, qid, status). For a mock or Quick 10, `qid` is `<examId>_<questionId>`.
@@ -50,7 +50,7 @@ No rules change. Cache `jp-v29`. Files changed: `home.html`, `portal.css`, `sw.j
 - **Low-data mode:** Settings > Low-data mode. No blur effects, no emoji pictures (the phone's own emoji show), no profile photos (initials instead), no confetti, update checks every 15 minutes instead of 3. It turns on by itself when the phone has Data Saver on or is on a 2G connection; the student can switch it off. The three emoji picture files are no longer downloaded when the app is installed, only when used.
 - Result records now also keep each question's id, subject and a picture flag (needed for Save and Report).
 
-# JambPlug v22.1: server fix (welcome email, result email, Gemini)
+# PrepHub v22.1: server fix (welcome email, result email, Gemini)
 **Why it was not working:** the website is on GitHub Pages but `API_URL` was empty, so the app called `/api/...` on GitHub, which has no server. It now points to Vercel (`firebase-config.js`: `https://jambplug.vercel.app`, change it if your Vercel address is different). Also, `result-email` had no CORS, and `welcome`/`ai-generate` only allowed your site if `ALLOWED_ORIGIN` was set. The GitHub Pages and Vercel addresses are now allowed by default (`api/_cors.js`).
 **Gemini:** if the model names in the list are gone, the server now asks Google which flash models your key can use and tries the newest ones, so a retired model no longer breaks the AI.
 **After uploading:** Vercel must redeploy (it does this by itself when you push). Then open these in a browser and check for `true`:
@@ -58,16 +58,16 @@ No rules change. Cache `jp-v29`. Files changed: `home.html`, `portal.css`, `sw.j
 - `https://jambplug.vercel.app/api/ai-generate` shows geminiKeySet
 Vercel env vars: `GMAIL_USER`, `GMAIL_APP_PASSWORD` (a 16-letter Google *App password*, not your normal password), `FIREBASE_API_KEY` (the same apiKey as firebase-config.js), `GEMINI_API_KEY`, optional `PORTAL_URL` (your GitHub Pages address, for the button in emails). Changing env vars needs a redeploy. Removed the stray empty file `api/aa`.
 
-# JambPlug v22: past questions + share score
+# PrepHub v22: past questions + share score
 No rules change. New file: `share.js`. Cache `jp-v26`.
 - **Past questions:** Admin > Exams > create or edit > Type > *Past question*, then set the year and exam body (JAMB, WAEC, NECO, Post-UTME, Other). Students see it under **Exams > Past questions**, grouped by subject, newest year first, with a year filter and a "JAMB · 2019" tag. Past questions no longer appear in the normal Exams list.
 - **Share score:** the result screen has a *Share score* button. It makes a picture card (score, marks, exam, streak, level, competition rank) and opens the phone's share sheet (WhatsApp status, chats). If the phone cannot share pictures it saves the image and copies the text.
 
-# JambPlug v21.1: update toast
+# PrepHub v21.1: update toast
 When you push new files to GitHub, every open or installed copy shows an **Update available** toast within about 3 minutes (or the next time the app is opened or comes back to the screen). It has no close button, only **Update now**, which clears the saved files and reloads. During an exam the toast says to finish first and installs after submit. Nothing to bump by hand: it compares the ETag/Last-Modified of the app files. New file: `update.js`. Cache `jp-v25`.
 Note: GitHub Pages can take a minute or two to publish after a push, so the toast appears after that.
 
-# JambPlug v21: competitions
+# PrepHub v21: competitions
 **Publish `firestore.rules` again** (new `compEntries` rules), then upload everything (new file: `comp.js`).
 - **Admin:** Exams > create or edit an exam > Type > *Competition*, set the closing date and time. Attempts are forced to 1. It goes to the classes that already get that exam (science, art, commercial or all).
 - **Students:** the competition is pinned on Home (under the purple card) and at the top of Exams, with a live count ("10 people have written"), the closing time with time left, and their own rank once they have written. *Live scoreboard* shows everyone's score, ranked by score then speed.
@@ -75,22 +75,22 @@ Note: GitHub Pages can take a minute or two to publish after a push, so the toas
 - After it closes the card stays for 3 days as "Ended", then the exam shows as "Competition ended" in its subject folder.
 - To remove a cheater's entry, delete the document `compEntries/{examId}_{uid}` in the Firebase console.
 
-# JambPlug v20.3
+# PrepHub v20.3
 - Home card: streak is a flame pill with the number in the top right; rank, average and exams are three separate tiles; Practise is a full-width button.
 - **Service worker is now network-first.** The old one served saved files first, so a phone could show new pages with old styles (the squashed text). If you still see it once after updating, open the app twice or clear the site data. Cache `jp-v23`.
 
-# JambPlug v20.2
+# PrepHub v20.2
 - Compact JAMB mock card. Home is lighter: rank, streak, average and exams sit in the purple card; weekly goal, streak badges and activity moved to Board > My progress.
 - Glass look on the top bar, bottom bar, dialogs and the hero stats.
 - Profile: about me, target course and target JAMB score (Settings), account shortcuts, member since. The target course pre-fills the mock builder.
 - Cache `jp-v22`. No rules change.
 
-# JambPlug v20.1
+# PrepHub v20.1
 - **Exams page:** exams are grouped in one dropdown per subject (closed by default; opens when you search or filter). Cards no longer squeeze long titles. The JAMB mock card is bolder.
 - **In the exam:** progress is one dropdown (answered count, bar, question numbers, Submit now). The last question shows Submit instead of Next. Mock and grouped exams show Next subject at the end of each subject.
 - Cache is now `jp-v21`. No rules change since v20.
 
-# JambPlug v20
+# PrepHub v20
 
 ## Deploy (2 steps)
 1. Upload everything and let Vercel redeploy. New files: `emoji.js`, `emoji-a.svg`, `emoji-b.svg`, `emoji-c.svg`, `engage.js`, `challenges.js`, `EMOJI-LICENSE.txt`. Phones update on the second open (cache `jp-v20`).
@@ -103,7 +103,7 @@ Note: GitHub Pages can take a minute or two to publish after a push, so the toas
 - **Reactions** (WhatsApp style): tap a message, pick an emoji (or +), tap the chips to see who reacted.
 - **Engagement:** XP and levels, 3 daily challenges, weekly goal (5 of 7 days), streak shields (earn one every 7 days, saves a missed day), streak-at-risk warning, Quick 10 practice, Challenges tab, 5-week activity calendar, new badges (Daily hero, Weekly warrior, Level 5, Level 10), XP summary and confetti after each exam.
 
-# JambPlug v19.1
+# PrepHub v19.1
 
 ## What changed in v19.1: rich text, languages and import
 - **UTF-8 import.** CSV files are now read as UTF-8 (BOM, UTF-16 and a Windows-1252 fallback are handled) and Excel files are read with `codepage: 65001`. Arabic, Yoruba, Igbo, Hausa and symbols such as ₂ ⁻¹ ⇒ no longer turn into garbage.
@@ -117,7 +117,7 @@ Note: GitHub Pages can take a minute or two to publish after a push, so the toas
 - New file `richtext.js` (shared helpers). `node tests/import-check.mjs <folder with csv files>` checks files before you import them.
 - Cache is now `jp-v16`.
 
-# JambPlug v19
+# PrepHub v19
 
 ## Deploy
 Upload everything and let Vercel redeploy. No new variables and no Firestore rules change. Phones update on the second open (cache is now `jp-v13`).

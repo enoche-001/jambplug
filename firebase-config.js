@@ -7,6 +7,6 @@ export const firebaseConfig = {
   messagingSenderId: "853828904896",
   appId: "1:853828904896:web:19259a161256d94d1eca25"
 };
-export const APP_NAME = "JambPlug";   // shown on pages and in emails
+export const APP_NAME = "PrepHub";   // shown on pages and in emails
 export const API_URL = "https://backend.prephub.com.ng";   // your Vercel server (welcome email, result email, AI). Change this if your Vercel address is different.
 export const CLOUDINARY = { cloudName: "qycexiiv", uploadPreset: "jamb_plug" }; // profile pictures only
