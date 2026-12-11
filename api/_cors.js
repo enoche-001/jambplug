@@ -1,6 +1,6 @@
 // Shared CORS for the API. The website lives on GitHub Pages and this server on Vercel, so the browser needs permission.
 // Always allowed: the GitHub Pages site and the Vercel site. Add more with the ALLOWED_ORIGIN env var (comma or space separated).
-const DEFAULTS = ['https://noche-001.github.io', 'https://jambplug.vercel.app'];
+const DEFAULTS = ['https://www.prephub.com.ng', 'https://prephub.com.ng', 'https://noche-001.github.io', 'https://jambplug.vercel.app'];
 function origins() {
   const list = DEFAULTS.slice();
   String(process.env.ALLOWED_ORIGIN || '').split(/[\s,]+/).forEach((x) => { if (x && x !== '*') { try { const o = new URL(x).origin; if (!list.includes(o)) list.push(o); } catch (e) {} } });

@@ -27,7 +27,7 @@ function uidFromToken(t) {
   } catch (e) { return ''; }
 }
 // Firestore itself rejects fake/expired tokens (401); the rules only let a user read their OWN
-// admins/{uid} or teachers/{uid} doc, so a 200 proves a real signed-in admin or teacher.
+// admins/{uid} doc, so a 200 proves a real signed-in admin.
 async function role(idToken) {
   const uid = uidFromToken(idToken);
   if (!uid || !/^[A-Za-z0-9]{10,128}$/.test(uid)) return null;
