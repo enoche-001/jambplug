@@ -99,7 +99,9 @@ onAuthStateChanged(auth, async (u) => {
   if (!u) { try { if (CH) localStorage.setItem("jp_next", "exam.html?ch=" + CH); } catch (e) {} return (location.href = "index.html"); }
   user = u; if (!id) return stop("No exam selected.");
   try {
-    me = (await getDoc(doc(db, "users", u.uid))).data() || {};
+    const ms = await getDoc(doc(db, "users", u.uid));
+    if (!ms.exists() || !ms.data().classId) return location.replace("home.html");   // finish username + class first
+    me = ms.data();
     if (CH) { if ((await loadChallenge()) === "played") return showChallengeOnly(); } else if (SAVED) { await loadSavedSet(); } else if (MOCK) { await loadMock(); } else {
       const e = await getDoc(doc(db, "exams", id));
       if (!e.exists() || !e.data().published) return stop("This exam is not available.");

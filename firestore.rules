@@ -30,10 +30,22 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // A profile can only be created COMPLETE: username claimed + class joined, all in one batch. Half-finished sign-ups never reach the database.
+    function newProfileOk(uid) {
+      let d = request.resource.data;
+      let cid = d.get('classId', null);
+      return d.get('username', null) is string && d.username.matches('^[a-z0-9_]{3,20}$')
+        && getAfter(/databases/$(database)/documents/usernames/$(d.username)).data.uid == uid
+        && cid is string
+        && get(/databases/$(database)/documents/classes/$(cid)).data.full == false
+        && get(/databases/$(database)/documents/classes/$(cid)).data.track == d.get('track', null)
+        && existsAfter(/databases/$(database)/documents/classes/$(cid)/members/$(uid))
+        && d.get('totalExams', 0) == 0;
+    }
+
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow create: if signedIn() && request.auth.uid == uid
-        && request.resource.data.get('classId', null) == null && request.resource.data.get('track', null) == null;
+      allow create: if signedIn() && request.auth.uid == uid && newProfileOk(uid);
       allow update: if isAdmin() || (signedIn() && request.auth.uid == uid && usernameOk() && classOk());
     }
 

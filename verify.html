@@ -43,14 +43,17 @@ $("frm").onsubmit = async (ev) => {
   $("go").disabled = true; $("gol").innerHTML = SPINNER + "Checking...";
   const r = await callApi("/api/verify-code", user, { code, token });
   if (r.ok) {
-    try { await updateDoc(doc(db, "users", user.uid), { needsVerify: false }); try { sessionStorage.removeItem(key()); } catch (e) {} location.replace("home.html"); return; }
-    catch (e) { err("Verified, but could not save it: " + e.message); }
+    try { localStorage.setItem("jp_vok_" + user.uid, "1"); sessionStorage.removeItem(key()); } catch (e) {}
+    try { const ref = doc(db, "users", user.uid); if ((await getDoc(ref)).exists()) await updateDoc(ref, { needsVerify: false }); } catch (e) {}   // only for accounts created before v28
+    location.replace("home.html"); return;
   } else err(r.message || "Could not check the code.");
   $("go").disabled = false; $("gol").textContent = "Verify";
 };
 onAuthStateChanged(auth, async (u) => {
   if (!u) { try { localStorage.removeItem("jp_in"); } catch (e) {} return location.replace("index.html"); }
   user = u;
+  if (!u.providerData.some((p) => p.providerId === "password")) return location.replace("home.html");   // Google accounts need no code
+  try { if (localStorage.getItem("jp_vok_" + u.uid) === "1") return location.replace("home.html"); } catch (e) {}
   try { const s = await getDoc(doc(db, "users", u.uid)); if (s.exists() && s.data().needsVerify !== true) return location.replace("home.html"); } catch (e) {}
   $("lw").style.visibility = "visible";
   let saved = null; try { saved = JSON.parse(sessionStorage.getItem(key()) || "null"); } catch (e) {}

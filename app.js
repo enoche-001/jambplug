@@ -64,7 +64,7 @@ export async function callApi(path, user, body) {
     const r = await fetch(API_URL + path, { method: "POST", keepalive: true, headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
     const j = await r.json().catch(() => ({}));
     return { ...j, ok: r.ok && j.ok !== false, status: r.status };
-  } catch (e) { return { ok: false, status: 0, message: "Could not reach the server. Check your connection." }; }
+  } catch (e) { return { ok: false, status: 0, message: "Could not reach the server (" + API_URL.replace(/^https?:\/\//, "") + "). Check your connection, or that API_URL in firebase-config.js is your real Vercel address." }; }
 }
 // Asks the server to email a welcome message. Resolves true only when the server really sent it.
 export async function sendWelcome(user) {

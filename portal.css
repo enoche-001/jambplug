@@ -672,7 +672,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 @media(max-width:360px){.hero{padding:18px}.panel{padding:14px}.hstats{gap:6px!important}}
 html.low .hero{box-shadow:none}
 
-/* ===== v25: app-style student portal (scoped to .app2, admin and teacher pages are untouched) ===== */
+/* ===== v25: app-style student portal (scoped to .app2 and admin pages are untouched) ===== */
 .app2{--pt:calc(env(safe-area-inset-top,0px) + 16px);--pad:clamp(14px,4vw,24px)}
 .app2 .content{padding:var(--pt) var(--pad) 120px}
 .app2 .section{max-width:760px}

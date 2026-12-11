@@ -61,16 +61,19 @@ const ITEMS = [{ label: "Study" }, { k: "dash", t: "Home", icon: "home" }, { k: 
   { label: "Me" }, { k: "results", t: "Results", icon: "chart" }, { k: "ann", t: "Notices", icon: "bell" }, { k: "profile", t: "Profile", icon: "user" }, { k: "settings", t: "Settings", icon: "gear" }];
 const TITLES = { dash: ["Home"], exams: ["Exams"], ch: ["Challenges"], comp: ["Competition"], saved: ["Saved questions"], hall: ["Hall of fame"], chat: ["Class chat"], lb: ["Ranks"], results: ["Results"], ann: ["Notices"], profile: ["Profile"], settings: ["Settings"] };
 
+// A student's profile document is created ONLY when they finish username + class (see showClassPick). Until then `me` lives in memory
+// (never in the database), so abandoned sign-ups leave nothing behind.
+let isNew = false;
+const needsCode = (u) => { let ok = false; try { ok = localStorage.getItem("jp_vok_" + u.uid) === "1"; } catch (e) {} return u.providerData.some((p) => p.providerId === "password") && !ok; };
 onAuthStateChanged(auth, async (u) => {
   if (!u) { try { localStorage.removeItem("jp_in"); } catch (e) {} return location.replace("index.html"); }
   try { localStorage.setItem("jp_in", "1"); } catch (e) {}
-  user = u; const ref = doc(db, "users", u.uid); let s;
-  try { s = await getDoc(ref);
-    if (!s.exists()) { await setDoc(ref, { name: u.displayName || "", email: u.email, photoURL: u.photoURL || "", track: null, classId: null, totalExams: 0, sumPct: 0, streak: 0, bestStreak: 0, lastDay: "", badges: [], needsVerify: u.providerData.some((p) => p.providerId === "password"), welcomePending: true, createdAt: serverTimestamp() }); s = await getDoc(ref); }
-  } catch (e) { ready(); return alertBox({ title: "Could not load your account", message: e.message, confirmText: "Retry" }).then(() => location.reload()); }
-  me = s.data();
-  if (me.needsVerify === true) return location.replace("verify.html");   // email sign-ups must enter their emailed code first
-  if (me.welcomePending === true) sendWelcome(u).then((ok) => { if (ok) updateDoc(ref, { welcomePending: false }).catch(() => {}); });   // one welcome email, retried until it really sends
+  user = u; let s;
+  try { s = await getDoc(doc(db, "users", u.uid)); }
+  catch (e) { ready(); return alertBox({ title: "Could not load your account", message: e.message, confirmText: "Retry" }).then(() => location.reload()); }
+  if (s.exists()) { me = s.data(); isNew = !me.classId;   // an old half-finished profile is treated like a new one
+    if (me.needsVerify === true) return location.replace("verify.html"); }
+  else { if (needsCode(u)) return location.replace("verify.html"); isNew = true; me = { name: u.displayName || "", email: u.email, photoURL: u.photoURL || "" }; }
   next();
 });
 function next() { if (!me.username) showUsername(); else if (!me.classId) showClassPick(); else { $("setup").classList.add("hide"); if (goNext()) return; startShell(); } }
@@ -94,11 +97,8 @@ function showUsername() {
   };
   $("unsave").onclick = async () => {
     const v = $("un1").value; $("unsave").disabled = true;
-    try {
-      await runTransaction(db, async (tx) => { const r = doc(db, "usernames", v); if ((await tx.get(r)).exists()) throw new Error("taken");
-        tx.set(r, { uid: user.uid, createdAt: serverTimestamp() }); tx.update(doc(db, "users", user.uid), { username: v }); });
-      me.username = v; next();
-    } catch (e) { toast(e.message === "taken" ? "Someone just took that name. Pick another." : "Could not save: " + e.message, true); $("unsave").disabled = false; }
+    try { if ((await getDoc(doc(db, "usernames", v))).exists()) throw new Error("taken"); me.username = v; next(); }   // kept in memory only; saved with the class step
+    catch (e) { toast(e.message === "taken" ? "Someone just took that name. Pick another." : "Could not check: " + e.message, true); $("unsave").disabled = false; }
   };
 }
 async function showClassPick() {
@@ -111,15 +111,26 @@ async function showClassPick() {
   $("so2").onclick = () => askSignOut(() => signOut(auth));
   $("cl").querySelectorAll(".pick").forEach((b) => (b.onclick = async () => { const c = open.find((x) => x.id === b.dataset.c);
     if (!(await confirmBox({ title: `Join ${c.name}?`, message: "This can't be changed later.", confirmText: "Join", icon: "school" }))) return;
-    try { const bt = writeBatch(db); bt.update(doc(db, "users", user.uid), { classId: c.id, className: c.name, track: c.track });
-      bt.set(doc(db, "classes", c.id, "members", user.uid), { username: me.username, name: me.name || "", joinedAt: serverTimestamp() }); await bt.commit();
-      Object.assign(me, { classId: c.id, className: c.name, track: c.track }); next();
-    } catch (e) { toast("That class may be full now. Pick another.", true); showClassPick(); } }));
+    try {
+      const prof = { name: me.name || "", email: me.email || user.email, photoURL: me.photoURL || "", username: me.username, track: c.track, classId: c.id, className: c.name,
+        totalExams: 0, sumPct: 0, streak: 0, bestStreak: 0, lastDay: "", badges: [], welcomePending: true };
+      const bt = writeBatch(db);   // everything is saved together, or not at all
+      bt.set(doc(db, "usernames", me.username), { uid: user.uid, createdAt: serverTimestamp() });
+      bt.set(doc(db, "users", user.uid), { ...prof, createdAt: serverTimestamp() });
+      bt.set(doc(db, "classes", c.id, "members", user.uid), { username: me.username, name: me.name || "", joinedAt: serverTimestamp() });
+      await bt.commit();
+      me = { ...prof, createdAt: { seconds: Math.floor(Date.now() / 1000) } }; isNew = false; next();
+    } catch (e) {
+      let taken = false; try { const u = await getDoc(doc(db, "usernames", me.username)); taken = u.exists() && u.data().uid !== user.uid; } catch (x) {}
+      if (taken) { toast("Someone just took @" + me.username + ". Pick another name.", true); me.username = null; next(); }
+      else { toast("That class may be full now. Pick another.", true); showClassPick(); }
+    } }));
 }
 
 /* ---------- shell ---------- */
 const syncMember = () => { if (!me.classId) return; updateDoc(doc(db, "classes", me.classId, "members", user.uid), { photoURL: me.photoURL || "", name: me.name || "" }).catch(() => {}); };
 async function startShell() {
+  if (me.welcomePending === true) sendWelcome(user).then((ok) => { if (ok) updateDoc(doc(db, "users", user.uid), { welcomePending: false }).catch(() => {}); });   // one welcome email, retried on later opens until it really sends
   try { const k = "jp_ms_" + user.uid, v = (me.photoURL || "-") + "|" + (me.name || ""); if (localStorage.getItem(k) !== v) { syncMember(); localStorage.setItem(k, v); } } catch (e) {}
   $("shell").classList.remove("hide"); $("bnav").classList.remove("hide"); closeSb = wireSidebar();
   buildNav($("nav"), ITEMS, go); hydrate(); $("out").onclick = () => askSignOut(() => signOut(auth)); paintUser();

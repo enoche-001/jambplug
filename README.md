@@ -1,3 +1,12 @@
+# JambPlug v28: profile saved only after sign-up is finished
+**Publish `firestore.rules` again** (users can now only be created complete). Cache `jp-v34`.
+- **Nothing is saved until the student finishes.** Sign-up (email or Google) now writes nothing to Firestore. The username and class steps run in memory, and when the student taps *Join*, the profile, the username claim and the class membership are saved together in one batch (all or nothing). Stop halfway and the database stays clean. The rules enforce this too.
+- **Email verification** is remembered on that phone (`jp_vok_<uid>`) so a student who verified but stopped before choosing a class is not asked for a new code on the same phone.
+- **Welcome email** is sent when the profile exists (`welcomePending`), and marked done only when the server confirms.
+- `exam.html` sends anyone without a finished profile back to `home.html`.
+- Removed the teacher portal (`teacher.html`, `teacher-login.html`, the `teachers` collection). Admin is the only staff role.
+- New file `DATABASE.md`: the map of every collection, and what to delete / keep when clearing the database.
+
 # JambPlug v27: welcome email fixed, email verification code
 **Why the welcome email never arrived:** the app asked for it *while the page was already moving to home.html*, so the request was cancelled (and for Google sign-in, home.html created the profile first, so the welcome was skipped entirely). Now every new profile is marked `welcomePending`, and home.html sends the welcome and only marks it done when the server confirms it sent. It retries on the next open until it works.
 **Email sign-ups now verify a 6-digit code:** after *Create account* the student lands on `verify.html`, gets a code by Gmail (valid 10 min, resend after 30 s), and cannot reach the app until it matches. Google sign-ups skip this. Existing students are untouched (only new profiles carry `needsVerify`). The welcome email is sent after verification.
