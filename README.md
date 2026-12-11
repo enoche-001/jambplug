@@ -1,3 +1,7 @@
+# JambPlug v30: the login is created only after the email code is confirmed
+Email sign-up now goes: name + email + password > a 6-digit code is emailed (no account exists yet) > the student enters it > only then Firebase creates the login > username and class > the profile is saved to the database. Quit at any step before the code is confirmed and nothing is added to Authentication or Firestore. Google sign-up is unchanged. `api/send-code.js` and `api/verify-code.js` no longer need a login (the code is tied to the email address). `verify.html` is removed; the code step is inside `index.html`. Cache `jp-v35`. No rules change.
+If the phone cannot reach the server, email sign-up shows an error and the student can use *Continue with Google* instead.
+
 # JambPlug v28: profile saved only after sign-up is finished
 **Publish `firestore.rules` again** (users can now only be created complete). Cache `jp-v34`.
 - **Nothing is saved until the student finishes.** Sign-up (email or Google) now writes nothing to Firestore. The username and class steps run in memory, and when the student taps *Join*, the profile, the username claim and the class membership are saved together in one batch (all or nothing). Stop halfway and the database stays clean. The rules enforce this too.

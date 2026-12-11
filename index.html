@@ -10,6 +10,7 @@
   <div class="auth-logo" data-logo></div>
   <h1 id="ttl">Welcome Back</h1><div class="sub" id="sub">Sign in</div>
   <div id="cfgwarn" class="warn hide"><span data-i="info"></span><span>Add your Firebase details in <b>firebase-config.js</b>.</span></div>
+  <div id="mainv">
   <div class="seg2"><button id="tIn" class="on">Sign in</button><button id="tUp">Create account</button></div>
   <div class="socials top"><button class="social wide" id="google" type="button" aria-label="Continue with Google" data-google></button></div>
   <div class="or" style="margin:16px 0">or use email</div>
@@ -20,12 +21,21 @@
   <div class="hint hide" id="pwhint">At least 6 characters</div>
   <div class="auth-row" id="inrow"><label class="chk"><input type="checkbox" id="rem" checked><i data-i="check"></i>Remember me</label><a href="#" id="forgot">Forgot password?</a></div>
   <button id="go" class="btn-login" type="submit"><span id="gol" class="inlsp">Login</span><span class="go" data-i="arrow"></span></button></form>
+  </div>
+  <div id="vv" class="hide">
+    <p class="sub" id="vsub" style="margin:0 0 14px"></p>
+    <form id="vfrm" novalidate>
+      <div class="field" id="f_code"><span data-i="lock"></span><input id="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code" aria-label="6-digit code"></div><div class="ferr" id="e_code" role="alert"></div>
+      <button id="vgo" class="btn-login" type="submit"><span id="vgol" class="inlsp">Verify and create account</span><span class="go" data-i="arrow"></span></button>
+    </form>
+    <div class="auth-row" style="margin-top:14px;justify-content:space-between"><a href="#" id="resend">Resend code</a><a href="#" id="vback">Change email</a></div>
+  </div>
 </div></main></div>
 <script type="module">
-import { auth, db, configured, APP_NAME, toast, GOOGLE, SPINNER } from "./app.js";
+import { auth, configured, APP_NAME, toast, GOOGLE, SPINNER, postPublic } from "./app.js";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, updateProfile, onAuthStateChanged, sendPasswordResetEmail, setPersistence, browserLocalPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 const $ = (i) => document.getElementById(i);
-let mode = "in", busy = false;
+let mode = "in", busy = false, pend = null, token = "", cool = 0, timer;
 document.title = APP_NAME; $("google").innerHTML = GOOGLE + "<span>Continue with Google</span>";
 if (!configured) $("cfgwarn").classList.remove("hide");
 const errs = {};
@@ -55,14 +65,44 @@ $("frm").onsubmit = async (ev) => {
   const label = $("gol").textContent; $("go").disabled = true; $("gol").innerHTML = SPINNER + "Please wait..."; await keep();
   try {
     if (mode==="up") {
-      busy = true;
-      const c = await createUserWithEmailAndPassword(auth, email, pw);
-      await updateProfile(c.user, { displayName: name });
-      // Nothing is saved to the database yet: the profile is created in home.html only when the student finishes username + class.
-      try { localStorage.setItem("jp_in", "1"); } catch (e) {}
-      location.replace("verify.html");
+      // The account is NOT created yet: first we email a code to this address. The login is created only after the code is confirmed.
+      pend = { name, email, pw };
+      const r = await sendCode();
+      if (!r.ok) { toast(r.message || "Could not send the code", true); $("go").disabled = false; $("gol").textContent = label; return; }
+      showVerify(); $("go").disabled = false; $("gol").textContent = label;
     } else { await signInWithEmailAndPassword(auth, email, pw); }
   } catch (e) { busy = false; toast(nice(e), true); $("go").disabled = false; $("gol").textContent = label; }
+};
+/* ---- email sign-up: verify the code first, create the login after ---- */
+const verr = (m) => { $("e_code").textContent = m || ""; $("e_code").classList.toggle("on", !!m); $("f_code").classList.toggle("bad", !!m); };
+$("code").addEventListener("input", () => { $("code").value = $("code").value.replace(/\D/g, "").slice(0, 6); verr(""); });
+function tick() { clearInterval(timer); const r = $("resend");
+  const draw = () => { const left = Math.ceil((cool - Date.now()) / 1000); if (left > 0) { r.textContent = "Resend code in " + left + "s"; r.style.pointerEvents = "none"; r.style.opacity = ".6"; } else { r.textContent = "Resend code"; r.style.pointerEvents = ""; r.style.opacity = ""; clearInterval(timer); } };
+  draw(); timer = setInterval(draw, 1000); }
+async function sendCode() { const r = await postPublic("/api/send-code", { email: pend.email, name: pend.name }); if (r.ok) { token = r.token; cool = Date.now() + 30000; } return r; }
+function showVerify() {
+  $("mainv").classList.add("hide"); $("vv").classList.remove("hide"); $("ttl").textContent = "Verify your email"; $("sub").textContent = "One quick step"; $("code").value = ""; verr("");
+  $("vsub").textContent = "We sent a 6-digit code to " + pend.email + ". It expires in 10 minutes. Your account is created after you enter it."; tick(); $("code").focus();
+}
+$("vback").onclick = (e) => { e.preventDefault(); pend = null; token = ""; clearInterval(timer); $("vv").classList.add("hide"); $("mainv").classList.remove("hide"); setMode("up"); };
+$("resend").onclick = async (e) => { e.preventDefault(); const r = await sendCode(); if (r.ok) { toast("New code sent"); tick(); } else toast(r.message || "Could not send the code", true); };
+$("vfrm").onsubmit = async (ev) => {
+  ev.preventDefault(); if ($("vgo").disabled || !pend) return;
+  const code = $("code").value; if (code.length !== 6) return verr("Enter the 6-digit code from your email");
+  $("vgo").disabled = true; $("vgol").innerHTML = SPINNER + "Checking...";
+  const r = await postPublic("/api/verify-code", { email: pend.email, code, token });
+  if (!r.ok) { verr(r.message || "Could not check the code."); $("vgo").disabled = false; $("vgol").textContent = "Verify and create account"; return; }
+  try {
+    busy = true; await keep();
+    const c = await createUserWithEmailAndPassword(auth, pend.email, pend.pw);
+    await updateProfile(c.user, { displayName: pend.name });
+    try { localStorage.setItem("jp_in", "1"); } catch (e) {}
+    location.replace("home.html");   // nothing is written to the database until username + class are done
+  } catch (e) {
+    busy = false; $("vgo").disabled = false; $("vgol").textContent = "Verify and create account";
+    if (e.code === "auth/email-already-in-use") { toast(nice(e), true); pend = null; $("vv").classList.add("hide"); $("mainv").classList.remove("hide"); setMode("in"); }
+    else verr(nice(e));
+  }
 };
 $("google").onclick = async () => {
   if (!configured) return toast("Finish firebase-config.js first", true);

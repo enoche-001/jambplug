@@ -64,16 +64,14 @@ const TITLES = { dash: ["Home"], exams: ["Exams"], ch: ["Challenges"], comp: ["C
 // A student's profile document is created ONLY when they finish username + class (see showClassPick). Until then `me` lives in memory
 // (never in the database), so abandoned sign-ups leave nothing behind.
 let isNew = false;
-const needsCode = (u) => { let ok = false; try { ok = localStorage.getItem("jp_vok_" + u.uid) === "1"; } catch (e) {} return u.providerData.some((p) => p.providerId === "password") && !ok; };
 onAuthStateChanged(auth, async (u) => {
   if (!u) { try { localStorage.removeItem("jp_in"); } catch (e) {} return location.replace("index.html"); }
   try { localStorage.setItem("jp_in", "1"); } catch (e) {}
   user = u; let s;
   try { s = await getDoc(doc(db, "users", u.uid)); }
   catch (e) { ready(); return alertBox({ title: "Could not load your account", message: e.message, confirmText: "Retry" }).then(() => location.reload()); }
-  if (s.exists()) { me = s.data(); isNew = !me.classId;   // an old half-finished profile is treated like a new one
-    if (me.needsVerify === true) return location.replace("verify.html"); }
-  else { if (needsCode(u)) return location.replace("verify.html"); isNew = true; me = { name: u.displayName || "", email: u.email, photoURL: u.photoURL || "" }; }
+  if (s.exists()) { me = s.data(); isNew = !me.classId; }   // an old half-finished profile is treated like a new one
+  else { isNew = true; me = { name: u.displayName || "", email: u.email, photoURL: u.photoURL || "" }; }
   next();
 });
 function next() { if (!me.username) showUsername(); else if (!me.classId) showClassPick(); else { $("setup").classList.add("hide"); if (goNext()) return; startShell(); } }

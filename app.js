@@ -66,6 +66,14 @@ export async function callApi(path, user, body) {
     return { ...j, ok: r.ok && j.ok !== false, status: r.status };
   } catch (e) { return { ok: false, status: 0, message: "Could not reach the server (" + API_URL.replace(/^https?:\/\//, "") + "). Check your connection, or that API_URL in firebase-config.js is your real Vercel address." }; }
 }
+// Calls an endpoint that needs no login (used before the account exists).
+export async function postPublic(path, body) {
+  try {
+    const r = await fetch(API_URL + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+    const j = await r.json().catch(() => ({}));
+    return { ...j, ok: r.ok && j.ok !== false, status: r.status };
+  } catch (e) { return { ok: false, status: 0, message: "Could not reach the server (" + API_URL.replace(/^https?:\/\//, "") + "). Check your connection, or sign in with Google instead." }; }
+}
 // Asks the server to email a welcome message. Resolves true only when the server really sent it.
 export async function sendWelcome(user) {
   const r = await callApi("/api/welcome", user);
