@@ -462,7 +462,8 @@ function renderSettings() {
       <label class="l">Email</label><input value="${esc(user.email)}" disabled>
       <label class="l">Class</label><input value="${esc(me.className || "")}" disabled>
       <button class="btn full" id="saveProf">Save changes</button></div>` + installCardHTML() + appearanceHTML() + lowPanel() + '<p class="credit">Emoji artwork: Twemoji by Twitter, Inc. and contributors, CC-BY 4.0.</p>' +
-    `<button class="btn ghost full" id="out3">${ic("logout")}Sign out</button>`;
+    `<div class="panel"><div class="panel-h"><h3>${ic("shield")}Legal</h3></div><a class="srow" href="privacy.html"><span class="ic">${ic("shield")}</span><div class="grow"><b>Privacy Policy</b></div><span class="chev2">${ic("arrow")}</span></a><a class="srow" href="terms.html"><span class="ic">${ic("file")}</span><div class="grow"><b>Terms and Conditions</b></div><span class="chev2">${ic("arrow")}</span></a></div>` +
+     `<button class="btn ghost full" id="out3">${ic("logout")}Sign out</button>`;
   hydrate($("s-settings")); bindInstall($("s-settings"));
   $("lowT").onchange = () => { const on = $("lowT").checked; window.JPLow.set(on); toast(on ? "Low-data mode is on" : "Low-data mode is off", "info"); setTimeout(() => location.reload(), 700); };
   $("out3").onclick = () => askSignOut(() => signOut(auth));
@@ -494,7 +495,7 @@ function renderProfile() {
     <div class="pf-card"><div class="gstats"><div><b>${L.level}</b><small>Level</small></div><div><b>${me.totalExams || 0}</b><small>Exams</small></div><div><b>${best}</b><small>Best streak</small></div></div>
       <div class="pf-xp"><div class="row"><span>${L.title}</span><span>${L.into} / ${L.need} XP</span></div><div class="xpbar"><i style="width:${Math.max(3, L.pct)}%"></i></div></div></div></div>
     <div class="hm-body pf-body"><div class="mg-t">Activity</div><div class="mgroup">${row("results", "chart", "Results")}${row("saved", "bookmark", "Saved questions", savedCount() ? `<em>${savedCount()}</em>` : "")}${row("ch", "target", "Challenges")}${row("ann", "bell", "Notices")}</div>
-      <div class="mg-t">Account</div><div class="mgroup">${row("settings", "edit", "Edit profile")}${row("settings", "sun", "Appearance")}<button type="button" class="srow danger" data-out><span class="ic">${ic("logout")}</span><div class="grow"><b>Sign out</b></div></button></div>
+      <div class="mg-t">Account</div><div class="mgroup">${row("settings", "edit", "Edit profile")}${row("settings", "sun", "Appearance")}<a class="srow" href="privacy.html"><span class="ic">${ic("shield")}</span><div class="grow"><b>Privacy Policy</b></div><span class="chev2">${ic("arrow")}</span></a><a class="srow" href="terms.html"><span class="ic">${ic("file")}</span><div class="grow"><b>Terms and Conditions</b></div><span class="chev2">${ic("arrow")}</span></a><button type="button" class="srow danger" data-out><span class="ic">${ic("logout")}</span><div class="grow"><b>Sign out</b></div></button></div>
       <div class="mg-t">Badges</div>
       <details class="panel pdd bdd"><summary><span class="pdd-t"><b>Streak badges</b><small>${sN} of ${STREAK_TIERS.length} earned</small></span><i class="pdd-c"></i></summary><div class="badges">${STREAK_TIERS.map((t) => bdg(t[3], t[2])).join("")}</div></details>
       <details class="panel pdd bdd"><summary><span class="pdd-t"><b>Achievements</b><small>${aN} of ${Object.keys(ACH_BADGES).length} earned</small></span><i class="pdd-c"></i></summary><div class="badges">${Object.entries(ACH_BADGES).map(([k, [e, t]]) => bdg(k, t)).join("")}</div></details>

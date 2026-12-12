@@ -22,6 +22,7 @@
   <div class="hint hide" id="pwhint">At least 6 characters</div>
   <div class="auth-row" id="inrow"><label class="chk"><input type="checkbox" id="rem" checked><i data-i="check"></i>Remember me</label><a href="#" id="forgot">Forgot password?</a></div>
   <button id="go" class="btn-login" type="submit"><span id="gol" class="inlsp">Login</span><span class="go" data-i="arrow"></span></button></form>
+  <p class="legal-note" id="legal">By continuing, you agree to our <a href="terms.html">Terms and Conditions</a> and confirm you have read our <a href="privacy.html">Privacy Policy</a>.</p>
   </div>
   <div id="vv" class="hide">
     <p class="sub" id="vsub" style="margin:0 0 14px"></p>
@@ -47,6 +48,7 @@ function setMode(m){ mode=m; $("tIn").classList.toggle("on",m==="in"); $("tUp").
   $("f_name").classList.toggle("hide",m==="in"); $("gol").textContent = m==="in"?"Login":"Create account";
   $("ttl").textContent = m==="in"?"Welcome Back":"Join "+APP_NAME; $("sub").textContent = m==="in"?"Sign in":"Create your account";
   $("pw").autocomplete = m==="in"?"current-password":"new-password";
+  $("legal").innerHTML = (m==="in"?"By continuing, you agree to our ":"By signing up, you agree to our ")+'<a href="terms.html">Terms and Conditions</a> and confirm you have read our <a href="privacy.html">Privacy Policy</a>.';
   $("inrow").classList.toggle("hide", m==="up"); $("pwhint").classList.toggle("hide", m==="in");
   fieldErr("name"); fieldErr("pw"); $("pw").value = ""; }
 $("tIn").onclick=()=>setMode("in"); $("tUp").onclick=()=>setMode("up");
