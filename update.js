@@ -27,6 +27,7 @@ export function watchUpdates({ busy } = {}) {
   };
   const check = async () => { if (shown) return; const s = await sig(); if (!s) return; if (base === null) base = s; else if (s !== base) show(); };
   window.__jpCheckUpdate = check;
+  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.type === "jp-update") show(); });   // the saved copy is older than the server
   check(); setInterval(check, (document.documentElement.classList.contains("low") ? 15 : 3) * 60000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); });
   window.addEventListener("online", check); window.addEventListener("focus", check);

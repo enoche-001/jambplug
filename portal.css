@@ -813,3 +813,14 @@ html.low .goal,html.low .goal-cta,html.low .subc{box-shadow:none}html.low .bnav 
 .bdd{margin-bottom:12px}.bdd .badges{padding:12px 14px 16px;border-top:1px solid var(--border)}.bdd summary small{color:var(--muted);font-size:.76rem}
 .since{text-align:center;font-size:.76rem;color:var(--faint);margin:6px 0 10px}
 .panel.pdd{padding:0}
+
+/* ===== v34: Chrome tab fix + loading screens ===== */
+/* In a normal Chrome tab 100vh is taller than what you can see (the address bar), so the page itself scrolled and pushed the top of the app under the bar.
+   Pin the app to the visible screen instead. Installed mode is unchanged. */
+html.pgapp,html.pgapp body{height:100%;min-height:0;overflow:hidden}
+html.pgapp .shell.app2{position:fixed;inset:0;height:auto}
+html.pgapp #splash{display:flex}
+/* "Signing you in" screen (sign-in page) */
+#signing{position:fixed;inset:0;z-index:400;display:none;background:var(--bg);align-items:center;justify-content:center;flex-direction:column;gap:30px;text-align:center;padding:24px}
+#signing.on{display:flex}
+#signing .sg-t{font-weight:800;font-size:1.15rem}#signing .sg-s{margin-top:6px;font-size:.88rem;color:var(--muted,#667)}

@@ -1,7 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0f5fe"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="theme.js"></script>
-<script>try{if(localStorage.getItem("jp_in")==="1")location.replace("home.html")}catch(e){}</script>
+<script>window.signingIn=function(){var e=document.getElementById("signing");if(e)e.classList.add("on")};try{if(localStorage.getItem("jp_in")==="1")location.replace("home.html")}catch(e){}</script>
 <title>Sign in</title><link rel="stylesheet" href="portal.css"></head><body>
+<div id="signing" role="status" aria-live="polite"><div class="sp-stage"><i class="sp-ring"></i><i class="sp-dot"></i><i class="sp-dot"></i><i class="sp-dot"></i><div class="sp-core"><svg viewBox="0 0 48 48"><path d="M24 12l14 7-14 7-14-7z" fill="#fff"/><path d="M17 24v6c0 2 3.5 4 7 4s7-2 7-4v-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 19v9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></div></div><div><div class="sg-t">Signing you in…</div><div class="sg-s">Just a moment, setting up your PrepHub</div></div></div>
 <div class="auth" id="lw" style="visibility:hidden">
 <aside class="auth-side"><div class="brand"><span class="m" data-logo></span>PrepHub</div>
   <div><h2>Practise. Compete. Grow.</h2><ul><li><span data-i="target"></span>Timed practice exams</li><li><span data-i="flame"></span>Daily streaks and badges</li><li><span data-i="trophy"></span>Class leaderboard</li></ul></div><small></small></aside>
@@ -97,7 +98,7 @@ $("vfrm").onsubmit = async (ev) => {
     const c = await createUserWithEmailAndPassword(auth, pend.email, pend.pw);
     await updateProfile(c.user, { displayName: pend.name });
     try { localStorage.setItem("jp_in", "1"); } catch (e) {}
-    location.replace("home.html");   // nothing is written to the database until username + class are done
+    signingIn(); location.replace("home.html");   // nothing is written to the database until username + class are done
   } catch (e) {
     busy = false; $("vgo").disabled = false; $("vgol").textContent = "Verify and create account";
     if (e.code === "auth/email-already-in-use") { toast(nice(e), true); pend = null; $("vv").classList.add("hide"); $("mainv").classList.remove("hide"); setMode("in"); }
@@ -108,12 +109,12 @@ $("google").onclick = async () => {
   if (!configured) return toast("Finish firebase-config.js first", true);
   await keep();
   busy = true;
-  try { await signInWithPopup(auth, new GoogleAuthProvider()); location.replace("home.html"); }
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); signingIn(); location.replace("home.html"); }
   catch (e) { busy = false; toast(nice(e), true); }
 };
 $("forgot").onclick = async (e) => { e.preventDefault(); const em=$("email").value.trim();
   if(!em) return toast("Type your email first", true);
   try{ await sendPasswordResetEmail(auth, em); toast("Reset link sent"); }catch(x){ toast(nice(x), true); } };
-onAuthStateChanged(auth, (u) => { if (u && busy) return; if (u) { try { localStorage.setItem("jp_in", "1"); } catch (e) {} location.replace("home.html"); } else { try { localStorage.removeItem("jp_in"); } catch (e) {} $("lw").style.visibility = "visible"; } });
+onAuthStateChanged(auth, (u) => { if (u && busy) return; if (u) { try { localStorage.setItem("jp_in", "1"); } catch (e) {} signingIn(); location.replace("home.html"); } else { try { localStorage.removeItem("jp_in"); } catch (e) {} $("lw").style.visibility = "visible"; } });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script></body></html>

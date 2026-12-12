@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#f0f5fe"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="theme.js"></script><title>PrepHub</title><link rel="stylesheet" href="portal.css"></head><body>
+<script src="theme.js"></script><script>document.documentElement.classList.add("pgapp")</script><title>PrepHub</title><link rel="stylesheet" href="portal.css"></head><body>
 <div id="splash"><div class="sp-stage"><i class="sp-ring"></i><i class="sp-dot"></i><i class="sp-dot"></i><i class="sp-dot"></i><div class="sp-core"><svg viewBox="0 0 48 48"><path d="M24 12l14 7-14 7-14-7z" fill="#fff"/><path d="M17 24v6c0 2 3.5 4 7 4s7-2 7-4v-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 19v9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></div></div><div class="sp-name" id="spn">PrepHub</div></div>
 <div id="setup" class="login onb hide"><div class="auth-deco"><span class="d1"></span><span class="d2"></span><span class="d3"></span><span class="d4"></span></div><button class="tbtn auth-theme" data-theme-toggle></button><div class="lcard" id="setupCard" role="dialog" aria-modal="true" aria-live="polite"></div></div>
 
@@ -50,7 +50,7 @@ import { levelHTML, riskHTML, dailyPanel, weekPanel, shieldPanel, streakPanel, h
 import { mountChat } from "./chat.js";
 import { CLOUDINARY } from "./firebase-config.js";
 import { onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { doc, getDoc, setDoc, updateDoc, collection, getDocs, query, orderBy, where, writeBatch, runTransaction, onSnapshot, arrayUnion, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { Timestamp, doc, getDoc, setDoc, updateDoc, collection, getDocs, query, orderBy, where, writeBatch, runTransaction, onSnapshot, arrayUnion, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
 let user, me, anns = [], exams = [], results = [], subj = {}, lbScope = "day", lbWho = "all", exSub = "", exQ = "", exView = "exam", exYr = "", loadTok = 0, rsQ = "", rsO = "", anQ = "", closeSb, unChat = null;
 document.title = APP_NAME; $("bn").textContent = $("spn").textContent = APP_NAME;
@@ -136,8 +136,11 @@ async function startShell() {
   $("bnav").innerHTML = nb("dash", "Home", "home") + nb("exams", "Exams", "exam") + `<button class="fab" id="fab" type="button" aria-label="Practise now">${ICON.zap}</button>` + nb("lb", "Ranks", "trophy") + `<button data-k="profile" id="navMe"><span class="nav-av" id="navMeAv"></span><span>Me</span></button>`;
   $("bnav").querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => go(b.dataset.k))); $("fab").onclick = openQuick;
   $("ahAv").onclick = () => go("profile"); $("ahBell").innerHTML = ic("bell") + '<i class="bell-dot hide"></i>'; $("ahBell").onclick = () => go("ann"); paintMe();
+  const sv = { anns: cLoad("anns"), exams: cLoad("exams"), results: cLoad("results") }, hadAll = !!(sv.anns && sv.exams && sv.results);
+  if (sv.anns) { anns = sv.anns; H.anns = true; } if (sv.exams) { exams = sv.exams; H.exams = true; } if (sv.results) { results = sv.results; H.results = true; }
   const first = new URLSearchParams(location.search).get("tab") || "dash"; go(first, "init"); ready();
-  [subj] = await Promise.all([loadSubjects(), loadAnns(), loadExams(), loadResults(), loadSaved(user.uid)]); paintBell(); if (!["chat", "settings"].includes(cur)) go(cur, "pop");
+  const rs = await Promise.all([loadSubjects(), loadAnns(), loadExams(), loadResults(), loadSaved(user.uid)]); subj = rs[0]; paintBell();
+  if (!["chat", "settings"].includes(cur) && (!hadAll || rs[1] || rs[2] || rs[3])) go(cur, "pop");
   watchEmoji(); watchUpdates(); checkWins();
 }
 let cur = "dash", depth = 0;
@@ -153,19 +156,40 @@ function go(k, mode) {
   const need = { dash: [loadAnns, loadExams, loadResults], exams: [loadExams, loadResults], ch: [loadResults], lb: [loadResults], comp: [loadExams], results: [loadResults], ann: [loadAnns] }[k] || [];
   $("content").scrollTop = 0;
   if (mode === "init") return run();
-  // Every tab switch shows a short loading screen while fresh data comes in.
-  const t = ++loadTok; setLoading(true);
-  Promise.all([...need.map((f) => f()), new Promise((r) => setTimeout(r, 450))]).then(() => { if (t !== loadTok) return; try { run(); } finally { setLoading(false); $("content").scrollTop = 0; } });
+  const t = ++loadTok;
+  if (need.every((f) => H[nameOf(f)])) {   // we already have this tab's data: show it at once, refresh quietly in the background
+    setLoading(false); run();
+    const old = need.filter((f) => Date.now() - T[nameOf(f)] > 45000);
+    if (old.length) Promise.all(old.map((f) => f())).then((ch) => {
+      if (t !== loadTok || cur !== k || !ch.some(Boolean)) return; const a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
+      const sc = $("content").scrollTop; run(); $("content").scrollTop = sc; });
+    return;
+  }
+  // First ever visit (nothing saved yet): a short loading screen while the first data comes in.
+  setLoading(true);
+  Promise.all(need.map((f) => f())).then(() => { if (t !== loadTok) return; try { run(); } finally { setLoading(false); $("content").scrollTop = 0; } });
 }
 function setLoading(on) { const t = $("tabload"), c = $("content"); if (on) t.innerHTML = '<div class="tl-ring" aria-hidden="true"></div><p class="tl-t">Loading</p>' + skel(3); t.classList.toggle("hide", !on); c.classList.toggle("loading", on); }
 
 /* ---------- data ---------- */
+/* Saved copy of the lists: the app paints from this at once, then refreshes quietly from the server. */
+const H = { anns: false, exams: false, results: false }, T = { anns: 0, exams: 0, results: 0 };
+const CK = (n) => "jp_c_" + (user ? user.uid : "x") + "_" + n;
+const isTs = (x) => x && typeof x === "object" && typeof x.seconds === "number" && typeof x.nanoseconds === "number";
+const cSave = (n, v) => { try { localStorage.setItem(CK(n), JSON.stringify(v, (k, x) => (isTs(x) ? { __ts: [x.seconds, x.nanoseconds] } : x))); } catch (e) {} };
+const cLoad = (n) => { try { const t = localStorage.getItem(CK(n)); return t ? JSON.parse(t, (k, x) => (x && x.__ts ? new Timestamp(x.__ts[0], x.__ts[1]) : x)) : null; } catch (e) { return null; } };
+const same = (a, b) => { try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return false; } };
+const nameOf = (f) => (f === loadAnns ? "anns" : f === loadExams ? "exams" : "results");
+// Each loader returns true only when the list really changed. On a failed fetch the saved copy stays on screen.
 async function loadAnns() { try { const s = await getDocs(query(collection(db, "announcements"), orderBy("createdAt", "desc")));
-  anns = s.docs.map((d) => d.data()).filter((a) => a.audience === "all" || a.audience === me.track); } catch (e) { anns = []; } }
+  const n = s.docs.map((d) => d.data()).filter((a) => a.audience === "all" || a.audience === me.track); H.anns = true; T.anns = Date.now();
+  if (same(n, anns)) return false; anns = n; cSave("anns", n); return true; } catch (e) { return false; } }
 async function loadExams() { try { const [s, sj] = await Promise.all([getDocs(query(collection(db, "exams"), where("published", "==", true))), loadSubjects()]);
-  exams = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => examFits(e, me.track, sj)); } catch (e) { exams = []; } }
+  const n = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => examFits(e, me.track, sj)); H.exams = true; T.exams = Date.now();
+  if (same(n, exams)) return false; exams = n; cSave("exams", n); return true; } catch (e) { return false; } }
 async function loadResults() { try { const s = await getDocs(query(collection(db, "results"), where("uid", "==", user.uid)));
-  results = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)); } catch (e) { results = []; } }
+  const n = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)); H.results = true; T.results = Date.now();
+  if (same(n, results)) return false; results = n; cSave("results", n); return true; } catch (e) { return false; } }
 
 /* ---------- sections ---------- */
 const annItem = (a) => `<div class="item gold"><b>${esc(a.title)}</b><p style="margin:4px 0;color:var(--text);font-size:.88rem">${esc(a.body).replace(/\n/g, "<br>")}</p><small>${fmtDate(a.createdAt)}</small></div>`;
