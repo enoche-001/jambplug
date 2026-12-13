@@ -11,9 +11,12 @@ const grouped = (m) => { const r = m.reactions || {}, by = new Map(); Object.key
 
 // Class chat, WhatsApp style: profile pictures, grouped bubbles, swipe (or tap, then Reply) to answer a message, tap a message to react.
 // Messages vanish after 7 days (hidden here at once, deleted for good by the Firestore TTL policy on "expireAt").
-export function mountChat(el, { db, classId, className, uid, username, role, canMod, photoURL, full, onBack, base, seed, onSent, delMsg, onHead, moderate }) {
+export function mountChat(el, { db, classId, className, uid, username, role, canMod, photoURL, full, onBack, base, seed, onSent, delMsg, onHead, moderate, kind, peer }) {
+  const dm = kind === "dm";
   const path = base || ["classes", classId, "messages"];   // class chat by default; direct messages pass their own path
-  el.innerHTML = `<div class="chat${full ? " full" : ""}"><div class="chat-h">${full ? `<button class="tbtn sm" id="cbk" aria-label="Back">${ic("back")}</button>` : ""}<b>${full ? "" : ic("chat")}<span>${esc(className || "Class chat")}</span></b><small>Disappears after 7 days</small></div>
+  const sub = dm ? "Private chat · clears after 7 days" : "Class chat · clears after 7 days";
+  const lead = dm ? `<span class="chh-av">${avatar((peer && peer.photoURL) || "", className, "av")}</span>` : `<span class="chh-av grp">${ic("users")}</span>`;
+  el.innerHTML = `<div class="chat ${dm ? "dm" : "grp"}${full ? " full" : ""}"><div class="chat-h">${full ? `<button class="tbtn sm" id="cbk" aria-label="Back">${ic("back")}</button>` : ""}<b class="chh">${lead}<span class="chh-t"><span class="chh-n">${esc(className || "Class chat")}</span><small>${sub}</small></span></b><span class="kpill ${dm ? "dm" : "grp"}">${ic(dm ? "lock" : "users")}${dm ? "Private" : "Class"}</span></div>
     <div class="chat-body" id="cb"><p class="empty">Loading…</p></div><div class="rbar hide" id="rb"></div><div class="epanel hide" id="ep"></div>
     <div class="chat-in"><button class="tbtn emo-btn" id="eb" type="button" aria-label="Emoji">${ic("smile")}</button><input id="ci" maxlength="500" placeholder="Message" autocomplete="off" enterkeyhint="send"><button class="btn" id="cs" aria-label="Send">${ic("send")}</button></div>
     <div class="rxsheet hide" id="rs"></div></div>`;
@@ -48,13 +51,20 @@ export function mountChat(el, { db, classId, className, uid, username, role, can
   }, () => { body.innerHTML = '<p class="empty">Could not load the chat.</p>'; });
 
   (seed ? Promise.resolve({ docs: [] }) : getDocs(collection(db, "classes", classId, "members"))).then((s) => { s.docs.forEach((d) => { photos[d.id] = d.data().photoURL || ""; names[d.id] = d.data().username || d.data().name || ""; }); render(); }).catch(() => {});
-  // full-screen like WhatsApp; keeps the input above the keyboard
+  // Docked like WhatsApp: the chat fills the screen above the bottom tab bar, so the typing box is always visible and people can still switch tabs.
+  // While typing (keyboard or emoji panel open) the tab bar steps aside and the chat fills the space the keyboard leaves, so messages stay on screen.
   const vv = window.visualViewport; let fit = null;
+  const typing = () => document.activeElement === inp || epOn;
+  const setTyping = () => { document.body.classList.toggle("chat-typing", !!full && typing()); if (fit) fit(); };
   if (full) {
-    const bk = el.querySelector("#cbk"); if (bk) bk.onclick = () => onBack && onBack(); const hd = el.querySelector(".chat-h b"); if (hd && onHead) { hd.style.cursor = "pointer"; hd.onclick = onHead; }
-    fit = () => { box.style.height = vv.height + "px"; box.style.top = vv.offsetTop + "px"; if (document.activeElement === inp) body.scrollTop = body.scrollHeight; };
-    if (vv) { vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit); fit(); }
-    inp.addEventListener("focus", () => setTimeout(() => { body.scrollTop = body.scrollHeight; }, 300));
+    const bk = el.querySelector("#cbk"); if (bk) bk.onclick = () => onBack && onBack(); const hd = el.querySelector(".chat-h .chh"); if (hd && onHead) { hd.style.cursor = "pointer"; hd.onclick = onHead; }
+    const dockTop = () => { const bn = document.getElementById("bnav"); let t = window.innerHeight; if (!bn || bn.classList.contains("hide") || getComputedStyle(bn).display === "none") return t;
+      [...bn.children].forEach((c) => { const r = c.getBoundingClientRect(); if (r.height) t = Math.min(t, r.top); }); return Math.max(0, t - 10); };   // 10px clears the round button's ring
+    fit = () => { const vh = vv ? vv.height : window.innerHeight, ot = vv ? vv.offsetTop : 0, bottom = document.body.classList.contains("chat-typing") ? ot + vh : Math.min(dockTop(), ot + vh);
+      box.style.top = ot + "px"; box.style.height = Math.max(240, bottom - ot) + "px"; if (typing()) body.scrollTop = body.scrollHeight; };
+    if (vv) { vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit); } window.addEventListener("resize", fit); fit();
+    inp.addEventListener("focus", () => { setTyping(); setTimeout(() => { fit(); body.scrollTop = body.scrollHeight; }, 300); });
+    inp.addEventListener("blur", () => setTimeout(setTyping, 60));
   }
 
   /* ----- emoji keyboard ----- */
@@ -62,7 +72,8 @@ export function mountChat(el, { db, classId, className, uid, username, role, can
   function backspace() { const v = inp.value, s = inp.selectionStart == null ? v.length : inp.selectionStart, e = inp.selectionEnd == null ? s : inp.selectionEnd; if (e > s) return inp.setRangeText("", s, e, "end");
     const arr = window.Intl && Intl.Segmenter ? [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(v.slice(0, s))].map((x) => x.segment) : [...v.slice(0, s)]; const cut = arr.length ? arr[arr.length - 1].length : 0; if (cut) inp.setRangeText("", s - cut, s, "end"); }
   function setEp(on) { epOn = on; ep.classList.toggle("hide", !on); eb.classList.toggle("on", on); eb.innerHTML = ic(on ? "keyboard" : "smile"); eb.setAttribute("aria-label", on ? "Keyboard" : "Emoji");
-    if (on) { if (document.activeElement === inp) inp.blur(); if (!pk) pk = mountPicker(ep, { onPick: insert, onBack: backspace }); setTimeout(() => { body.scrollTop = body.scrollHeight; }, 60); } }
+    if (on) { if (document.activeElement === inp) inp.blur(); if (!pk) pk = mountPicker(ep, { onPick: insert, onBack: backspace }); setTimeout(() => { body.scrollTop = body.scrollHeight; }, 60); }
+    setTyping(); }
   eb.onclick = () => { if (epOn) { setEp(false); inp.focus(); } else setEp(true); };
   inp.addEventListener("focus", () => { if (epOn) setEp(false); });
 
@@ -125,6 +136,7 @@ export function mountChat(el, { db, classId, className, uid, username, role, can
     try { if (moderate && !(await moderate(text))) { inp.value = text; return; } pending = true; await addDoc(collection(db, ...path), data); if (onSent) onSent(text); }
     catch (e) { inp.value = text; toast("Could not send: " + e.message, true); }
   }
-  el.querySelector("#cs").onclick = send; inp.onkeydown = (e) => { if (e.key === "Enter") send(); };
-  return () => { unsub(); if (fit && vv) { vv.removeEventListener("resize", fit); vv.removeEventListener("scroll", fit); } };
+  const sendBtn = el.querySelector("#cs"); sendBtn.addEventListener("pointerdown", (e) => e.preventDefault()); sendBtn.addEventListener("mousedown", (e) => e.preventDefault());   // tapping Send must not close the keyboard
+  sendBtn.onclick = () => { send(); if (full && !epOn) inp.focus(); }; inp.onkeydown = (e) => { if (e.key === "Enter") send(); };
+  return () => { unsub(); document.body.classList.remove("chat-typing"); if (fit) { window.removeEventListener("resize", fit); if (vv) { vv.removeEventListener("resize", fit); vv.removeEventListener("scroll", fit); } } };
 }

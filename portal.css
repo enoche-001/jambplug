@@ -856,3 +856,50 @@ a.srow{text-decoration:none}a.srow:hover{text-decoration:none}
 #rpn{width:100%;margin-bottom:10px}
 .item.rp .rp-who{margin:4px 0;font-size:.88rem}.item.rp.foul{border-left:4px solid var(--err)}
 .rp-q{margin:6px 0;padding:8px 12px;border-left:3px solid var(--bd2);background:var(--s2);border-radius:8px;font-size:.84rem;overflow-wrap:anywhere;color:var(--text)}
+
+/* ---- v44: docked chat (tab bar stays), WhatsApp-style header, class chat vs private chat ---- */
+.chat-h{justify-content:flex-start;gap:10px;padding:10px 12px}
+.chat-h .chh{flex:1;display:flex;align-items:center;gap:10px;min-width:0}.chat-h .chh svg{color:inherit}
+.chh-av{flex:none;width:40px;height:40px;border-radius:50%;overflow:hidden;display:grid;place-items:center}.chh-av .av{width:40px;height:40px;font-size:.8rem}
+.chh-av.grp,.grp-av{background:linear-gradient(145deg,#10b981,#047857);color:#fff;border-radius:50%;display:grid;place-items:center}.chh-av.grp svg{width:21px;height:21px;color:#fff}
+.chh-t{display:flex;flex-direction:column;min-width:0}.chh-n{font-weight:800;font-size:.98rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-h .chh-t small{display:block!important;font-size:.7rem;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpill{flex:none;display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:99px;font-size:.66rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase}.kpill svg{width:12px;height:12px}
+.kpill.dm{background:var(--primary-l);color:var(--primary)}.kpill.grp{background:rgba(16,185,129,.14);color:#047857}
+:root[data-theme=dark] .kpill.grp{color:#34d399;background:rgba(16,185,129,.18)}
+/* class chat = green group feel, private chat = blue one-to-one feel */
+.chat.grp .chat-h{border-bottom:2px solid rgba(16,185,129,.55)}
+.chat.dm .chat-h{border-bottom:2px solid var(--primary-m)}
+.chat.grp .chat-body{background:color-mix(in srgb,#10b981 6%,var(--s2))}
+.chat.grp .msg.mine .bub{background:#0f9f6e;border-color:#0f9f6e}
+.chat.grp .chat-in .btn{background:#0f9f6e;border-color:#0f9f6e}
+/* newest messages sit at the bottom next to the typing box, like WhatsApp */
+.chat-body>:first-child{margin-top:auto}
+.chat-in{flex:none}
+.chat.full{z-index:30;bottom:auto}
+.chat.full .chat-h{padding-top:calc(10px + env(safe-area-inset-top))}
+.chat.full .chat-in{padding-bottom:10px}
+body.chat-typing .bnav{display:none!important}
+body.chat-typing .chat.full .chat-in{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+/* Messages list: class chat row vs private rows */
+.dmrow.grp{border-color:rgba(16,185,129,.45);background:rgba(16,185,129,.08);margin-bottom:12px}
+.dmrow .grp-av{flex:none;width:42px;height:42px}.dmrow .grp-av svg{width:21px;height:21px}
+.dm-lbl{margin:2px 2px 8px}
+/* profile: Message button sits in the blue card, under the stats */
+.pv-msg{margin-top:14px}.pv-msg .btn{background:#fff;color:#1a47b8;border-color:#fff;font-weight:800}.pv-msg .btn.ghost{background:rgba(255,255,255,.18);color:#fff;border-color:transparent}
+.pv-msg .empty{color:rgba(255,255,255,.85);margin:0 0 8px;font-size:.82rem}
+.pv-act{margin-top:2px}
+
+/* ---- v45: Facebook-style notification badges ---- */
+@keyframes nbpulse{0%{box-shadow:0 0 0 0 rgba(255,93,108,.65)}70%{box-shadow:0 0 0 8px rgba(255,93,108,0)}100%{box-shadow:0 0 0 0 rgba(255,93,108,0)}}
+.nb,.bell-dot.n{min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:#ff3b4e;color:#fff;font:800 .64rem/18px 'DM Sans',sans-serif;font-style:normal;text-align:center;border:2px solid var(--bg);box-sizing:content-box;animation:nbpulse 1.6s ease-out infinite;pointer-events:none}
+.bell-dot{animation:nbpulse 1.6s ease-out infinite}
+.bell-dot.n{top:3px;right:2px;width:auto;box-sizing:content-box}
+.nav-item .nb{margin-left:auto;position:static;border-color:transparent}
+.bnav button .nb{position:absolute;top:0;left:calc(50% + 6px);border-color:var(--surface)}
+.tile-i{position:relative}.tile-i .nb{position:absolute;top:-6px;right:-6px;border-color:var(--surface)}
+.dmrow .nb.in{position:static;border-color:transparent}
+@media(prefers-reduced-motion:reduce){.nb,.bell-dot{animation:none}}
+.nb,.bell-dot.n{box-sizing:border-box;min-width:20px;height:20px;line-height:16px;padding:0 4px}
+.bell-dot.n{top:-4px;right:-4px}
+.bnav button .nb{top:2px;left:calc(50% + 4px)}

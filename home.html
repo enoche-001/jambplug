@@ -49,10 +49,10 @@ import { loadSaved, savedList, savedCount, unsaveQuestion, wireStudy, okSvg, myC
 import { dk, levelInfo, challengeState, atRisk, streakLive } from "./engage.js";
 import { levelHTML, riskHTML, dailyPanel, weekPanel, shieldPanel, streakPanel, heatPanel, levelPanel, quickPanel } from "./challenges.js";
 import { mountChat } from "./chat.js";
-import { initSocial, moderate, renderInbox, mountThread, messagesOn, setMessagesOn, blockedList, unblock, syncProfile } from "./social.js";
+import { initSocial, unreadCount, pokeInbox, moderate, renderInbox, mountThread, messagesOn, setMessagesOn, blockedList, unblock, syncProfile } from "./social.js";
 import { CLOUDINARY } from "./firebase-config.js";
 import { onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { Timestamp, doc, getDoc, setDoc, updateDoc, collection, getDocs, query, orderBy, where, writeBatch, runTransaction, onSnapshot, arrayUnion, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { Timestamp, doc, getDoc, setDoc, updateDoc, collection, getDocs, query, orderBy, where, writeBatch, runTransaction, onSnapshot, arrayUnion, serverTimestamp, limit } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
 let user, me, anns = [], exams = [], results = [], subj = {}, lbScope = "day", lbWho = "all", exSub = "", exQ = "", exView = "exam", exYr = "", loadTok = 0, rsQ = "", rsO = "", anQ = "", closeSb, unChat = null;
 document.title = APP_NAME; $("bn").textContent = $("spn").textContent = APP_NAME;
@@ -143,7 +143,7 @@ async function startShell() {
   const first = new URLSearchParams(location.search).get("tab") || "dash"; go(first, "init"); ready();
   const rs = await Promise.all([loadSubjects(), loadAnns(), loadExams(), loadResults(), loadSaved(user.uid)]); subj = rs[0]; paintBell();
   if (!["chat", "settings"].includes(cur) && (!hadAll || rs[1] || rs[2] || rs[3])) go(cur, "pop");
-  initSocial({ db, user, getMe: () => me, openThread: (i) => openThread(i, false), goMe: () => go("profile") }); watchEmoji(); watchUpdates(); checkWins();
+  initSocial({ db, user, getMe: () => me, openThread: (i) => openThread(i, false), goMe: () => go("profile"), onUnread: () => paintBadges(), chatUnread: () => NB.chat }); watchChat(); watchEmoji(); watchUpdates(); checkWins();
 }
 let cur = "dash", depth = 0;
 function paintUser() { syncProfile(); paintMe(); if (cur === "dash" && $("dashBody")) paintDash(); $("uavw").innerHTML = avatar(me.photoURL, me.name || me.username, "uav", true); $("un").textContent = shownName(me); $("ur").textContent = [me.username ? "@" + me.username : "", me.className || TRACKS[me.track]?.label || ""].filter(Boolean).join(" · "); }
@@ -151,7 +151,7 @@ window.addEventListener("popstate", (e) => { const k = e.state && e.state.tab; i
 function go(k, mode) {
   if (!TITLES[k] || (k === "comp" && !compId)) k = "dash"; const prev = cur; if (unChat) { unChat(); unChat = null; } cur = k; if (k !== "dm") dmWith = null;
   document.querySelectorAll(".section").forEach((s) => s.classList.toggle("active", s.id === "s-" + k));
-  $("tt").textContent = TITLES[k][0]; $("ah").classList.toggle("hide", k === "dash" || k === "chat" || k === "profile" || (k === "dm" && !!dmWith)); $("shell").dataset.k = k; if (k === "ann") markSeen(); markActive($("nav"), k); closeSb && closeSb();
+  $("tt").textContent = TITLES[k][0]; $("ah").classList.toggle("hide", k === "dash" || k === "chat" || k === "profile" || (k === "dm" && !!dmWith)); $("shell").dataset.k = k; if (k === "ann") markSeen(); if (k === "exams") markExamsSeen(); if (k === "chat") markChatSeen(); markActive($("nav"), k); closeSb && closeSb();
   if (mode === "init") history.replaceState({ tab: k }, "", "?tab=" + k); else if (!mode) { const rep = consumeDrop(); if (k !== prev || rep) history[rep ? "replaceState" : "pushState"]({ tab: k }, "", "?tab=" + k); if (!rep) depth++; }
   $("bnav").querySelectorAll("button[data-k]").forEach((b) => b.classList.toggle("on", b.dataset.k === k || (b.dataset.k === "profile" && k === "settings")));
   const run = { dash: renderDash, exams: renderExams, ch: renderChallenges, comp: renderComp, saved: renderSaved, hall: renderHall, chat: renderChat, dm: renderDm, lb: renderLb, results: renderResults, ann: renderAnn, profile: renderProfile, settings: renderSettings }[k];
@@ -207,7 +207,39 @@ function paintMe() {
 const annNewest = () => (anns[0] && anns[0].createdAt && anns[0].createdAt.seconds) || 0;
 const annSeen = () => { try { return +localStorage.getItem("jp_ann_" + user.uid) || 0; } catch (e) { return 0; } };
 function markSeen() { try { localStorage.setItem("jp_ann_" + user.uid, String(annNewest())); } catch (e) {} paintBell(); }
-function paintBell() { const on = annNewest() > annSeen(); document.querySelectorAll(".bell-dot").forEach((d) => d.classList.toggle("hide", !on)); }
+function paintBell() { paintBadges(); }
+/* ---------- Facebook-style notification badges ----------
+   Red pulsing counts on: Messages icon (private + class chat), Class chat, Exams, Notices.
+   They clear when the person opens that tab. "Seen" is remembered on this phone, so nothing is flagged the very first time. */
+const NB = { chat: 0, chatNewest: 0, exams: 0 }; let lastChatN = -1, chatUn = null;
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const annCount = () => { const s = annSeen(); return anns.filter((a) => a.createdAt && a.createdAt.seconds > s).length; };
+const exKey = () => "jp_exn_" + user.uid;
+function exSeen() { const v = lsGet(exKey()); if (v === null) return null; try { return new Set(JSON.parse(v)); } catch (e) { return null; } }
+function markExamsSeen() { if (!H.exams) return; lsSet(exKey(), JSON.stringify(exams.map((e) => e.id))); NB.exams = 0; paintBadges(); }
+function calcExams() { if (!H.exams) return; const seen = exSeen(); if (!seen) { markExamsSeen(); return; } NB.exams = exams.filter((e) => !seen.has(e.id)).length; }
+const chatKey = () => "jp_chatn_" + user.uid + "_" + me.classId;
+function markChatSeen() { if (!NB.chatNewest) return; lsSet(chatKey(), String(NB.chatNewest)); NB.chat = 0; paintBadges(); }
+function watchChat() {
+  if (chatUn) chatUn(); if (!me || !me.classId) return;
+  if (lsGet(chatKey()) === null) lsSet(chatKey(), String(Date.now()));   // first time on this phone: old messages are not "new"
+  chatUn = onSnapshot(query(collection(db, "classes", me.classId, "messages"), orderBy("createdAt", "desc"), limit(30)), (snap) => {
+    const seen = +lsGet(chatKey()) || 0; let n = 0, top = 0;
+    snap.docs.forEach((d) => { const x = d.data({ serverTimestamps: "estimate" }), t = x.createdAt ? x.createdAt.toMillis() : Date.now(); top = Math.max(top, t); if (x.uid !== user.uid && t > seen) n++; });
+    NB.chat = n; NB.chatNewest = top; if (cur === "chat") { markChatSeen(); return; } paintBadges(); }, () => {});
+}
+function badge(el, n) { let b = el.querySelector(":scope > i.nb"); if (!n) { if (b) b.remove(); return; } if (!b) { b = document.createElement("i"); b.className = "nb"; el.appendChild(b); } const t = n > 9 ? "9+" : String(n); if (b.textContent !== t) b.textContent = t; }
+const BT = { chat: ".nav-item[data-k=chat], .tile[data-tile=chat] .tile-i", exams: ".nav-item[data-k=exams], .bnav button[data-k=exams], .tile[data-tile=exams] .tile-i", ann: ".nav-item[data-k=ann]" };
+function paintBadges() {
+  if (!user || !me) return; calcExams(); if (cur === "exams" && NB.exams) { markExamsSeen(); return; }
+  const v = { chat: NB.chat, exams: NB.exams, ann: annCount() };
+  Object.keys(BT).forEach((k) => document.querySelectorAll(BT[k]).forEach((el) => badge(el, v[k])));
+  const m = unreadCount() + NB.chat;   // header Messages icon = private messages + class chat
+  document.querySelectorAll(".dm-dot").forEach((d) => { d.classList.toggle("hide", !m); d.classList.toggle("n", m > 0); d.textContent = m ? (m > 9 ? "9+" : m) : ""; });
+  document.querySelectorAll(".bell-dot:not(.dm-dot)").forEach((d) => { d.classList.toggle("hide", !v.ann); d.classList.toggle("n", v.ann > 0); d.textContent = v.ann ? (v.ann > 9 ? "9+" : v.ann) : ""; });
+  if (NB.chat !== lastChatN) { lastChatN = NB.chat; pokeInbox(); }
+  const tot = m + v.exams + v.ann; document.title = (tot ? "(" + (tot > 9 ? "9+" : tot) + ") " : "") + document.title.replace(/^\(\d+\+?\)\s*/, "");
+}
 /* ---------- home ---------- */
 const TILES = [["exams", "Exams", "exam"], ["quick", "Quick 10", "zap"], ["mock", "JAMB mock", "rocket"], ["pq", "Past papers", "book"], ["ch", "Challenges", "target"], ["chat", "Class chat", "chat"], ["saved", "Saved", "bookmark"], ["hall", "Hall of fame", "crown"]];
 const SUBHUE = ["#2f6bed,#5b8cff", "#0f7c8a,#32b6c4", "#3d4fc4,#6a7cf0", "#1d5fa8,#4aa0e6", "#0b6e63,#2fb39f", "#4a3fb0,#7f74e6"];
@@ -423,7 +455,7 @@ function renderExams() {
   $("exlist").querySelectorAll(".fold").forEach((f, i) => { f.querySelector(".fold-h").addEventListener("click", () => { const n = names[i]; if (f.classList.contains("open")) exOpen.add(n); else exOpen.delete(n); }); });
   $("exlist").querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => (location.href = "exam.html?id=" + b.dataset.s)));
 }
-function renderChat() { unChat = mountChat($("chatbox"), { db, classId: me.classId, className: me.className, uid: user.uid, username: me.username, role: "student", canMod: false, photoURL: me.photoURL || "", full: matchMedia("(max-width:768px)").matches, onBack: () => (depth > 0 ? history.back() : go("dash", "init")), moderate: (t) => moderate(t, "class") }); }
+function renderChat() { unChat = mountChat($("chatbox"), { db, classId: me.classId, className: me.className, uid: user.uid, username: me.username, role: "student", canMod: false, photoURL: me.photoURL || "", full: matchMedia("(max-width:768px)").matches, onBack: () => (depth > 0 ? history.back() : go("dash", "init")), moderate: (t) => moderate(t, "class"), kind: "class" }); }
 let dmWith = null, dmStop = null, dmFromInbox = false;
 const openThread = (info, fromInbox) => { dmWith = info; dmFromInbox = !!fromInbox; if (cur === "dm") { if (unChat) { unChat(); unChat = null; } $("ah").classList.add("hide"); renderDm(); } else go("dm"); };
 function renderDm() {
@@ -434,7 +466,7 @@ function renderDm() {
     unChat = () => { if (dmStop) { dmStop(); dmStop = null; } };
   } else {
     el.innerHTML = `<div class="panel"><div class="panel-h"><h3>${ic("mail")}Messages</h3></div><div id="dmInbox">${skel(3)}</div><p class="dm-note">Messages disappear after 7 days. Be kind: you can block or report anyone from their profile.</p></div>`;
-    unChat = renderInbox($("dmInbox"), { onOpen: (info) => openThread(info, true) });
+    unChat = renderInbox($("dmInbox"), { onOpen: (info) => openThread(info, true), onClass: () => go("chat") });
   }
 }
 let lbView = "rank";

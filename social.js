@@ -77,11 +77,12 @@ export async function openProfile(uid, hint = {}) {
       <div class="pf-chips">${p && p.className ? `<span>${ic("school")}${esc(p.className)}</span>` : ""}${p && p.course ? `<span>${ic("target")}${esc(p.course)}</span>` : ""}${p && p.wins ? `<span>${ic("trophy")}${p.wins} win${p.wins === 1 ? "" : "s"}</span>` : ""}</div>
       ${p && p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : ""}
     ${p ? `<div class="gstats"><div><b>${p.level || 1}</b><small>Level</small></div><div><b>${p.totalExams || 0}</b><small>Exams</small></div><div><b>${p.avg || 0}%</b><small>Average</small></div><div><b>${p.bestStreak || 0}</b><small>Best streak</small></div></div>`
-      : `<p class="pf-bio">No stats yet. This student has not opened the updated app.</p>`}</div>
+      : `<p class="pf-bio">No stats yet. This student has not opened the updated app.</p>`}
+      <div class="pv-msg">${blocked ? `<p class="empty">You blocked this student.</p><button class="btn full ghost" id="pvUn">Unblock</button>`
+        : !same ? `<p class="empty">You can only message students in your own class.</p>` : off ? `<p class="empty">This student is not taking messages right now.</p>` : `<button class="btn full" id="pvMsg">${ic("chat")}Message</button>`}</div></div>
     ${earned.length ? `<div class="mg-t">Badges</div><div class="badges pv-b">${earned.slice(0, 12).map(([k, t]) => `<div class="bdg">${badgeSVG(k)}<small>${esc(t)}</small></div>`).join("")}</div>` : ""}
-    <div class="pv-act">${blocked ? `<p class="empty">You blocked this student.</p><button class="btn full ghost" id="pvUn">Unblock</button>`
-      : !same ? `<p class="empty">You can only message students in your own class.</p>` : off ? `<p class="empty">This student is not taking messages right now.</p>` : `<button class="btn full" id="pvMsg">${ic("chat")}Message</button>`}
-      <div class="row" style="gap:8px;margin-top:8px">${blocked ? "" : `<button class="btn ghost sm grow" id="pvBl">Block</button>`}<button class="btn ghost sm grow" id="pvRp">Report</button></div></div></div>`;
+    <div class="pv-act">
+      <div class="row" style="gap:8px">${blocked ? "" : `<button class="btn ghost sm grow" id="pvBl">Block</button>`}<button class="btn ghost sm grow" id="pvRp">Report</button></div></div></div>`;
   $("mx").onclick = () => closeLayer();
   const info = { uid, name, photoURL: photo, username: (p && p.username) || "" };
   if ($("pvMsg")) $("pvMsg").onclick = () => { closeLayer(); setTimeout(() => C.openThread(info), 80); };
@@ -111,20 +112,23 @@ function reportForm(target, name, back) {
 const otherOf = (d) => d.users.find((u) => u !== C.user.uid);
 const unread = (d) => d.lastFrom && d.lastFrom !== C.user.uid && ms(d.lastAt) > ms((d.seen || {})[C.user.uid]);
 export const unreadCount = () => inbox.filter(unread).length;
-function paintDot() { const n = unreadCount(); document.querySelectorAll(".dm-dot").forEach((d) => d.classList.toggle("hide", !n)); document.querySelectorAll(".dm-n").forEach((d) => { d.textContent = n > 9 ? "9+" : String(n); d.classList.toggle("hide", !n); }); }
+export const pokeInbox = () => subs.forEach((f) => f());
+function paintDot() { const n = unreadCount(); if (C.onUnread) C.onUnread(); document.querySelectorAll(".dm-n").forEach((d) => { d.textContent = n > 9 ? "9+" : String(n); d.classList.toggle("hide", !n); }); }
 function watchInbox() {
   if (inboxUn) inboxUn();
   inboxUn = onSnapshot(query(collection(C.db, "dms"), where("users", "array-contains", C.user.uid)), (s) => {
     inbox = s.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })).filter((d) => d.lastAt).sort((a, b) => ms(b.lastAt) - ms(a.lastAt)); paintDot(); subs.forEach((f) => f());
   }, () => {});
 }
-export function renderInbox(el, { onOpen }) {
+export function renderInbox(el, { onOpen, onClass }) {
   const draw = async () => { const blocked = new Set((await blockedList()).map((b) => b.uid));
     const list = inbox.filter((d) => !blocked.has(otherOf(d)));
-    el.innerHTML = list.length ? `<div class="dmlist">${list.map((d) => { const o = otherOf(d), nm = (d.names && d.names[o]) || {}, u = unread(d);
+    const cls = onClass && C.getMe().classId ? `<button type="button" class="dmrow grp" id="dmCls"><span class="grp-av">${ic("users")}</span><div class="grow"><b>${esc(C.getMe().className || "Class chat")}</b><small>Class chat · everyone in your class</small></div>${C.chatUnread && C.chatUnread() ? `<i class="nb in">${C.chatUnread() > 9 ? "9+" : C.chatUnread()}</i>` : ""}<span class="kpill grp">${ic("users")}Class</span></button>` : "";
+    el.innerHTML = cls + (list.length ? `<div class="mg-t dm-lbl">Private messages</div><div class="dmlist">${list.map((d) => { const o = otherOf(d), nm = (d.names && d.names[o]) || {}, u = unread(d);
       return `<button type="button" class="dmrow${u ? " un" : ""}" data-o="${esc(o)}">${avatar(nm.photoURL, nm.name || nm.username, "av")}<div class="grow"><b>${esc(nm.name || nm.username || "Student")}</b><small>${d.lastFrom === C.user.uid ? "You: " : ""}${esc(d.lastText || "")}</small></div><div class="dmr"><em>${ago(d.lastAt)}</em>${u ? "<i></i>" : ""}</div></button>`; }).join("")}</div>`
-      : `<div class="rempty">${ic("chat")}<b>No messages yet</b><small>Tap a student's name or picture on Ranks or Class chat, then Message.</small></div>`;
-    el.querySelectorAll(".dmrow").forEach((b) => (b.onclick = () => { const d = list.find((x) => otherOf(x) === b.dataset.o), nm = (d.names && d.names[b.dataset.o]) || {}; onOpen({ uid: b.dataset.o, name: nm.name || nm.username || "Student", photoURL: nm.photoURL || "", username: nm.username || "" }); })); };
+      : `<div class="rempty">${ic("chat")}<b>No messages yet</b><small>Tap a student's name or picture on Ranks or Class chat, then Message.</small></div>`);
+    if ($("dmCls")) $("dmCls").onclick = onClass;
+    el.querySelectorAll(".dmrow[data-o]").forEach((b) => (b.onclick = () => { const d = list.find((x) => otherOf(x) === b.dataset.o), nm = (d.names && d.names[b.dataset.o]) || {}; onOpen({ uid: b.dataset.o, name: nm.name || nm.username || "Student", photoURL: nm.photoURL || "", username: nm.username || "" }); })); };
   draw(); subs.add(draw); return () => subs.delete(draw);
 }
 
@@ -141,7 +145,7 @@ export async function mountThread(el, { other, onBack, full }) {
   seen();
   const stop = mountChat(el, { db: C.db, className: other.name || other.username || "Student", uid, username: me.username, role: "student", canMod: false, photoURL: me.photoURL || "", full,
     base: ["dms", pid, "messages"], seed: { photos: { [other.uid]: other.photoURL || "", [uid]: me.photoURL || "" }, names: { [other.uid]: other.username || other.name, [uid]: me.username } },
-    delMsg: "This removes it for both of you.", moderate: (t) => moderate(t, "dm", other.uid), onBack, onHead: () => openProfile(other.uid, other),
+    delMsg: "This removes it for both of you.", moderate: (t) => moderate(t, "dm", other.uid), kind: "dm", peer: other, onBack, onHead: () => openProfile(other.uid, other),
     onSent: (text) => updateDoc(ref, { lastText: text.slice(0, 120), lastAt: serverTimestamp(), lastFrom: uid, names, ["seen." + uid]: serverTimestamp() }).catch(() => {}) });
   const t = setInterval(() => { if (document.visibilityState === "visible") seen(); }, 20000);
   return () => { stop(); clearInterval(t); seen(); };
