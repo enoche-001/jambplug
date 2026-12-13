@@ -1,9 +1,9 @@
 // PrepHub service worker.
 // First visit: the whole app (pages, styles, scripts, icons) is saved on the phone.
 // Every visit after that opens from the saved copy at once (no waiting on the network), and the newest files
-// are fetched quietly in the background so the NEXT open (or the "Update now" button) has them.
+// are fetched quietly in the background so the NEXT open has them. Updates are always silent: no toast, no button.
 // Raise V whenever you publish a new version so every phone drops its old copy.
-const V = "jp-v39";
+const V = "jp-v40";
 const FILES = ["./", "index.html", "home.html", "privacy.html", "terms.html", "exam.html", "portal.css", "theme.js", "app.js", "richtext.js", "chat.js", "emoji.js", "engage.js", "challenges.js", "comp.js", "study.js", "update.js", "share.js", "firebase-config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "emoji-a.svg", "emoji-b.svg", "emoji-c.svg"];
 const FB = ["app", "auth", "firestore"].map((m) => "https://www.gstatic.com/firebasejs/10.12.0/firebase-" + m + ".js");
 
@@ -21,14 +21,20 @@ self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== V).map((x) => caches.delete(x)))).then(() => self.clients.claim()));
 });
 
-const tell = () => self.clients.matchAll({ type: "window" }).then((cs) => cs.forEach((c) => c.postMessage({ type: "jp-update" })));
+// Fetch the WHOLE new set first, then save it in one go, so a phone never mixes new pages with old scripts.
+let refreshing = false;
+const refreshAll = () => { if (refreshing) return Promise.resolve(); refreshing = true;
+  return Promise.all(FILES.map((f) => fetch(f, { cache: "reload" }).then((r) => (r.ok ? [keyOf(new URL(f, self.registration.scope)), r] : null)).catch(() => null)))
+    .then((all) => caches.open(V).then((c) => Promise.all(all.filter(Boolean).map(([k, r]) => c.put(k, r)))))
+    .catch(() => {}).then(() => { refreshing = false; }); };
+self.addEventListener("message", (e) => { if (e.data && e.data.type === "jp-refresh") e.waitUntil(refreshAll()); });
 
 // Saved copy now, fresh copy fetched in the background and saved for next time.
 const fromSavedThenRefresh = (e, req, key) => caches.open(V).then((c) => c.match(key).then((hit) => {
   const net = fetch(req.mode === "navigate" ? key.href : req, { cache: "no-cache" }).then((n) => {
     if (n && n.ok) {
-      // The saved copy is older than what is now on the server: tell the open app so it shows "Update available".
-      if (hit) { const a = hit.headers.get("etag") || hit.headers.get("last-modified"), b = n.headers.get("etag") || n.headers.get("last-modified"); if (a && b && a !== b) tell(); }
+      // The saved copy is older than what is now on the server: quietly fetch the whole new set for the next open.
+      if (hit) { const a = hit.headers.get("etag") || hit.headers.get("last-modified"), b = n.headers.get("etag") || n.headers.get("last-modified"); if (a && b && a !== b) refreshAll(); }
       c.put(key, n.clone());
     }
     return n; }).catch(() => null);

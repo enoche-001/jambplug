@@ -40,7 +40,7 @@
 <div id="modal" class="modal sheetm hide"><div class="mbox" id="mbox"></div></div>
 
 <script type="module">
-import { auth, db, sendWelcome, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses, askSignOut, fmtMarks, examFits, hit, searchBar, reviewHTML, wireReview, firstName, shownName, fold, rich, dirAttr, isMathSubject } from "./app.js";
+import { auth, db, sendWelcome, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, waBannerHTML, waCardHTML, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses, askSignOut, fmtMarks, examFits, hit, searchBar, reviewHTML, wireReview, firstName, shownName, fold, rich, dirAttr, isMathSubject } from "./app.js";
 import { watchEmoji } from "./emoji.js";
 import { watchUpdates } from "./update.js";
 import { compInfo, compCardHTML, scoreboardHTML, compOver, ranked, leftText } from "./comp.js";
@@ -221,7 +221,7 @@ function dashBody() {
     <div class="goal"><div class="goal-row"><div class="ring">${ringSVG(done / tot)}<b>${done}/${tot}</b></div><div class="goal-t"><b>Today's goal</b><small>${left ? left + (left === 1 ? " challenge" : " challenges") + " to go" : "All done. Well done!"}</small></div></div>
       <div class="gstats"><div><b id="myRank">${myRankTxt}</b><small>Rank today</small></div><div><b>${avg}%</b><small>Average</small></div><div><b>${n}</b><small>Exams</small></div></div>
       <button type="button" class="goal-cta" id="goEx">Practise ${ic("arrow")}</button></div></div>
-    <div class="hm-body">${inst}${st && atRisk(me, day) ? `<div class="risk2">${ic("flame")}<b>Your ${st}-day streak ends tonight</b><button class="btn sm" data-quick>Quick 10</button></div>` : ""}
+    <div class="hm-body">${inst}${waBannerHTML()}${st && atRisk(me, day) ? `<div class="risk2">${ic("flame")}<b>Your ${st}-day streak ends tonight</b><button class="btn sm" data-quick>Quick 10</button></div>` : ""}
       <div class="tiles">${TILES.map(tile).join("")}</div><div data-compbox></div>
       ${subs.length ? `<div class="sec-h"><h3>Subjects</h3><button type="button" data-tile="exams">See all</button></div><div class="subrow">${subs.slice(0, 10).map((x, i) => `<button type="button" class="subc" data-sub="${esc(x)}" style="--g:${SUBHUE[i % SUBHUE.length]}"><span class="subc-i">${ic("zap")}</span><b>${esc(x)}</b><small>Quick 10</small></button>`).join("")}</div>` : ""}
       <div class="sec-h"><h3>Recent results</h3>${results.length ? '<button type="button" data-tile="results">See all</button>' : ""}</div>
@@ -461,7 +461,7 @@ function renderSettings() {
       <label class="l">Target JAMB score (out of 400)</label><input id="ps" type="number" inputmode="numeric" min="0" max="400" value="${(me.target || {}).score || ""}">
       <label class="l">Email</label><input value="${esc(user.email)}" disabled>
       <label class="l">Class</label><input value="${esc(me.className || "")}" disabled>
-      <button class="btn full" id="saveProf">Save changes</button></div>` + installCardHTML() + appearanceHTML() + lowPanel() + '<p class="credit">Emoji artwork: Twemoji by Twitter, Inc. and contributors, CC-BY 4.0.</p>' +
+      <button class="btn full" id="saveProf">Save changes</button></div>` + installCardHTML() + waCardHTML() + appearanceHTML() + lowPanel() + '<p class="credit">Emoji artwork: Twemoji by Twitter, Inc. and contributors, CC-BY 4.0.</p>' +
     `<div class="panel"><div class="panel-h"><h3>${ic("shield")}Legal</h3></div><a class="srow" href="privacy.html"><span class="ic">${ic("shield")}</span><div class="grow"><b>Privacy Policy</b></div><span class="chev2">${ic("arrow")}</span></a><a class="srow" href="terms.html"><span class="ic">${ic("file")}</span><div class="grow"><b>Terms and Conditions</b></div><span class="chev2">${ic("arrow")}</span></a></div>` +
      `<button class="btn ghost full" id="out3">${ic("logout")}Sign out</button>`;
   hydrate($("s-settings")); bindInstall($("s-settings"));

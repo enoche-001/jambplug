@@ -121,6 +121,7 @@ const P = {
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  whatsapp: '<path d="M3 21l1.6-4.8A8.5 8.5 0 1 1 8 19.6z"/><path d="M9 8.5c0 3.5 3 6.500 6.500 6.500l1-1.500-2-1-1 .8c-1-.4-1.900-1.300-2.300-2.300l.8-1-1-2z"/>',
   download: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>',
   refresh: '<path d="M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -303,6 +304,16 @@ export function installCardHTML() {
   return `<div class="panel"><div class="panel-h"><h3>${ic("download")}Install PrepHub</h3></div>${body}</div>`;
 }
 export function bindInstall(root = document) { root.querySelectorAll("[data-install]").forEach((b) => { b.onclick = async () => { await runInstall(); }; }); }
+
+
+/* ---- join the WhatsApp channel: banner on Home until it is tapped once (even if WhatsApp fails to open), card in Settings always ---- */
+export const WA_URL = "https://whatsapp.com/channel/0029VbEUVsy3gvWUazajQx0L";
+export const waSeen = () => { try { return !!localStorage.getItem("jp_wa"); } catch (e) { return false; } };
+export const waBannerHTML = () => waSeen() ? "" : `<div class="inst" id="waBan">${ic("whatsapp")}<b>Join our WhatsApp channel</b><a class="btn sm" data-wa href="${WA_URL}" target="_blank" rel="noopener noreferrer">Join</a></div>`;
+export const waCardHTML = () => `<div class="panel"><div class="panel-h"><h3>${ic("whatsapp")}WhatsApp channel</h3></div><p style="font-size:.84rem;margin-bottom:12px">News, exam dates and study tips from PrepHub.</p><a class="btn full" data-wa href="${WA_URL}" target="_blank" rel="noopener noreferrer">${ic("whatsapp")}${waSeen() ? "Open WhatsApp channel" : "Join WhatsApp channel"}</a></div>`;
+document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("[data-wa]"); if (!a) return;
+  try { localStorage.setItem("jp_wa", "1"); } catch (x) {}
+  const b = document.getElementById("waBan"); if (b) b.remove(); }, true);
 
 export async function askSignOut(doIt) { if (await confirmBox({ title: "Sign out?", confirmText: "Sign out", icon: "logout" })) doIt(); }
 
