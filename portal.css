@@ -831,3 +831,28 @@ a.srow{text-decoration:none}a.srow:hover{text-decoration:none}
 .mgroup a.srow{border-top:1px solid var(--border)}
 
 .inst .btn,.panel a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}.panel a.btn.full{display:flex;width:100%}
+
+/* ---- student profiles + direct messages ---- */
+.lb[data-uid],.cb-row[data-uid],.chat .mav[data-uid],.chat .who[data-uid]{cursor:pointer}
+.pv-top{background:linear-gradient(135deg,#2f6bed,#2459d4);color:#fff;border-radius:22px;padding:22px 14px 16px;text-align:center;margin-bottom:14px}
+.pv-top .pf-img{margin:0 auto 8px;display:grid}.pv-top h2{font-size:1.2rem;margin:4px 0 0;color:#fff}.pv-top>p{color:rgba(255,255,255,.8);font-size:.86rem;margin:2px 0 0}
+.pv .gstats{grid-template-columns:repeat(4,1fr)}
+.pv-b{margin-bottom:14px}.pv-act{margin-top:6px}.pv-act .empty{text-align:center;margin-bottom:8px}
+.dmlist{display:flex;flex-direction:column;gap:6px}
+.dmrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;border-radius:16px;border:1px solid var(--border);background:var(--surface);cursor:pointer;color:var(--text);font:inherit}
+.dmrow:hover{background:var(--s2)}.dmrow .grow{min-width:0}.dmrow b{display:block;font-size:.92rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dmrow small{display:block;color:var(--muted);font-size:.8rem;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dmrow.un{border-color:var(--primary-m);background:var(--primary-l)}.dmrow.un b,.dmrow.un small{color:var(--text);font-weight:700}
+.dmr{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}.dmr em{font-style:normal;font-size:.72rem;color:var(--faint)}.dmr i{width:10px;height:10px;border-radius:50%;background:var(--primary)}
+.dm-note{font-size:.76rem;color:var(--faint);margin:12px 2px 0;text-align:center}
+.dm-set{display:flex;align-items:center;gap:12px;padding:10px 2px}.dm-set .grow{min-width:0}.dm-set b{display:block;font-size:.9rem}.dm-set small{display:block;color:var(--muted);font-size:.78rem;margin-top:2px}.dm-set input[type=checkbox]{width:22px;height:22px;accent-color:var(--primary);flex:none}
+.nav-item .dm-n{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:#ff5d6c;color:#fff;font-style:normal;font-size:.68rem;font-weight:800;display:grid;place-items:center}
+.nav-item .dm-n.hide,.dm-dot.hide{display:none}
+
+/* ---- reports (student side form + admin tab) ---- */
+.rp-t{font-size:.88rem;color:var(--muted);margin:0 0 10px}.rp-list{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.rp-o{text-align:left;padding:12px 14px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;font-weight:600;cursor:pointer}
+.rp-o.on{border-color:var(--primary);background:var(--primary-l);color:var(--primary)}
+#rpn{width:100%;margin-bottom:10px}
+.item.rp .rp-who{margin:4px 0;font-size:.88rem}.item.rp.foul{border-left:4px solid var(--err)}
+.rp-q{margin:6px 0;padding:8px 12px;border-left:3px solid var(--bd2);background:var(--s2);border-radius:8px;font-size:.84rem;overflow-wrap:anywhere;color:var(--text)}

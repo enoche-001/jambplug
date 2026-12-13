@@ -1,4 +1,5 @@
 import { auth, db, API_URL, TRACKS, toast, confirmBox, esc, APP_NAME, ic, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, consumeDrop, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, loadSubjects, subjectsFor, askSignOut, fold, loader, saveXLSX, loadXLSX, fmtMarks, liveStreak, badgeSVG, BADGES, skel, examFits, hit, searchBar, rich, dirAttr, isMathSubject, norm, decodeText, parseCSV, canonSubject, sameSubject } from "./app.js";
+import { renderReports, openReportCount } from "./modtab.js";
 import { watchEmoji } from "./emoji.js"; import { watchUpdates } from "./update.js"; watchEmoji(); watchUpdates();
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, orderBy, limit, where, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
@@ -12,8 +13,8 @@ const GROUP_OPTS = (all) => [["", all], ...Object.entries(TRACKS).map(([k, t]) =
 document.title = "Admin · " + APP_NAME; $("bn").textContent = APP_NAME;
 
 const ITEMS = [{ label: "Overview" }, { k: "dash", t: "Overview", icon: "home" }, { label: "Manage" }, { k: "exams", t: "Exams", icon: "exam" }, { k: "questions", t: "Questions", icon: "help" }, { k: "students", t: "Students", icon: "users" },
-  { k: "classes", t: "Classes", icon: "school" }, { k: "subjects", t: "Subjects", icon: "book" }, { k: "ann", t: "Announcements", icon: "bell" }, { label: "Insights" }, { k: "results", t: "Results", icon: "chart" }, { k: "lb", t: "Leaderboard", icon: "trophy" }, { label: "Account" }, { k: "settings", t: "Settings", icon: "gear" }];
-const TITLES = { dash: "Overview", exams: "Exams", questions: "Questions", students: "Students", classes: "Classes", subjects: "Subjects", ann: "Announcements", results: "Results", lb: "Leaderboard", settings: "Settings" };
+  { k: "classes", t: "Classes", icon: "school" }, { k: "subjects", t: "Subjects", icon: "book" }, { k: "ann", t: "Announcements", icon: "bell" }, { k: "reports", t: "Reports", icon: "flag" }, { label: "Insights" }, { k: "results", t: "Results", icon: "chart" }, { k: "lb", t: "Leaderboard", icon: "trophy" }, { label: "Account" }, { k: "settings", t: "Settings", icon: "gear" }];
+const TITLES = { dash: "Overview", exams: "Exams", questions: "Questions", students: "Students", classes: "Classes", subjects: "Subjects", ann: "Announcements", reports: "Reports", results: "Results", lb: "Leaderboard", settings: "Settings" };
 
 /* ---------- helpers ---------- */
 const trackName = (t) => (!t || t === "all" ? "All classes" : t === "auto" ? "By subject" : TRACKS[t] ? TRACKS[t].label : t);
@@ -40,7 +41,7 @@ onAuthStateChanged(auth, async (u) => {
   if (!ok) { ready(); $("deny").classList.remove("hide"); $("uid").value = u.uid; return; }
   try { localStorage.setItem("jp_admin_in", "1"); } catch (e) {}
   $("shell").classList.remove("hide"); $("un").textContent = u.email; closeSb = wireSidebar(); buildNav($("nav"), ITEMS, (k) => go(k)); ready();
-  await loadAll(true); const p = new URLSearchParams(location.search); go(p.get("tab") || "dash", "init");
+  await loadAll(true); reportBadge(); const p = new URLSearchParams(location.search); go(p.get("tab") || "dash", "init");
 });
 $("back").onclick = $("out").onclick = () => askSignOut(() => signOut(auth));
 $("reload").onclick = safe(async () => { await loadAll(true); go(curTab, "pop", cur && cur.id); toast("Reloaded"); });
@@ -54,11 +55,12 @@ function go(k, mode, ex) {
   const st = { tab: k, ex: k === "questions" && cur ? cur.id : null };
   if (mode === "init") history.replaceState(st, "", "?tab=" + k);
   else if (!mode) { const rep = consumeDrop(); if (k !== prev || rep || st.ex !== prevEx) history[rep ? "replaceState" : "pushState"](st, "", "?tab=" + k); }
-  ({ dash: renderDash, exams: renderExams, questions: renderQuestions, students: renderStudents, classes: renderClasses, subjects: renderSubjects, ann: renderAnns, results: renderResults, lb: renderLb, settings: renderSettings })[k]();
+  ({ dash: renderDash, exams: renderExams, questions: renderQuestions, students: renderStudents, classes: renderClasses, subjects: renderSubjects, ann: renderAnns, reports: () => renderReports($("s-reports"), { db, onChange: reportBadge }), results: renderResults, lb: renderLb, settings: renderSettings })[k]();
   $("content").scrollTop = 0;
 }
 const openQuestions = (id) => { F.wq = ""; go("questions", null, id); };
 
+async function reportBadge() { const n = await openReportCount(db), el = $("nav").querySelector('[data-k="reports"]'); if (!el) return; let b = el.querySelector(".dm-n"); if (!b) { el.insertAdjacentHTML("beforeend", '<i class="dm-n hide"></i>'); b = el.querySelector(".dm-n"); } b.textContent = n > 99 ? "99+" : String(n); b.classList.toggle("hide", !n); }
 async function loadAll(show) {
   const L = show ? loader("Loading", ["Students and classes", "Exams", "Results and settings"]) : null; let n = 0;
   const g = async (q) => { try { return (await getDocs(q)).docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { console.warn(e); return []; } };

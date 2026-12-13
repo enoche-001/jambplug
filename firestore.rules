@@ -99,9 +99,101 @@ service cloud.firestore {
         allow read: if signedIn() && (isAdmin() || myClass(cid));
         allow create: if signedIn() && request.resource.data.uid == request.auth.uid
           && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
-          && myClass(cid);
+          && myClass(cid) && !banned() && noFoul(request.resource.data.text);
         // Reactions: any member can add, change or remove ONLY their own entry in the "reactions" map ({ uid: "emoji" }).
         allow update: if signedIn() && (isAdmin() || myClass(cid))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+          && request.resource.data.get('reactions', {}).diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([request.auth.uid])
+          && (!(request.auth.uid in request.resource.data.get('reactions', {}))
+              || (request.resource.data.reactions[request.auth.uid] is string && request.resource.data.reactions[request.auth.uid].size() <= 16));
+        allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      }
+    }
+
+    // Public student profile (what other students see) + direct messages.
+    // profiles/{uid}: a copy of the safe, public bits of a student's own profile. Only the owner writes it.
+    match /profiles/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.get('username', '') is string && request.resource.data.get('username', '').size() <= 20
+        && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 80
+        && request.resource.data.get('bio', '') is string && request.resource.data.get('bio', '').size() <= 200;
+      allow delete: if isAdmin();
+    }
+    // Blocked students: only the owner reads and edits the list. Anyone's rules can ask "does this block exist?".
+    match /users/{uid}/blocked/{b} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+    // Reports to the admin. type "user": a student reports another (a reason from the list is required, "Other" needs a note).
+    // type "foul": made automatically when someone tries to send foul language. Only the admin reads and handles them.
+    match /dmReports/{rid} {
+      allow create: if signedIn() && request.resource.data.by == request.auth.uid && request.resource.data.status == 'open'
+        && request.resource.data.reason is string && request.resource.data.reason.size() > 0 && request.resource.data.reason.size() <= 40
+        && request.resource.data.get('note', '') is string && request.resource.data.get('note', '').size() <= 300
+        && request.resource.data.get('text', '') is string && request.resource.data.get('text', '').size() <= 200
+        && ((request.resource.data.type == 'user' && request.resource.data.target is string && request.resource.data.target != request.auth.uid
+              && rid == request.auth.uid + '_' + request.resource.data.target
+              && request.resource.data.reason in ['Foul language', 'Harassment or bullying', 'Spam', 'Inappropriate content', 'Pretending to be someone', 'Other']
+              && (request.resource.data.reason != 'Other' || request.resource.data.get('note', '').size() >= 5))
+            || (request.resource.data.type == 'foul' && request.resource.data.reason == 'Foul language'));
+      allow read, update, delete: if isAdmin();
+    }
+    // Foul-language offences (counted by the app, can only go up), admin warnings and chat blocks.
+    match /modStats/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid && request.resource.data.fouls == 1;
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == uid && request.resource.data.fouls == resource.data.fouls + 1);
+      allow delete: if isAdmin();
+    }
+    match /modWarnings/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenAt']));
+    }
+    match /modBans/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if isAdmin();
+    }
+    function banned() { return exists(/databases/$(database)/documents/modBans/$(request.auth.uid)); }
+    function noFoul(t) { return !t.lower().matches('.*(fuck|bitch|nigga|nigger|asshole|motherfucker|whore|ashawo|olosho|oloshi).*'); }
+    // Direct messages only between students of the SAME class.
+    function sameClass(other) {
+      let cid = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('classId', null);
+      return cid != null && exists(/databases/$(database)/documents/classes/$(cid)/members/$(other));
+    }
+
+    function canDm(other) {
+      return sameClass(other) && !banned()
+        && !exists(/databases/$(database)/documents/users/$(other)/blocked/$(request.auth.uid))
+        && !exists(/databases/$(database)/documents/users/$(request.auth.uid)/blocked/$(other))
+        && (!exists(/databases/$(database)/documents/profiles/$(other))
+            || get(/databases/$(database)/documents/profiles/$(other)).data.get('dmOff', false) != true);
+    }
+    function dmUsers(pid) { return get(/databases/$(database)/documents/dms/$(pid)).data.users; }
+
+    // dms/{uidA_uidB} (ids sorted): one conversation between exactly two students.
+    match /dms/{pid} {
+      allow get: if signedIn() && (resource == null || request.auth.uid in resource.data.users);
+      allow list: if signedIn() && request.auth.uid in resource.data.users;
+      allow create: if signedIn() && request.resource.data.users is list && request.resource.data.users.size() == 2
+        && request.auth.uid in request.resource.data.users
+        && request.resource.data.users[0] < request.resource.data.users[1]
+        && pid == request.resource.data.users[0] + '_' + request.resource.data.users[1]
+        && canDm(request.resource.data.users[0] == request.auth.uid ? request.resource.data.users[1] : request.resource.data.users[0]);
+      allow update: if signedIn() && request.auth.uid in resource.data.users
+        && request.resource.data.users == resource.data.users
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastText', 'lastAt', 'lastFrom', 'seen', 'names'])
+        && request.resource.data.get('seen', {}).diff(resource.data.get('seen', {})).affectedKeys().hasOnly([request.auth.uid])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastFrom']) || request.resource.data.lastFrom == request.auth.uid);
+      allow delete: if isAdmin();
+
+      match /messages/{id} {
+        allow read: if signedIn() && request.auth.uid in dmUsers(pid);
+        allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.auth.uid in dmUsers(pid)
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
+          && noFoul(request.resource.data.text) && canDm(dmUsers(pid)[0] == request.auth.uid ? dmUsers(pid)[1] : dmUsers(pid)[0]);
+        allow update: if signedIn() && request.auth.uid in dmUsers(pid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
           && request.resource.data.get('reactions', {}).diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([request.auth.uid])
           && (!(request.auth.uid in request.resource.data.get('reactions', {}))

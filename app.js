@@ -263,7 +263,7 @@ export async function getBoard(scope, f) {
 }
 export function boardHTML(list, myUid, max = 20) {
   if (!list.length) return '<p class="empty">No scores yet.</p>';
-    return list.slice(0, max).map((e, i) => `<div class="lb ${e.uid === myUid ? "me" : ""}"><div class="rk">${rankSVG(e._r != null ? e._r : i)}</div>${avatar(e.photoURL, e.name)}
+    return list.slice(0, max).map((e, i) => `<div class="lb ${e.uid === myUid ? "me" : ""}" data-uid="${esc(e.uid)}" data-name="${esc(e.name || "")}" data-photo="${esc(e.photoURL || "")}"><div class="rk">${rankSVG(e._r != null ? e._r : i)}</div>${avatar(e.photoURL, e.name)}
     <div class="grow"><b>${esc(e.name || "Student")}${e.uid === myUid ? " (you)" : ""}</b><br><small style="color:var(--muted)">${esc(e.className || (TRACKS[e.track] ? TRACKS[e.track].label : ""))} · ${e.exams} exam${e.exams === 1 ? "" : "s"}</small></div><div class="pt">${e.points}</div></div>`).join("");
 }
 

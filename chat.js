@@ -11,12 +11,13 @@ const grouped = (m) => { const r = m.reactions || {}, by = new Map(); Object.key
 
 // Class chat, WhatsApp style: profile pictures, grouped bubbles, swipe (or tap, then Reply) to answer a message, tap a message to react.
 // Messages vanish after 7 days (hidden here at once, deleted for good by the Firestore TTL policy on "expireAt").
-export function mountChat(el, { db, classId, className, uid, username, role, canMod, photoURL, full, onBack }) {
+export function mountChat(el, { db, classId, className, uid, username, role, canMod, photoURL, full, onBack, base, seed, onSent, delMsg, onHead, moderate }) {
+  const path = base || ["classes", classId, "messages"];   // class chat by default; direct messages pass their own path
   el.innerHTML = `<div class="chat${full ? " full" : ""}"><div class="chat-h">${full ? `<button class="tbtn sm" id="cbk" aria-label="Back">${ic("back")}</button>` : ""}<b>${full ? "" : ic("chat")}<span>${esc(className || "Class chat")}</span></b><small>Disappears after 7 days</small></div>
     <div class="chat-body" id="cb"><p class="empty">Loading…</p></div><div class="rbar hide" id="rb"></div><div class="epanel hide" id="ep"></div>
     <div class="chat-in"><button class="tbtn emo-btn" id="eb" type="button" aria-label="Emoji">${ic("smile")}</button><input id="ci" maxlength="500" placeholder="Message" autocomplete="off" enterkeyhint="send"><button class="btn" id="cs" aria-label="Send">${ic("send")}</button></div>
     <div class="rxsheet hide" id="rs"></div></div>`;
-  const box = el.querySelector(".chat"), photos = {}, names = {}, body = el.querySelector("#cb"), inp = el.querySelector("#ci"), rb = el.querySelector("#rb"), ep = el.querySelector("#ep"), eb = el.querySelector("#eb"), rs = el.querySelector("#rs");
+  const box = el.querySelector(".chat"), photos = { ...((seed && seed.photos) || {}) }, names = { ...((seed && seed.names) || {}) }, body = el.querySelector("#cb"), inp = el.querySelector("#ci"), rb = el.querySelector("#rb"), ep = el.querySelector("#ep"), eb = el.querySelector("#eb"), rs = el.querySelector("#rs");
   let last = 0, msgs = [], sel = null, replyTo = null, firstLoad = true, pending = false, epOn = false, pk = null;
   const ms = (m) => (m.createdAt ? m.createdAt.toMillis() : Date.now());
   const nameOf = (u) => (u === uid ? "You" : names[u] || (msgs.find((x) => x.uid === u) || {}).username || "student");
@@ -29,9 +30,9 @@ export function mountChat(el, { db, classId, className, uid, username, role, can
       const sameP = p && p.uid === m.uid && new Date(ms(p)).toDateString() === dk && ms(m) - ms(p) < GAP, sameN = n && n.uid === m.uid && new Date(ms(n)).toDateString() === dk && ms(n) - ms(m) < GAP;
       const t = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       const q = m.reply ? `<div class="quote" data-q="${esc(m.reply.id)}" style="--h:${hue(m.reply.username)}"><b>${m.reply.uid === uid ? "You" : esc(m.reply.username || "student")}</b><span>${eh(m.reply.text)}</span></div>` : "";
-      const who = !mine && !sameP ? `<div class="who" style="--h:${hue(m.username)}">${esc(m.username || "student")}</div>` : "";
+      const who = !mine && !sameP ? `<div class="who" data-uid="${esc(m.uid)}" data-name="${esc(m.username || "")}" data-photo="${esc(photos[m.uid] || m.photoURL || "")}" style="--h:${hue(m.username)}">${esc(m.username || "student")}</div>` : "";
       const acts = sel === m.id ? `<div class="acts"><button data-a="reply">${ic("reply")}Reply</button>${mine || canMod ? `<button class="d" data-a="del">${ic("trash")}Delete</button>` : ""}</div>` : "";
-      const av = mine ? "" : `<div class="mav">${sameN ? "" : avatar(photos[m.uid] || m.photoURL, m.username, "av")}</div>`;
+      const av = mine ? "" : `<div class="mav"${sameN ? "" : ` data-uid="${esc(m.uid)}" data-name="${esc(m.username || "")}" data-photo="${esc(photos[m.uid] || m.photoURL || "")}"`}>${sameN ? "" : avatar(photos[m.uid] || m.photoURL, m.username, "av")}</div>`;
       const my = (m.reactions || {})[uid], g = grouped(m), total = g.reduce((a, x) => a + x[1].length, 0);
       const pick = sel === m.id ? `<div class="rxpick" role="group" aria-label="React">${QUICK.map((e) => `<button type="button" class="${my === e ? "on" : ""}" data-em="${esc(e)}" aria-label="React ${esc(e)}">${pic(e)}</button>`).join("")}<button type="button" class="more" data-more aria-label="More emoji">${ic("plus")}</button></div>` : "";
       const chips = g.length ? `<div class="rxs">${g.map(([e, us]) => `<button type="button" class="rx ${us.includes(uid) ? "me" : ""}" data-rx aria-label="${esc(e)} ${us.length}">${pic(e)}${us.length > 1 ? `<i>${us.length}</i>` : ""}</button>`).join("")}${g.length > 1 ? `<span class="rxn">${total}</span>` : ""}</div>` : "";
@@ -41,16 +42,16 @@ export function mountChat(el, { db, classId, className, uid, username, role, can
     body.innerHTML = html || '<p class="empty" style="text-align:center;margin-top:30px">No messages yet. Say hello.</p>';
     if (firstLoad || atEnd || pending) { body.scrollTop = body.scrollHeight; firstLoad = false; pending = false; }
   }
-  const unsub = onSnapshot(query(collection(db, "classes", classId, "messages"), orderBy("createdAt", "desc"), limit(100)), (snap) => {
+  const unsub = onSnapshot(query(collection(db, ...path), orderBy("createdAt", "desc"), limit(100)), (snap) => {
     const cut = Date.now() - WEEK; msgs = snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })).filter((m) => !m.createdAt || m.createdAt.toMillis() > cut).reverse();
     if (snap.metadata.hasPendingWrites) pending = true; render();
   }, () => { body.innerHTML = '<p class="empty">Could not load the chat.</p>'; });
 
-  getDocs(collection(db, "classes", classId, "members")).then((s) => { s.docs.forEach((d) => { photos[d.id] = d.data().photoURL || ""; names[d.id] = d.data().username || d.data().name || ""; }); render(); }).catch(() => {});
+  (seed ? Promise.resolve({ docs: [] }) : getDocs(collection(db, "classes", classId, "members"))).then((s) => { s.docs.forEach((d) => { photos[d.id] = d.data().photoURL || ""; names[d.id] = d.data().username || d.data().name || ""; }); render(); }).catch(() => {});
   // full-screen like WhatsApp; keeps the input above the keyboard
   const vv = window.visualViewport; let fit = null;
   if (full) {
-    const bk = el.querySelector("#cbk"); if (bk) bk.onclick = () => onBack && onBack();
+    const bk = el.querySelector("#cbk"); if (bk) bk.onclick = () => onBack && onBack(); const hd = el.querySelector(".chat-h b"); if (hd && onHead) { hd.style.cursor = "pointer"; hd.onclick = onHead; }
     fit = () => { box.style.height = vv.height + "px"; box.style.top = vv.offsetTop + "px"; if (document.activeElement === inp) body.scrollTop = body.scrollHeight; };
     if (vv) { vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit); fit(); }
     inp.addEventListener("focus", () => setTimeout(() => { body.scrollTop = body.scrollHeight; }, 300));
@@ -81,7 +82,7 @@ export function mountChat(el, { db, classId, className, uid, username, role, can
   function pickMore(id) { openSheet(`<div class="rxs-h"><b>React</b><button type="button" class="tbtn sm" data-close aria-label="Close">${ic("x")}</button></div><div id="rxp" class="rxs-pick"></div>`); mountPicker(rs.querySelector("#rxp"), { onPick: (ch) => { closeSheet(); react(id, ch); } }); }
   async function react(id, emoji) {
     const m = msgs.find((x) => x.id === id); if (!m) return; const same = (m.reactions || {})[uid] === emoji; sel = null;
-    try { await updateDoc(doc(db, "classes", classId, "messages", id), { ["reactions." + uid]: same ? deleteField() : emoji }); }
+    try { await updateDoc(doc(db, ...path, id), { ["reactions." + uid]: same ? deleteField() : emoji }); }
     catch (x) { toast("Could not react: " + (x.code === "permission-denied" ? "update the Firestore rules first" : x.message), true); }
   }
 
@@ -103,7 +104,7 @@ export function mountChat(el, { db, classId, className, uid, username, role, can
     if (chip) { showReactions(id); return; }
     const qt = e.target.closest(".quote"), a = e.target.closest("[data-a]"), b = e.target.closest(".bub");
     if (qt && qt.dataset.q) { const t = body.querySelector(`[data-id="${CSS.escape(qt.dataset.q)}"]`); if (t) { t.scrollIntoView({ block: "center", behavior: "smooth" }); t.classList.remove("flash"); void t.offsetWidth; t.classList.add("flash"); } return; }
-    if (a) { if (a.dataset.a === "reply") setReply(id); else { sel = null; render(); if (!(await confirmBox({ title: "Delete message?", message: "This removes it for everyone in the class.", confirmText: "Delete", danger: true }))) return; try { await deleteDoc(doc(db, "classes", classId, "messages", id)); } catch (x) {} } return; }
+    if (a) { if (a.dataset.a === "reply") setReply(id); else { sel = null; render(); if (!(await confirmBox({ title: "Delete message?", message: delMsg || "This removes it for everyone in the class.", confirmText: "Delete", danger: true }))) return; try { await deleteDoc(doc(db, ...path, id)); } catch (x) {} } return; }
     sel = b && sel !== id ? id : null; render();
     if (sel) { const t = body.querySelector(`[data-id="${CSS.escape(sel)}"]`); if (t) t.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
   });
@@ -121,7 +122,7 @@ export function mountChat(el, { db, classId, className, uid, username, role, can
   async function send() {
     const text = inp.value.trim(); if (!text || Date.now() - last < 800) return; last = Date.now(); inp.value = ""; const r = replyTo; clearReply();
     const data = { uid, username, role, text, photoURL: photoURL || "", createdAt: serverTimestamp(), expireAt: Timestamp.fromMillis(Date.now() + WEEK) }; if (r) data.reply = r;
-    try { pending = true; await addDoc(collection(db, "classes", classId, "messages"), data); }
+    try { if (moderate && !(await moderate(text))) { inp.value = text; return; } pending = true; await addDoc(collection(db, ...path), data); if (onSent) onSent(text); }
     catch (e) { inp.value = text; toast("Could not send: " + e.message, true); }
   }
   el.querySelector("#cs").onclick = send; inp.onkeydown = (e) => { if (e.key === "Enter") send(); };
