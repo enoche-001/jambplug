@@ -55,6 +55,7 @@ const allSubjects = () => { const m = new Map(); [...pool(), ...tuts.map((t) => 
 async function callAI(payload) {
   const r = await fetch(API_URL + "/api/ai-generate", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (await auth.currentUser.getIdToken()) }, body: JSON.stringify(payload) });
   let j; try { j = await r.json(); } catch (e) { throw new Error(r.status === 413 ? "Files are too big. Send fewer pages at a time." : "The server did not answer. Check the deployment and OPENROUTER_API_KEY."); }
+  if (!j.ok && payload.mode && /^Subject is required/i.test(j.message || "")) throw new Error("The server on Vercel is still the old version. Upload the new api folder, wait for Vercel to redeploy, then try again.");
   if (!j.ok) throw new Error(j.message || "AI failed"); return j;
 }
 async function createDrafts(rows) {
@@ -100,8 +101,8 @@ function mountIdeas(box) {
     if (v("mk")) { upd(); v("mk").onclick = safe(async () => {
       const rows = res.flatMap((g) => g.items.filter((x) => x.on).map((x) => ({ subject: g.subject, topic: x.t }))); if (!rows.length) return;
       const ids = await createDrafts(rows); res = null; paintSubs();
-      v("res").innerHTML = `<div class="item"><div class="panel-h" style="margin:0 0 6px"><h3>${ic("checkc")}Created ${ids.length} tutorial${ids.length === 1 ? "" : "s"}</h3></div><p style="font-size:.82rem;margin-bottom:10px">They are drafts and already ticked in Lesson notes and Flashcards. Next: build the prompt, paste it into Gemini or ChatGPT, then import the CSV. Tap Suggest topics again for the next batch.</p><button type="button" class="btn full" data-i="next">Go to Lesson notes</button></div>`;
-      v("next").onclick = () => openFold($("tpNotes")); }); }
+      v("res").innerHTML = `<div class="item"><div class="panel-h" style="margin:0 0 6px"><h3>${ic("checkc")}Created ${ids.length} tutorial${ids.length === 1 ? "" : "s"}</h3></div><p style="font-size:.82rem;margin-bottom:10px">They are now in your tutorial list as drafts and already ticked in Lesson notes and Flashcards. Next: open one of them, build the prompt, paste it into Gemini or ChatGPT, then import the CSV. Tap Suggest topics again for the next batch.</p><div class="wrapb"><button type="button" class="btn" data-i="next">Go to Lesson notes</button><button type="button" class="btn ghost" data-i="next2">Go to Flashcards</button></div></div>`;
+      v("next").onclick = () => openFold($("tpNotes")); v("next2").onclick = () => openFold($("tpCards")); }); }
   };
   v("go").onclick = safe(async () => {
     const subs = allSubjects().filter((x) => pick.has(subjKey(x))); if (!subs.length) return toast("Tick at least one subject", true);

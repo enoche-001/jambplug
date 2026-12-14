@@ -4,6 +4,7 @@
 import { auth, db, esc, APP_NAME, hydrate, toast, examFits, loadSubjects, rich, dirAttr, isMathSubject } from "./app.js";
 import { watchEmoji } from "./emoji.js";
 import { watchUpdates } from "./update.js";
+import { dget, dset } from "./store.js";
 import { notesHTML, readMins, shuffle, answerCard } from "./tutools.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, getDocs, setDoc, collection } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
@@ -31,15 +32,37 @@ function saveProg() {
 function flush() { clearTimeout(saveT); if (!user) return; setDoc(doc(db, "users", user.uid, "tutProgress", id), { known: prog.known, read: !!prog.read, total: cards.length, at: Date.now() }, { merge: true }).catch(() => {}); }
 addEventListener("pagehide", flush); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
 
+/* Quietly checks the tutorial against the server and refreshes the saved copy (and the card progress from other devices) for the next open. */
+async function freshen(uid, sv) {
+  try {
+    const t = await getDoc(doc(db, "tutorials", id));
+    if (!t.exists() || !t.data().published) return dset("tut_" + id, null);   // taken down: the next open says so
+    const d = t.data(); if (!examFits({ grouped: false, subject: d.subject, track: d.track || "auto" }, me.track, await loadSubjects())) return dset("tut_" + id, null);
+    const [a, b] = await Promise.all([getDocs(collection(db, "tutorials", id, "sections")), getDocs(collection(db, "tutorials", id, "cards"))]);
+    const by = (s) => s.docs.map((x) => ({ id: x.id, ...x.data() })).sort((x, y) => (x.ord || 0) - (y.ord || 0));
+    await dset("tut_" + id, { at: Date.now(), tut: { title: d.title, subject: d.subject, track: d.track || "auto" }, secs: by(a), cards: by(b) });
+    const p = await getDoc(doc(db, "users", uid, "tutProgress", id));
+    if (p.exists()) { const sk = p.data().known || [], mine = new Set(prog.known), add = sk.filter((k) => !mine.has(k)); if (add.length) { lsSet(PK(), JSON.stringify({ known: prog.known.concat(add).slice(0, 400), read: !!(prog.read || p.data().read) })); } }
+  } catch (e) {}
+}
+
 /* ---------- boot ---------- */
 onAuthStateChanged(auth, async (u) => {
   if (!u) { lsSet("jp_next", "learn.html?id=" + id); return (location.href = "index.html"); }
   user = u; if (!id) return stop("No tutorial selected.");
   try {
+    // Saved copy first: the notes open at once, then the newest version is fetched quietly for the next open.
+    let cm = null; try { cm = JSON.parse(lsGet("jp_c_" + u.uid + "_me")); } catch (e) {}
+    let sv = await dget("tut_" + id); if (!sv) { try { sv = JSON.parse(lsGet("jp_tut_" + id)); } catch (e) {} }
+    if (cm && cm.classId && sv && sv.tut && (sv.secs || sv.cards)) {
+      me = cm; tut = { id, ...sv.tut }; secs = sv.secs || []; cards = sv.cards || [];
+      prog = loadLocalProg() || { known: [], read: false }; known = prog.known.filter((k) => cards.some((c) => c.id === k));
+      start(); freshen(u.uid, sv); return;
+    }
     const ms = await getDoc(doc(db, "users", u.uid));
     if (!ms.exists() || !ms.data().classId) return location.replace("home.html");   // finish username + class first
     me = ms.data();
-    let cached = null; try { cached = JSON.parse(lsGet("jp_tut_" + id)); } catch (e) {}
+    let cached = await dget("tut_" + id); if (!cached) { try { cached = JSON.parse(lsGet("jp_tut_" + id)); } catch (e) {} }
     try {
       const t = await getDoc(doc(db, "tutorials", id));
       if (!t.exists() || !t.data().published) return stop("This tutorial is not available.");
@@ -48,7 +71,7 @@ onAuthStateChanged(auth, async (u) => {
       const [a, b] = await Promise.all([getDocs(collection(db, "tutorials", id, "sections")), getDocs(collection(db, "tutorials", id, "cards"))]);
       secs = a.docs.map((d) => ({ id: d.id, ...d.data() })).sort((x, y) => (x.ord || 0) - (y.ord || 0));
       cards = b.docs.map((d) => ({ id: d.id, ...d.data() })).sort((x, y) => (x.ord || 0) - (y.ord || 0));
-      lsSet("jp_tut_" + id, JSON.stringify({ tut: { title: tut.title, subject: tut.subject, track: tut.track || "auto" }, secs, cards }));
+      dset("tut_" + id, { at: Date.now(), tut: { title: tut.title, subject: tut.subject, track: tut.track || "auto" }, secs, cards });
     } catch (e) {
       if (!cached) throw e;   // offline: open the copy saved the last time
       tut = { id, ...cached.tut }; secs = cached.secs || []; cards = cached.cards || []; toast("You are offline. Showing the saved copy.", "info");

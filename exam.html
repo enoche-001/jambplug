@@ -37,6 +37,7 @@ import { wireStudy, okSvg, createChallenge, shareChallenge, challengeScores, chB
 import { compInfo, ranked, closesText } from "./comp.js";
 import { shuffleOptions, takeFor } from "./examtools.js";
 import { applyExam, levelInfo } from "./engage.js";
+import { dget, dset } from "./store.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, getDocs, addDoc, setDoc, collection, query, where, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const $ = (i) => document.getElementById(i);
@@ -96,14 +97,35 @@ async function showChallengeOnly() {
   $("chBack2").onclick = () => (location.href = "home.html?tab=ch");
 }
 
+// Saved copy first: a normal exam that was saved earlier (home.html saves them in the background) opens at once, then the newest version is fetched quietly.
+// Competitions and exams with limited attempts still ask the server, because those rules must be checked live.
+async function tryFast(u) {
+  let cm = null; try { cm = JSON.parse(localStorage.getItem("jp_c_" + u.uid + "_me")); } catch (x) {}
+  if (!cm || !cm.classId) return false;
+  const c = await dget("exq_" + id);
+  if (!c || !c.exam || !c.exam.published || c.exam.comp || c.exam.maxAttempts > 0 || !Array.isArray(c.qs) || !c.qs.length) return false;
+  me = cm; exam = { ...c.exam }; qs = c.qs.map((q) => ({ ...q })); freshen(u.uid); return true;
+}
+async function freshen() {
+  try {
+    const d = await getDoc(doc(db, "exams", id));
+    if (!d.exists() || !d.data().published || !examFits(d.data(), me.track, await loadSubjects())) return dset("exq_" + id, null);
+    const x = d.data(), s = await getDocs(collection(db, "exams", id, "questions"));
+    await dset("exq_" + id, { at: Date.now(), sig: (x.qCount || 0) + "|" + JSON.stringify(x.subjCounts || {}), exam: x, qs: s.docs.map((q) => ({ id: q.id, ...q.data() })) });
+  } catch (x) {}
+}
+
 onAuthStateChanged(auth, async (u) => {
   if (!u) { try { if (CH) localStorage.setItem("jp_next", "exam.html?ch=" + CH); } catch (e) {} return (location.href = "index.html"); }
   user = u; if (!id) return stop("No exam selected.");
   try {
-    const ms = await getDoc(doc(db, "users", u.uid));
-    if (!ms.exists() || !ms.data().classId) return location.replace("home.html");   // finish username + class first
-    me = ms.data();
-    if (CH) { if ((await loadChallenge()) === "played") return showChallengeOnly(); } else if (SAVED) { await loadSavedSet(); } else if (MOCK) { await loadMock(); } else {
+    const fast = !CH && !SAVED && !MOCK && (await tryFast(u));
+    if (!fast) {
+      const ms = await getDoc(doc(db, "users", u.uid));
+      if (!ms.exists() || !ms.data().classId) return location.replace("home.html");   // finish username + class first
+      me = ms.data();
+    }
+    if (fast) { /* exam and questions came from the saved copy */ } else if (CH) { if ((await loadChallenge()) === "played") return showChallengeOnly(); } else if (SAVED) { await loadSavedSet(); } else if (MOCK) { await loadMock(); } else {
       const e = await getDoc(doc(db, "exams", id));
       if (!e.exists() || !e.data().published) return stop("This exam is not available.");
       exam = e.data();

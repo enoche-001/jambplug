@@ -1,3 +1,12 @@
+# v22.6: loading screen once, instant saved copies, one Chats entry
+**Upload everything.** Cache `jp-v52`. No database or `firestore.rules` change.
+- **Loading screen** shows only when the app is first opened (`sessionStorage` flag `jp_sp`, class `nosp` in `portal.css`). Closing an exam, result or tutorial goes straight back to the list.
+- **Saved copies:** the student's profile is saved on the phone, so Home opens at once and is checked quietly afterwards. After Home loads, every exam's questions and every tutorial's notes and flashcards are saved in the background (`store.js`, Cache Storage `jpdata`). `exam.html` and `learn.js` open from that copy and refresh it quietly. Competitions and exams with limited attempts still ask the server. Low-data mode skips the background saving. A saved item is fetched again only when its question count changes or it is over 2 days old.
+- **Chats:** the chat icon at the top of Home and of every page is gone. "Class chat" is no longer a separate entry: Home has one **Chats** tile (and the desktop menu one **Chats** item) that opens the class chat and the private chats together, with one red count.
+
+# v22.5: AI topic ideas fix
+`https://backend.prephub.com.ng/api/ai-generate` now shows `version` and `features` (it must list `topics` and `syllabus`). If a Suggest tap says the server is the old version, the new `api/` folder has not reached Vercel yet. Cache `jp-v51`.
+
 # v22.4: AI topic ideas + syllabus (Admin > Tutorials)
 **Publish `firestore.rules` again** (new `syllabi` rule, admin only), then upload everything. Cache `jp-v50`.
 - **AI topic ideas:** tick subjects (or *Select all subjects*), tap *Suggest topics*. The AI lists topics you have NOT made yet (it is sent your existing tutorial titles). Untick any, tap *Create*, and they become drafts already ticked in Lesson notes and Flashcards. Then build the one prompt, paste it into Gemini or ChatGPT, import the CSV. Tap Suggest again for the next batch.

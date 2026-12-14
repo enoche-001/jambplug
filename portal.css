@@ -930,3 +930,6 @@ td .sel{margin:0;padding:6px 8px;font-size:.82rem}.pv .sel{width:auto;margin:6px
 
 /* v22.3: tutorials grouped by subject */
 #tplist .fold,.tsg .fold{margin-bottom:10px}#tplist .fold-in,.tsg .fold-in{padding-left:12px;padding-right:12px}
+
+/* splash shows only once per app opening (home.html sets .nosp after the first time) */
+html.nosp #splash{display:none!important}

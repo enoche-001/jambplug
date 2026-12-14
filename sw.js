@@ -3,8 +3,8 @@
 // Every visit after that opens from the saved copy at once (no waiting on the network), and the newest files
 // are fetched quietly in the background so the NEXT open has them. Updates are always silent: no toast, no button.
 // Raise V whenever you publish a new version so every phone drops its old copy.
-const V = "jp-v50";
-const FILES = ["./", "index.html", "home.html", "privacy.html", "terms.html", "exam.html", "learn.html", "portal.css", "theme.js", "app.js", "richtext.js", "examtools.js", "tutools.js", "learn.js", "chat.js", "emoji.js", "engage.js", "challenges.js", "comp.js", "study.js", "update.js", "share.js", "social.js", "select.js", "guard.js", "firebase-config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "emoji-a.svg", "emoji-b.svg", "emoji-c.svg"];
+const V = "jp-v52";
+const FILES = ["./", "index.html", "home.html", "privacy.html", "terms.html", "exam.html", "learn.html", "portal.css", "theme.js", "app.js", "richtext.js", "examtools.js", "tutools.js", "learn.js", "chat.js", "emoji.js", "engage.js", "challenges.js", "comp.js", "study.js", "update.js", "store.js", "share.js", "social.js", "select.js", "guard.js", "firebase-config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "emoji-a.svg", "emoji-b.svg", "emoji-c.svg"];
 const FB = ["app", "auth", "firestore"].map((m) => "https://www.gstatic.com/firebasejs/10.12.0/firebase-" + m + ".js");
 
 // One saved copy per page, whatever its ?tab=... or ?ch=... part is.
@@ -18,7 +18,7 @@ self.addEventListener("install", (e) => {
 });
 
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== V).map((x) => caches.delete(x)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== V && x !== "jpdata").map((x) => caches.delete(x)))).then(() => self.clients.claim()));
 });
 
 // Fetch the WHOLE new set first, then save it in one go, so a phone never mixes new pages with old scripts.

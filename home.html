@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#f0f5fe"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="theme.js"></script><script>document.documentElement.classList.add("pgapp")</script><title>PrepHub</title><link rel="stylesheet" href="portal.css"></head><body>
+<script src="theme.js"></script><script>document.documentElement.classList.add("pgapp");try{if(sessionStorage.getItem("jp_sp"))document.documentElement.classList.add("nosp");else sessionStorage.setItem("jp_sp","1")}catch(e){}</script><title>PrepHub</title><link rel="stylesheet" href="portal.css"></head><body>
 <div id="splash"><div class="sp-stage"><i class="sp-ring"></i><i class="sp-dot"></i><i class="sp-dot"></i><i class="sp-dot"></i><div class="sp-core"><svg viewBox="0 0 48 48"><path d="M24 12l14 7-14 7-14-7z" fill="#fff"/><path d="M17 24v6c0 2 3.5 4 7 4s7-2 7-4v-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 19v9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></div></div><div class="sp-name" id="spn">PrepHub</div></div>
 <div id="setup" class="login onb hide"><div class="auth-deco"><span class="d1"></span><span class="d2"></span><span class="d3"></span><span class="d4"></span></div><button class="tbtn auth-theme" data-theme-toggle></button><div class="lcard" id="setupCard" role="dialog" aria-modal="true" aria-live="polite"></div></div>
 
@@ -47,6 +47,7 @@ import { watchEmoji } from "./emoji.js";
 import { examQCount } from "./examtools.js";
 import { tutorialReady } from "./tutools.js";
 import { watchUpdates } from "./update.js";
+import { dget, dset } from "./store.js";
 import { compInfo, compCardHTML, scoreboardHTML, compOver, ranked, leftText } from "./comp.js";
 import { loadSaved, savedList, savedCount, unsaveQuestion, wireStudy, okSvg, myChallenges, shareChallenge } from "./study.js";
 import { dk, levelInfo, challengeState, atRisk, streakLive } from "./engage.js";
@@ -62,9 +63,9 @@ document.title = APP_NAME; $("bn").textContent = $("spn").textContent = APP_NAME
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 const ready = hideSplash;
 
-const ITEMS = [{ label: "Study" }, { k: "dash", t: "Home", icon: "home" }, { k: "learn", t: "Learn", icon: "gradcap" }, { k: "exams", t: "Exams", icon: "exam" }, { k: "saved", t: "Saved", icon: "bookmark" }, { k: "ch", t: "Challenges", icon: "target" }, { k: "chat", t: "Class chat", icon: "chat" }, { k: "dm", t: "Messages", icon: "mail" }, { k: "lb", t: "Ranks", icon: "trophy" }, { k: "hall", t: "Hall of fame", icon: "crown" },
+const ITEMS = [{ label: "Study" }, { k: "dash", t: "Home", icon: "home" }, { k: "learn", t: "Learn", icon: "gradcap" }, { k: "exams", t: "Exams", icon: "exam" }, { k: "saved", t: "Saved", icon: "bookmark" }, { k: "ch", t: "Challenges", icon: "target" }, { k: "dm", t: "Chats", icon: "chat" }, { k: "lb", t: "Ranks", icon: "trophy" }, { k: "hall", t: "Hall of fame", icon: "crown" },
   { label: "Me" }, { k: "results", t: "Results", icon: "chart" }, { k: "ann", t: "Notices", icon: "bell" }, { k: "profile", t: "Profile", icon: "user" }, { k: "settings", t: "Settings", icon: "gear" }];
-const TITLES = { dash: ["Home"], learn: ["Learn"], exams: ["Exams"], ch: ["Challenges"], comp: ["Competition"], saved: ["Saved questions"], hall: ["Hall of fame"], chat: ["Class chat"], dm: ["Messages"], lb: ["Ranks"], results: ["Results"], ann: ["Notices"], profile: ["Profile"], settings: ["Settings"] };
+const TITLES = { dash: ["Home"], learn: ["Learn"], exams: ["Exams"], ch: ["Challenges"], comp: ["Competition"], saved: ["Saved questions"], hall: ["Hall of fame"], chat: ["Class chat"], dm: ["Chats"], lb: ["Ranks"], results: ["Results"], ann: ["Notices"], profile: ["Profile"], settings: ["Settings"] };
 
 // A student's profile document is created ONLY when they finish username + class (see showClassPick). Until then `me` lives in memory
 // (never in the database), so abandoned sign-ups leave nothing behind.
@@ -73,12 +74,18 @@ onAuthStateChanged(auth, async (u) => {
   if (!u) { try { localStorage.removeItem("jp_in"); } catch (e) {} return location.replace("index.html"); }
   try { localStorage.setItem("jp_in", "1"); } catch (e) {}
   user = u; let s;
+  { const cm = cLoad("me"); if (cm && cm.username && cm.classId) { me = { ...cm, welcomePending: false }; isNew = false; next(); refreshMe(); return; } }   // saved profile: open at once, check it quietly after
   try { s = await getDoc(doc(db, "users", u.uid)); }
   catch (e) { ready(); return alertBox({ title: "Could not load your account", message: e.message, confirmText: "Retry" }).then(() => location.reload()); }
-  if (s.exists()) { me = s.data(); isNew = !me.classId; }   // an old half-finished profile is treated like a new one
+  if (s.exists()) { me = s.data(); isNew = !me.classId; if (me.classId && me.username) cSave("me", { ...me, welcomePending: false }); }   // an old half-finished profile is treated like a new one
   else { isNew = true; me = { name: u.displayName || "", email: u.email, photoURL: u.photoURL || "" }; }
   next();
 });
+async function refreshMe() {
+  try { const s = await getDoc(doc(db, "users", user.uid)); if (!s.exists()) return; const d = s.data();
+    if (!d.classId || !d.username) { try { localStorage.removeItem(CK("me")); } catch (e) {} return location.reload(); }   // the account was reset: start the sign-up steps again
+    if (d.welcomePending === true) sendWelcome(user).then((ok) => { if (ok) updateDoc(doc(db, "users", user.uid), { welcomePending: false }).catch(() => {}); });
+    const n = { ...d, welcomePending: false }; if (!same(n, me)) { me = n; cSave("me", n); paintUser(); paintBadges(); } } catch (e) {} }
 function next() { if (!me.username) showUsername(); else if (!me.classId) showClassPick(); else { $("setup").classList.add("hide"); if (goNext()) return; startShell(); } }
 function goNext() { let n = null; try { n = localStorage.getItem("jp_next"); localStorage.removeItem("jp_next"); } catch (e) {} if (n && /^exam\.html\?ch=[a-z0-9]{6,20}$/.test(n)) { location.replace(n); return true; } return false; }
 
@@ -140,21 +147,21 @@ async function startShell() {
   const nb = (k, t, i) => `<button data-k="${k}">${ICON[i]}<span>${t}</span></button>`;
   $("bnav").innerHTML = nb("dash", "Home", "home") + nb("learn", "Learn", "gradcap") + `<button class="fab" id="fab" type="button" aria-label="Practise now">${ICON.zap}</button>` + nb("exams", "Exams", "exam") + `<button data-k="profile" id="navMe"><span class="nav-av" id="navMeAv"></span><span>Me</span></button>`;
   $("bnav").querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => go(b.dataset.k))); $("fab").onclick = openQuick;
-  $("ahAv").onclick = () => go("profile"); $("ahBell").insertAdjacentHTML("beforebegin", `<button class="ah-ic" id="ahDm" type="button" aria-label="Messages">${ic("chat")}<i class="bell-dot dm-dot hide"></i></button>`); $("ahDm").onclick = () => go("dm"); $("ahBell").innerHTML = ic("bell") + '<i class="bell-dot hide"></i>'; $("ahBell").onclick = () => go("ann"); paintMe();
+  $("ahAv").onclick = () => go("profile"); $("ahBell").innerHTML = ic("bell") + '<i class="bell-dot hide"></i>'; $("ahBell").onclick = () => go("ann"); paintMe();
   const sv = { anns: cLoad("anns"), exams: cLoad("exams"), results: cLoad("results"), tuts: cLoad("tuts") }, hadAll = !!(sv.anns && sv.exams && sv.results);
   if (sv.anns) { anns = sv.anns; H.anns = true; } if (sv.exams) { exams = sv.exams; H.exams = true; } if (sv.tuts) { tuts = sv.tuts; H.tuts = true; } if (sv.results) { results = sv.results; H.results = true; }
   const first = new URLSearchParams(location.search).get("tab") || "dash"; go(first, "init"); ready();
   const rs = await Promise.all([loadSubjects(), loadAnns(), loadExams(), loadResults(), loadSaved(user.uid), loadTuts()]); subj = rs[0]; paintBell();
   if (!["chat", "settings"].includes(cur) && (!hadAll || rs[1] || rs[2] || rs[3] || rs[5])) go(cur, "pop");
-  initSocial({ db, user, getMe: () => me, openThread: (i) => openThread(i, false), goMe: () => go("profile"), onUnread: () => paintBadges(), chatUnread: () => NB.chat }); watchChat(); watchEmoji(); watchUpdates(); checkWins();
+  initSocial({ db, user, getMe: () => me, openThread: (i) => openThread(i, false), goMe: () => go("profile"), onUnread: () => paintBadges(), chatUnread: () => NB.chat }); watchChat(); watchEmoji(); watchUpdates(); checkWins(); warmCache();
 }
 let cur = "dash", depth = 0;
-function paintUser() { syncProfile(); paintMe(); if (cur === "dash" && $("dashBody")) paintDash(); $("uavw").innerHTML = avatar(me.photoURL, me.name || me.username, "uav", true); $("un").textContent = shownName(me); $("ur").textContent = [me.username ? "@" + me.username : "", me.className || TRACKS[me.track]?.label || ""].filter(Boolean).join(" · "); }
+function paintUser() { if (me.classId && me.username) cSave("me", { ...me, welcomePending: false }); syncProfile(); paintMe(); if (cur === "dash" && $("dashBody")) paintDash(); $("uavw").innerHTML = avatar(me.photoURL, me.name || me.username, "uav", true); $("un").textContent = shownName(me); $("ur").textContent = [me.username ? "@" + me.username : "", me.className || TRACKS[me.track]?.label || ""].filter(Boolean).join(" · "); }
 window.addEventListener("popstate", (e) => { const k = e.state && e.state.tab; if (k && TITLES[k] && me && me.classId) { depth = Math.max(0, depth - 1); go(k, "pop"); } });
 function go(k, mode) {
   if (!TITLES[k] || (k === "comp" && !compId)) k = "dash"; const prev = cur; if (unChat) { unChat(); unChat = null; } cur = k; if (k !== "dm") dmWith = null;
   document.querySelectorAll(".section").forEach((s) => s.classList.toggle("active", s.id === "s-" + k));
-  $("tt").textContent = TITLES[k][0]; $("ah").classList.toggle("hide", k === "dash" || k === "chat" || k === "profile" || (k === "dm" && !!dmWith)); $("shell").dataset.k = k; if (k === "ann") markSeen(); if (k === "exams") markExamsSeen(); if (k === "learn") markTutsSeen(); if (k === "chat") markChatSeen(); markActive($("nav"), k); closeSb && closeSb();
+  $("tt").textContent = TITLES[k][0]; $("ah").classList.toggle("hide", k === "dash" || k === "chat" || k === "profile" || (k === "dm" && !!dmWith)); $("shell").dataset.k = k; if (k === "ann") markSeen(); if (k === "exams") markExamsSeen(); if (k === "learn") markTutsSeen(); if (k === "chat") markChatSeen(); markActive($("nav"), k === "chat" ? "dm" : k); closeSb && closeSb();
   if (mode === "init") history.replaceState({ tab: k }, "", "?tab=" + k); else if (!mode) { const rep = consumeDrop(); if (k !== prev || rep) history[rep ? "replaceState" : "pushState"]({ tab: k }, "", "?tab=" + k); if (!rep) depth++; }
   $("bnav").querySelectorAll("button[data-k]").forEach((b) => b.classList.toggle("on", b.dataset.k === k || (b.dataset.k === "profile" && k === "settings")));
   const run = { dash: renderDash, learn: renderLearn, exams: renderExams, ch: renderChallenges, comp: renderComp, saved: renderSaved, hall: renderHall, chat: renderChat, dm: renderDm, lb: renderLb, results: renderResults, ann: renderAnn, profile: renderProfile, settings: renderSettings }[k];
@@ -175,6 +182,24 @@ function go(k, mode) {
   Promise.all(need.map((f) => f())).then(() => { if (t !== loadTok) return; try { run(); } finally { setLoading(false); $("content").scrollTop = 0; } });
 }
 function setLoading(on) { const t = $("tabload"), c = $("content"); if (on) t.innerHTML = '<div class="tl-ring" aria-hidden="true"></div><p class="tl-t">Loading</p>' + skel(3); t.classList.toggle("hide", !on); c.classList.toggle("loading", on); }
+
+/* Saves every exam's questions and every tutorial's notes + flashcards on the phone in the background, so opening one is instant (and works offline).
+   Skipped in low-data mode. An item is fetched again only when its question count changed or its saved copy is over 2 days old. */
+function warmCache() {
+  if ((window.JPLow && JPLow.on()) || (navigator.connection && navigator.connection.saveData)) return;
+  (window.requestIdleCallback || ((f) => setTimeout(f, 2500)))(async () => {
+    const OLD = 2 * 864e5, by = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.ord || 0) - (b.ord || 0)), jobs = [];
+    tuts.slice().forEach((t) => jobs.push(async () => { const k = "tut_" + t.id, c = await dget(k); if (c && Date.now() - (c.at || 0) < OLD) return;
+      const [a, b] = await Promise.all([getDocs(collection(db, "tutorials", t.id, "sections")), getDocs(collection(db, "tutorials", t.id, "cards"))]);
+      await dset(k, { at: Date.now(), tut: { title: t.title, subject: t.subject, track: t.track || "auto" }, secs: by(a), cards: by(b) }); }));
+    exams.slice().forEach((e) => jobs.push(async () => { const k = "exq_" + e.id, sig = (e.qCount || 0) + "|" + JSON.stringify(e.subjCounts || {}), c = await dget(k);
+      if (c && c.sig === sig && Date.now() - (c.at || 0) < OLD) return;
+      const s = await getDocs(collection(db, "exams", e.id, "questions")), { id, ...ex } = e;
+      await dset(k, { at: Date.now(), sig, exam: ex, qs: s.docs.map((d) => ({ id: d.id, ...d.data() })) }); }));
+    let i = 0; const worker = async () => { while (i < jobs.length) { const j = jobs[i++]; try { await j(); } catch (e) {} await new Promise((r) => setTimeout(r, 200)); } };
+    await Promise.all([worker(), worker()]);
+  });
+}
 
 /* ---------- data ---------- */
 /* Saved copy of the lists: the app paints from this at once, then refreshes quietly from the server. */
@@ -239,19 +264,18 @@ function watchChat() {
     NB.chat = n; NB.chatNewest = top; if (cur === "chat") { markChatSeen(); return; } paintBadges(); }, () => {});
 }
 function badge(el, n) { let b = el.querySelector(":scope > i.nb"); if (!n) { if (b) b.remove(); return; } if (!b) { b = document.createElement("i"); b.className = "nb"; el.appendChild(b); } const t = n > 9 ? "9+" : String(n); if (b.textContent !== t) b.textContent = t; }
-const BT = { chat: ".nav-item[data-k=chat], .tile[data-tile=chat] .tile-i", exams: ".nav-item[data-k=exams], .bnav button[data-k=exams], .tile[data-tile=exams] .tile-i", learn: ".nav-item[data-k=learn], .bnav button[data-k=learn], .tile[data-tile=learn] .tile-i", ann: ".nav-item[data-k=ann]" };
+const BT = { dm: ".nav-item[data-k=dm], .tile[data-tile=dm] .tile-i", exams: ".nav-item[data-k=exams], .bnav button[data-k=exams], .tile[data-tile=exams] .tile-i", learn: ".nav-item[data-k=learn], .bnav button[data-k=learn], .tile[data-tile=learn] .tile-i", ann: ".nav-item[data-k=ann]" };
 function paintBadges() {
   if (!user || !me) return; calcExams(); calcTuts(); if (cur === "exams" && NB.exams) { markExamsSeen(); return; } if (cur === "learn" && NB.learn) { markTutsSeen(); return; }
-  const v = { chat: NB.chat, exams: NB.exams, learn: NB.learn, ann: annCount() };
+  const m = unreadCount() + NB.chat, v = { dm: m, exams: NB.exams, learn: NB.learn, ann: annCount() };   // Chats = private messages + class chat
   Object.keys(BT).forEach((k) => document.querySelectorAll(BT[k]).forEach((el) => badge(el, v[k])));
-  const m = unreadCount() + NB.chat;   // header Messages icon = private messages + class chat
   document.querySelectorAll(".dm-dot").forEach((d) => { d.classList.toggle("hide", !m); d.classList.toggle("n", m > 0); d.textContent = m ? (m > 9 ? "9+" : m) : ""; });
   document.querySelectorAll(".bell-dot:not(.dm-dot)").forEach((d) => { d.classList.toggle("hide", !v.ann); d.classList.toggle("n", v.ann > 0); d.textContent = v.ann ? (v.ann > 9 ? "9+" : v.ann) : ""; });
   if (NB.chat !== lastChatN) { lastChatN = NB.chat; pokeInbox(); }
   const tot = m + v.exams + v.learn + v.ann; document.title = (tot ? "(" + (tot > 9 ? "9+" : tot) + ") " : "") + document.title.replace(/^\(\d+\+?\)\s*/, "");
 }
 /* ---------- home ---------- */
-const TILES = [["learn", "Learn", "gradcap"], ["exams", "Exams", "exam"], ["quick", "Quick 10", "zap"], ["mock", "JAMB mock", "rocket"], ["pq", "Past papers", "book"], ["ch", "Challenges", "target"], ["chat", "Class chat", "chat"], ["saved", "Saved", "bookmark"], ["lb", "Ranks", "trophy"], ["hall", "Hall of fame", "crown"]];
+const TILES = [["learn", "Learn", "gradcap"], ["exams", "Exams", "exam"], ["quick", "Quick 10", "zap"], ["mock", "JAMB mock", "rocket"], ["pq", "Past papers", "book"], ["ch", "Challenges", "target"], ["dm", "Chats", "chat"], ["saved", "Saved", "bookmark"], ["lb", "Ranks", "trophy"], ["hall", "Hall of fame", "crown"]];
 const SUBHUE = ["#2f6bed,#5b8cff", "#0f7c8a,#32b6c4", "#3d4fc4,#6a7cf0", "#1d5fa8,#4aa0e6", "#0b6e63,#2fb39f", "#4a3fb0,#7f74e6"];
 function ringSVG(p) { const r = 34, c = 2 * Math.PI * r; return `<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="${r}" class="rg-bg"/><circle cx="40" cy="40" r="${r}" class="rg-fg" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - p)).toFixed(1)}" transform="rotate(-90 40 40)"/></svg>`; }
 function dashBody() {
@@ -261,7 +285,7 @@ function dashBody() {
   const res = (r) => `<button type="button" class="rrow" data-rv="${r.id}"><span class="rr-i ${r.pct >= 50 ? "ok" : "err"}">${ic(r.pct >= 50 ? "check" : "help")}</span><span class="grow"><b>${esc(r.title)}</b><small>${fmtDate(r.createdAt)}</small></span><span class="rr-p ${r.pct >= 50 ? "ok" : "err"}">${r.pct}%</span></button>`;
   const inst = canInstall() && !localStorage.getItem("jp_noinst") ? `<div class="inst" id="inst">${ic("download")}<b>Install PrepHub</b><button class="btn sm" id="instGo">Install</button></div>` : "";
   return `<div class="hm-bg"><div class="hm-top"><button type="button" class="hm-me" data-go="profile">${avatar(me.photoURL, me.name || me.username, "hm-av", true)}<span><small>${hi}</small><b>${esc(firstName(me))}</b></span></button>
-      <div class="hm-r"><span class="hm-streak ${st ? "" : "off"}" aria-label="${st} day streak">${ic("flame")}<b>${st}</b></span><button type="button" class="hm-ic" data-go="dm" aria-label="Messages">${ic("chat")}<i class="bell-dot dm-dot hide"></i></button><button type="button" class="hm-ic" data-go="ann" aria-label="Notices">${ic("bell")}<i class="bell-dot hide"></i></button></div></div>
+      <div class="hm-r"><span class="hm-streak ${st ? "" : "off"}" aria-label="${st} day streak">${ic("flame")}<b>${st}</b></span><button type="button" class="hm-ic" data-go="ann" aria-label="Notices">${ic("bell")}<i class="bell-dot hide"></i></button></div></div>
     <div class="goal"><div class="goal-row"><div class="ring">${ringSVG(done / tot)}<b>${done}/${tot}</b></div><div class="goal-t"><b>Today's goal</b><small>${left ? left + (left === 1 ? " challenge" : " challenges") + " to go" : "All done. Well done!"}</small></div></div>
       <div class="gstats"><div><b id="myRank">${myRankTxt}</b><small>Rank today</small></div><div><b>${avg}%</b><small>Average</small></div><div><b>${n}</b><small>Exams</small></div></div>
       <button type="button" class="goal-cta" id="goEx">Practise ${ic("arrow")}</button></div></div>
@@ -501,7 +525,7 @@ function renderDm() {
     mountThread(el, { other: w, full, onBack: () => { if (dmFromInbox) { dmWith = null; if (unChat) { unChat(); unChat = null; } $("ah").classList.remove("hide"); renderDm(); } else if (depth > 0) history.back(); else go("dash", "init"); } }).then((f) => { if (cur === "dm" && dmWith === w) dmStop = f; else f(); });
     unChat = () => { if (dmStop) { dmStop(); dmStop = null; } };
   } else {
-    el.innerHTML = `<div class="panel"><div class="panel-h"><h3>${ic("mail")}Messages</h3></div><div id="dmInbox">${skel(3)}</div><p class="dm-note">Messages disappear after 7 days. Be kind: you can block or report anyone from their profile.</p></div>`;
+    el.innerHTML = `<div class="panel"><div class="panel-h"><h3>${ic("chat")}Chats</h3></div><div id="dmInbox">${skel(3)}</div><p class="dm-note">Messages disappear after 7 days. Be kind: you can block or report anyone from their profile.</p></div>`;
     unChat = renderInbox($("dmInbox"), { onOpen: (info) => openThread(info, true), onClass: () => go("chat") });
   }
 }
