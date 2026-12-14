@@ -1,3 +1,16 @@
+# AI provider: now OpenRouter (replaces Gemini)
+`api/ai-generate.js` now calls OpenRouter. Picture/PDF import (which the admin page already sent but the old server ignored) is now handled too.
+**Vercel env vars:** add `OPENROUTER_API_KEY` (required). Optional `OPENROUTER_MODEL` (default `openrouter/free`, comma-separate several to use as fallbacks) and `OPENROUTER_MAX_TOKENS`. Delete `GEMINI_API_KEY` and `GEMINI_MODEL`. Redeploy after changing env vars.
+**Check:** open `https://backend.prephub.com.ng/api/ai-generate` and look for `openrouterKeySet: true` and `openrouterKeyValid: true`.
+
+**v45 (cache `jp-v48`): Tutorials. Lesson notes + flashcards, made with the AI prompt builders. Publish `firestore.rules` again first.**
+- **What a tutorial is:** one topic of one subject (for example Physics > Newton's laws). It holds lesson notes (sections) and flashcards. It reaches students exactly like an exam: it is published by the admin and shows only to classes that offer that subject (the Subjects tab decides). Nobody else sees it.
+- **Admin > Tutorials:** 1) *Add topics*: pick the subject, type the topic (use `;` for several), or paste `Subject | Topic; Topic` lines, review, create as drafts. 2) *Lesson notes*: tick topics, copy the prompt (one per topic, or a few topics per prompt, plus a "continue" prompt), give it to ChatGPT or Gemini, import the CSV (`Code,Subject,Topic,Heading,Body`). 3) *Flashcards*: tick topics, set cards per topic, copy the prompt, import the CSV (`Code,Subject,Topic,Front,Back,Hint`). Rows find their tutorial by code, then by subject + topic; anything unmatched asks where it goes (or creates a new tutorial). Importing notes replaces that topic's notes; importing cards adds and skips repeated fronts. Open a tutorial to fix a section or card, add one, reorder or delete. Publish needs notes or cards.
+- **Students:** new **Learn** tab (bottom bar, side menu, Home tile and a Home strip), with a "new" badge like Exams. `learn.html?id=...` has two tabs: Lesson notes (paragraphs, bullets, steps and call-outs, "I have read this") and Flashcards (tap to flip, Got it / Again, swipe, shuffle, hints, progress). A "Quiz me" button starts a Quick 10 on the subject.
+- **Progress** is only the student's own (`users/{uid}/tutProgress/{id}`, also kept on the phone). The admin has no view of who did what.
+- **Rules:** new `tutorials` (+ `sections`, `cards`) like `exams`, and `users/{uid}/tutProgress`.
+- New files: `tutools.js` (shared logic), `admintut.js` (admin tab), `learn.html` + `learn.js` (student page); `tests/tutools-check.mjs` tests the logic (`node tests/tutools-check.mjs`).
+
 **v44 (cache `jp-v47`): questions per attempt, shuffled options, bulk exams, prompt builder and one-CSV import. No new Firestore rules needed.**
 - **Questions per attempt:** Admin > Exams > create or edit > *Questions per attempt* (empty = every question, as before). Grouped exams have the box per subject. Each student gets that many, picked at random from the pool, and marks are shared across them. Past questions and competitions always give every question. Publishing is blocked while the pool is smaller than the number per attempt. Cards show "100 in pool · 40 per attempt". New exam fields: `take` (number) and `takes` (`{subject: number}`).
 - **Options shuffle** for every student on every attempt (exams, mocks, saved, challenges). The answer key moves with the options, and "Option B" in an explanation is renamed. Questions whose options point at each other ("All of the above", "Both A and B") keep their order. The result review shows only the questions the student was given.
@@ -183,6 +196,6 @@ Upload everything and let Vercel redeploy. No new variables and no Firestore rul
 - Shorter text and fewer placeholders across the app.
 
 ## Notes
-- Picture/PDF import needs `GEMINI_API_KEY` on Vercel. Uploads are limited by Vercel to about 4.5 MB per request: pictures are shrunk and sent in batches, a PDF can be up to 3 MB.
+- Picture/PDF import needs `OPENROUTER_API_KEY` on Vercel. Uploads are limited by Vercel to about 4.5 MB per request: pictures are shrunk and sent in batches, a PDF can be up to 3 MB.
 - Old exams without total marks use 1 mark per question. Old results still display.
 - XLSX uses SheetJS from cdnjs (loaded only when you export or import a spreadsheet).

@@ -1,5 +1,6 @@
 import { auth, db, API_URL, TRACKS, toast, confirmBox, esc, APP_NAME, ic, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, consumeDrop, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, loadSubjects, subjectsFor, askSignOut, fold, loader, saveXLSX, loadXLSX, fmtMarks, liveStreak, badgeSVG, BADGES, skel, examFits, hit, searchBar, rich, dirAttr, isMathSubject, norm, decodeText, parseCSV, canonSubject, sameSubject } from "./app.js";
 import { renderReports, openReportCount } from "./modtab.js";
+import { renderTutorials } from "./admintut.js";
 import { subjKey } from "./app.js";
 import { takeFor, examQCount, poolShort, SEPS, buildTitles, parseExamLines, buildPrompts, continuePrompt, suggestCount, stripFences, parseMulti } from "./examtools.js";
 import { watchEmoji } from "./emoji.js"; import { watchUpdates } from "./update.js"; watchEmoji(); watchUpdates();
@@ -14,9 +15,9 @@ const F = { ex: { q: "", st: "", tr: "" }, qx: { q: "", st: "" }, wq: "", cl: { 
 const GROUP_OPTS = (all) => [["", all], ...Object.entries(TRACKS).map(([k, t]) => [k, t.label])];
 document.title = "Admin · " + APP_NAME; $("bn").textContent = APP_NAME;
 
-const ITEMS = [{ label: "Overview" }, { k: "dash", t: "Overview", icon: "home" }, { label: "Manage" }, { k: "exams", t: "Exams", icon: "exam" }, { k: "questions", t: "Questions", icon: "help" }, { k: "students", t: "Students", icon: "users" },
+const ITEMS = [{ label: "Overview" }, { k: "dash", t: "Overview", icon: "home" }, { label: "Manage" }, { k: "exams", t: "Exams", icon: "exam" }, { k: "tutorials", t: "Tutorials", icon: "gradcap" }, { k: "questions", t: "Questions", icon: "help" }, { k: "students", t: "Students", icon: "users" },
   { k: "classes", t: "Classes", icon: "school" }, { k: "subjects", t: "Subjects", icon: "book" }, { k: "ann", t: "Announcements", icon: "bell" }, { k: "reports", t: "Reports", icon: "flag" }, { label: "Insights" }, { k: "results", t: "Results", icon: "chart" }, { k: "lb", t: "Leaderboard", icon: "trophy" }, { label: "Account" }, { k: "settings", t: "Settings", icon: "gear" }];
-const TITLES = { dash: "Overview", exams: "Exams", questions: "Questions", students: "Students", classes: "Classes", subjects: "Subjects", ann: "Announcements", reports: "Reports", results: "Results", lb: "Leaderboard", settings: "Settings" };
+const TITLES = { dash: "Overview", exams: "Exams", tutorials: "Tutorials", questions: "Questions", students: "Students", classes: "Classes", subjects: "Subjects", ann: "Announcements", reports: "Reports", results: "Results", lb: "Leaderboard", settings: "Settings" };
 
 /* ---------- helpers ---------- */
 const trackName = (t) => (!t || t === "all" ? "All classes" : t === "auto" ? "By subject" : TRACKS[t] ? TRACKS[t].label : t);
@@ -60,7 +61,7 @@ function go(k, mode, ex) {
   const st = { tab: k, ex: k === "questions" && cur ? cur.id : null };
   if (mode === "init") history.replaceState(st, "", "?tab=" + k);
   else if (!mode) { const rep = consumeDrop(); if (k !== prev || rep || st.ex !== prevEx) history[rep ? "replaceState" : "pushState"](st, "", "?tab=" + k); }
-  ({ dash: renderDash, exams: renderExams, questions: renderQuestions, students: renderStudents, classes: renderClasses, subjects: renderSubjects, ann: renderAnns, reports: () => renderReports($("s-reports"), { db, onChange: reportBadge }), results: renderResults, lb: renderLb, settings: renderSettings })[k]();
+  ({ dash: renderDash, exams: renderExams, tutorials: () => renderTutorials($("s-tutorials"), { subj: () => subj }), questions: renderQuestions, students: renderStudents, classes: renderClasses, subjects: renderSubjects, ann: renderAnns, reports: () => renderReports($("s-reports"), { db, onChange: reportBadge }), results: renderResults, lb: renderLb, settings: renderSettings })[k]();
   $("content").scrollTop = 0;
 }
 const openQuestions = (id) => { F.wq = ""; go("questions", null, id); };
@@ -87,7 +88,7 @@ function renderDash() {
   const qTotal = exams.reduce((a, e) => a + (e.qCount || 0), 0);
   $("s-dash").innerHTML = `<div class="hero"><h2>Hello, admin</h2><p>${users.length} student${users.length === 1 ? "" : "s"} · ${exams.length} exam${exams.length === 1 ? "" : "s"} · ${qTotal} question${qTotal === 1 ? "" : "s"}</p></div>
     <div class="panel" style="padding:12px 12px 2px">${searchBar("gs", "Search students, exams, classes, announcements", "")}<div class="gsr" id="gsr"></div></div>
-    <div class="qa"><button data-go="exams"><span class="ic">${ic("plus2")}</span>New exam</button><button data-go="questions"><span class="ic">${ic("help")}</span>Add questions</button><button data-go="students"><span class="ic">${ic("users")}</span>Students</button><button data-go="results"><span class="ic">${ic("chart")}</span>Results</button></div>
+    <div class="qa"><button data-go="exams"><span class="ic">${ic("plus2")}</span>New exam</button><button data-go="tutorials"><span class="ic">${ic("gradcap")}</span>Tutorials</button><button data-go="questions"><span class="ic">${ic("help")}</span>Add questions</button><button data-go="students"><span class="ic">${ic("users")}</span>Students</button><button data-go="results"><span class="ic">${ic("chart")}</span>Results</button></div>
     <div class="stats"><div class="stat"><div class="stat-ic">${ic("users")}</div><div class="stat-num">${users.length}</div><div class="stat-label">Students</div></div>
       <div class="stat"><div class="stat-ic">${ic("exam")}</div><div class="stat-num">${exams.filter((e) => e.published).length}<small style="font-size:.9rem;color:var(--muted)"> / ${exams.length}</small></div><div class="stat-label">Published</div></div>
       <div class="stat"><div class="stat-ic">${ic("bolt")}</div><div class="stat-num">${todayN}</div><div class="stat-label">Attempts today</div></div>
@@ -346,7 +347,7 @@ function wireAdd() {
 const toolAI = () => `<input id="gt" placeholder="Topic"><div class="cols"><select id="gd"><option value="medium">Medium</option><option value="easy">Easy</option><option value="hard">Hard</option><option value="mixed">Mixed</option></select><input id="gc" type="number" min="1" max="12" value="5" aria-label="How many"></div><button class="btn full" id="gen">${ic("sparkles")}Generate</button>`;
 async function callAI(payload) {
   const r = await fetch(API_URL + "/api/ai-generate", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (await auth.currentUser.getIdToken()) }, body: JSON.stringify(payload) });
-  let j; try { j = await r.json(); } catch (e) { throw new Error(r.status === 413 ? "Files are too big. Send fewer pages at a time." : "The server did not answer. Check the deployment and GEMINI_API_KEY."); }
+  let j; try { j = await r.json(); } catch (e) { throw new Error(r.status === 413 ? "Files are too big. Send fewer pages at a time." : "The server did not answer. Check the deployment and OPENROUTER_API_KEY."); }
   if (!j.ok) throw new Error(j.message || "AI failed"); return j;
 }
 function wireAI() {

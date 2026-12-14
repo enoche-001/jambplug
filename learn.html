@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0f5fe">
+<script src="theme.js"></script><title>Learn</title><link rel="stylesheet" href="portal.css">
+<style>.bar{background:var(--surface);color:var(--text);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5}
+.bar b{font-size:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}.bar .bk{flex:none}
+.wrap{max-width:720px;margin:0 auto;padding:18px 14px 60px}
+.lhead{margin-bottom:14px}.lhead h1{font-size:1.4rem;line-height:1.25;margin:8px 0 4px}.lhead p{font-size:.84rem;color:var(--muted)}
+/* lesson notes */
+.toc{margin-bottom:14px}.toc summary{cursor:pointer;font-weight:700;font-size:.9rem;display:flex;align-items:center;justify-content:space-between;list-style:none}.toc summary::-webkit-details-marker{display:none}
+.toc ol{margin:10px 0 0;padding-left:20px;font-size:.88rem}.toc li{margin:6px 0}.toc a{color:var(--primary);text-decoration:none}
+.ns{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:18px 18px 8px;margin-bottom:14px;scroll-margin-top:70px}
+.ns h3{display:flex;align-items:center;gap:10px;font-size:1.02rem;margin:0 0 12px}.ns h3 i{font-style:normal;flex:none;width:28px;height:28px;border-radius:9px;background:var(--primary-l);color:var(--primary);display:grid;place-items:center;font-size:.8rem;font-weight:800}
+.nt{font-size:.97rem;line-height:1.7;color:var(--text)}.nt p{margin:0 0 12px}.nt ul,.nt ol{margin:0 0 12px;padding-left:22px}.nt li{margin:5px 0}
+.nt-call{border-radius:14px;padding:11px 14px;margin:0 0 12px;font-size:.92rem;line-height:1.6;border:1px solid var(--primary-m);background:var(--primary-l)}.nt-call b{display:block;font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px;color:var(--primary)}
+.nt-call.w{background:var(--err-bg);border-color:var(--err-b)}.nt-call.w b{color:var(--err)}.nt-call.e{background:var(--s2);border-color:var(--border)}.nt-call.e b{color:var(--muted)}
+.ldone{display:flex;gap:10px;flex-wrap:wrap}.ldone .btn{flex:1 1 180px}
+/* flashcards */
+.fc-top{display:flex;align-items:center;gap:12px;margin-bottom:12px}.fc-bar{flex:1;height:9px;border-radius:99px;background:var(--s2);overflow:hidden;border:1px solid var(--border)}.fc-bar i{display:block;height:100%;width:0;background:var(--primary);border-radius:99px;transition:width .3s}
+.fc-top small{font-size:.76rem;color:var(--muted);white-space:nowrap}
+.fc{display:block;width:100%;background:none;border:0;padding:0;cursor:pointer;perspective:1200px;font:inherit;color:inherit;text-align:center;-webkit-tap-highlight-color:transparent}
+.fc-in{display:grid;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.3,.7,.2,1);min-height:260px}.fc.flip .fc-in{transform:rotateY(180deg)}
+.fc-f,.fc-b{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:24px;padding:26px 22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border:1px solid var(--border);box-shadow:var(--shadow-s)}
+.fc-f{background:var(--surface)}.fc-b{background:var(--primary-l);border-color:var(--primary-m);transform:rotateY(180deg)}
+.fc-l{font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}.fc-b .fc-l{color:var(--primary)}
+.fc-t{font-size:1.2rem;line-height:1.5;font-weight:600;overflow-wrap:anywhere}.fc-b .fc-t{font-weight:500;font-size:1.08rem}
+.fc-h{font-size:.82rem;color:var(--muted);min-height:1.2em;margin:10px 0 2px;text-align:center}
+.fc-act{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.fc-act .btn{padding:15px 12px;font-size:.95rem}.fc-act .no{background:var(--err-bg);color:var(--err);border:1px solid var(--err-b)}.fc-act .yes{background:var(--ok);color:#fff}
+.fc-tip{font-size:.76rem;color:var(--faint);text-align:center;margin:4px 0 12px}
+.fc-end{text-align:center;padding:28px 18px}.fc-end .big{font-size:2.6rem;font-weight:800;color:var(--primary);line-height:1}
+@media(prefers-reduced-motion:reduce){.fc-in{transition:none}}
+</style></head><body>
+<div class="bar"><button class="btn ghost sm bk" id="back" type="button" aria-label="Back">&larr; Learn</button><b id="lt">Tutorial</b><div class="tbar-r"><button class="tbtn sm" data-theme-toggle></button></div></div>
+<div class="wrap">
+  <div id="msg" class="panel"><p>Loading…</p></div>
+  <div id="main" class="hide">
+    <div class="lhead"><span class="tag" id="lsub"></span><h1 id="lh"></h1><p id="lmeta"></p></div>
+    <div class="seg3" id="lseg"><button type="button" data-v="notes" class="on">Lesson notes</button><button type="button" data-v="cards">Flashcards</button></div>
+    <div id="vnotes"></div>
+    <div id="vcards" class="hide"></div>
+  </div>
+</div>
+<script type="module" src="learn.js"></script></body></html>
