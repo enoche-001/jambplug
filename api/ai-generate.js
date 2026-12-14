@@ -127,6 +127,100 @@ function msgText(data) {
   return '';
 }
 
+// ---- talk to OpenRouter: tries each model (twice if there is only one), returns { parsed, model } or { err } ----
+async function runAI(key, content, o) {
+  o = o || {};
+  const maxTokens = parseInt(process.env.OPENROUTER_MAX_TOKENS, 10) || o.maxTokens || 6000;
+  const deadline = Date.now() + 54000;                 // Vercel stops the function at 60 seconds
+  const attempts = MODELS.length === 1 ? [MODELS[0], MODELS[0]] : MODELS;   // the free router picks a different free model each time
+  let lastErr = null;
+  for (const model of attempts) {
+    const left = deadline - Date.now();
+    if (left < 6000) { lastErr = lastErr || { status: 504, message: 'The AI took too long.' }; break; }
+    let r, data = {};
+    const ac = new AbortController(), timer = setTimeout(() => ac.abort(), left);
+    try {
+      const payload = { model, messages: [{ role: 'user', content }], temperature: o.temperature == null ? 0.4 : o.temperature, max_tokens: maxTokens };
+      if (o.hasPdf) payload.plugins = [{ id: 'file-parser', pdf: { engine: 'pdf-text' } }];   // free text reading of PDFs
+      r = await fetch(OR_URL + '/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key, 'HTTP-Referer': SITE, 'X-Title': 'PrepHub' },
+        body: JSON.stringify(payload),
+        signal: ac.signal
+      });
+      try { data = await r.json(); } catch (e) {}
+    } catch (e) {
+      clearTimeout(timer);
+      lastErr = { status: 0, message: ac.signal.aborted ? 'The AI took too long. Try fewer questions or fewer pages.' : 'Could not reach the AI service. Try again.' };
+      if (ac.signal.aborted) break;
+      continue;
+    }
+    clearTimeout(timer);
+    const apiErr = data && data.error;                       // OpenRouter can answer 200 with an "error" object inside
+    if (!r.ok || apiErr) {
+      const status = r.ok ? ((apiErr && apiErr.code) | 0) || 502 : r.status;
+      const gm = (apiErr && (apiErr.message || (apiErr.metadata && apiErr.metadata.raw))) || ('AI service error ' + status);
+      lastErr = { status, message: String(gm).slice(0, 300), model };
+      if ([401, 402, 403].includes(status)) break;           // key / credits problem: another model will not help
+      continue;                                              // busy, rate-limited, model gone: try again / next model
+    }
+    const text = msgText(data);
+    if (!text.trim()) { lastErr = { status: 200, message: 'The AI returned nothing usable. Try different wording or fewer questions.', model }; continue; }
+    try { return { parsed: parseJSON(text), model: data.model || model }; }
+    catch (e) { lastErr = { status: 200, message: 'The AI gave an unreadable answer. Please try again.', model, unreadable: true }; continue; }
+  }
+  return { err: lastErr || { status: 502, message: 'The AI did not answer.' } };
+}
+function sendErr(res, e) {
+  if (e.status === 401) return res.status(502).json({ ok: false, message: 'OpenRouter rejected the API key. Check OPENROUTER_API_KEY on Vercel.' });
+  if (e.status === 402) return res.status(502).json({ ok: false, message: 'OpenRouter says this needs credits. Use a free model (id ending in :free) or add credits.' });
+  if (e.status === 429) return res.status(429).json({ ok: false, message: 'The free AI is busy or today\'s free limit is reached. Please try again later.' });
+  if (e.status === 504 || e.status === 0 || e.unreadable || e.status === 200) return res.status(502).json({ ok: false, message: e.message });
+  return res.status(502).json({ ok: false, message: 'AI error: ' + e.message });
+}
+
+// ---- topic ideas + syllabus reading ----
+const nm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const cl = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
+const arr = (x, n, len) => (Array.isArray(x) ? x : []).slice(0, n).map(v => cl(v, len)).filter(Boolean);
+const tidy = (t) => cl(String(t).replace(/^\s*(?:[-*•]|\d+[.)])\s*/, ''), 110);
+
+function buildTopicsPrompt(subs, count, level) {
+  const blocks = subs.map(s => [
+    'SUBJECT: "' + s.name + '"',
+    s.syllabus.length ? 'SYLLABUS TOPICS (official reference, in order):\n' + s.syllabus.map(t => '  - ' + t).join('\n') : 'SYLLABUS TOPICS: none uploaded. Use your own knowledge of the JAMB UTME / WAEC syllabus for this subject.',
+    s.have.length ? 'ALREADY TAUGHT (have a tutorial):\n' + s.have.map(t => '  - ' + t).join('\n') : 'ALREADY TAUGHT: nothing yet.'
+  ].join('\n')).join('\n\n');
+  return [
+    'You are a Nigerian curriculum expert (JAMB UTME / WAEC)' + (level ? ' planning lessons for ' + level : '') + '.',
+    'A "tutorial" is ONE focused topic that one lesson note and one set of flashcards can cover (for example "Newton\'s laws of motion", not "Mechanics").',
+    'For each subject below, suggest up to ' + count + ' NEW topics to teach next.',
+    '',
+    'RULES',
+    '- Never repeat a topic in ALREADY TAUGHT, and never suggest the same idea in different words (for example "Linear motion" when "Motion in a straight line" exists).',
+    '- If SYLLABUS TOPICS are given, choose only from them, in syllabus order, skipping what is already taught. Rewrite a broad syllabus line into teachable topic names, or split it into several.',
+    '- If no syllabus is given, suggest the important topics of the real syllabus that are still missing, starting from the basics and moving to the harder ones (teach prerequisites first).',
+    '- If everything in a subject is already covered, give fewer topics (or an empty list) for it.',
+    '- Each topic name is 2 to 8 plain words. No numbering, no explanations.',
+    '',
+    blocks,
+    '',
+    'Respond with ONLY valid JSON (no markdown, no commentary) in exactly this shape:',
+    '{"subjects":[{"subject":"<exact subject name above>","topics":["...","..."]}]}'
+  ].join('\n');
+}
+function buildSyllabusPrompt(subject, text, hasFiles) {
+  return [
+    'You are reading an exam syllabus (for example JAMB UTME, WAEC or NECO)' + (hasFiles ? ' from the attached pictures or PDF' : '') + (text ? (hasFiles ? ' and from the text below' : ' from the text below') : '') + '.',
+    subject ? 'Extract the topics for the subject "' + subject + '" only.' : 'Extract the topics of EVERY subject you can find. Use the subject name exactly as the syllabus writes it.',
+    'Keep every topic and sub-topic in syllabus order. Write each as a short teachable topic name (2 to 10 words). Ignore objectives sentences, recommended textbooks, page numbers, headers and footers. Merge only exact duplicates.',
+    text ? '\n<<<TEXT\n' + text + '\nTEXT>>>' : '',
+    '',
+    'Respond with ONLY valid JSON (no markdown, no commentary) in exactly this shape:',
+    '{"subjects":[{"subject":"...","topics":["...","..."]}]}'
+  ].filter(x => x !== '').join('\n');
+}
+
 module.exports = async (req, res) => {
   setCors(req, res, 'Content-Type, Authorization');
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -140,7 +234,7 @@ module.exports = async (req, res) => {
         clearTimeout(t); keyValid = r.ok;
       } catch (e) { keyValid = null; }
     }
-    return res.status(200).json({ ok: true, service: 'ai-generate', provider: 'openrouter', openrouterKeySet: !!key, openrouterKeyValid: keyValid, models: MODELS });
+    return res.status(200).json({ ok: true, service: 'ai-generate', provider: 'openrouter', version: 'v22.4', features: ['questions', 'import', 'topics', 'syllabus'], openrouterKeySet: !!key, openrouterKeyValid: keyValid, models: MODELS });
   }
   if (req.method !== 'POST') return res.status(405).json({ ok: false, message: 'Method not allowed' });
 
@@ -156,6 +250,46 @@ module.exports = async (req, res) => {
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
   body = body || {};
+  const mode = String(body.mode || '');
+  if (mode === 'topics') {
+    const subs = (Array.isArray(body.subjects) ? body.subjects : []).slice(0, 8).map(x => ({ name: cl(x && x.name, 80), have: arr(x && x.have, 300, 100), syllabus: arr(x && x.syllabus, 400, 140) })).filter(x => x.name);
+    if (!subs.length) return res.status(400).json({ ok: false, message: 'Choose at least one subject.' });
+    const count = Math.max(1, Math.min(20, parseInt(body.count, 10) || 8)), level = cl(body.level, 80);
+    const ran = await runAI(key, buildTopicsPrompt(subs, count, level), { maxTokens: 4000, temperature: 0.3 });
+    if (ran.err) return sendErr(res, ran.err);
+    const list = Array.isArray(ran.parsed.subjects) ? ran.parsed.subjects : [];
+    const out = subs.map(s => {
+      const got = list.find(x => x && nm(x.subject) === nm(s.name)), seen = new Set(s.have.map(nm)), topics = [];
+      (got && Array.isArray(got.topics) ? got.topics : []).forEach(t => { const v = tidy(t), k = nm(v); if (v && !seen.has(k)) { seen.add(k); topics.push(v); } });
+      return { subject: s.name, topics: topics.slice(0, count), source: s.syllabus.length ? 'syllabus' : 'ai' };
+    });
+    return res.status(200).json({ ok: true, subjects: out, model: ran.model });
+  }
+  if (mode === 'syllabus') {
+    const subject = cl(body.subject, 80), text = String(body.text || '').slice(0, 24000).trim();
+    const files = Array.isArray(body.files) ? body.files.slice(0, 8) : [];
+    if (!text && !files.length) return res.status(400).json({ ok: false, message: 'Upload a syllabus (pictures, PDF or text) or paste it.' });
+    const parts = [{ type: 'text', text: buildSyllabusPrompt(subject, text, files.length > 0) }];
+    let pdf = false;
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i] || {}, fm = String(f.mime || ''), fd = String(f.data || '');
+      if (!GOOD_MIME.test(fm) || !fd || !B64.test(fd)) return res.status(400).json({ ok: false, message: 'One of the files could not be read. Use JPG, PNG or PDF.' });
+      const url = 'data:' + fm + ';base64,' + fd.replace(/\s+/g, '');
+      if (fm === 'application/pdf') { pdf = true; parts.push({ type: 'file', file: { filename: 'syllabus-' + (i + 1) + '.pdf', file_data: url } }); }
+      else parts.push({ type: 'image_url', image_url: { url } });
+    }
+    const ran = await runAI(key, files.length ? parts : parts[0].text, { maxTokens: 8000, temperature: 0.1, hasPdf: pdf });
+    if (ran.err) return sendErr(res, ran.err);
+    const by = new Map();
+    (Array.isArray(ran.parsed.subjects) ? ran.parsed.subjects : []).slice(0, 25).forEach(x => {
+      const name = subject || cl(x && x.subject, 80); if (!name) return;
+      const e = by.get(nm(name)) || by.set(nm(name), { subject: name, topics: [], seen: new Set() }).get(nm(name));
+      (Array.isArray(x && x.topics) ? x.topics : []).forEach(t => { const v = tidy(t), k = nm(v); if (v && !e.seen.has(k) && e.topics.length < 600) { e.seen.add(k); e.topics.push(v); } });
+    });
+    const out = [...by.values()].filter(e => e.topics.length).map(e => ({ subject: e.subject, topics: e.topics }));
+    if (!out.length) return res.status(502).json({ ok: false, message: 'No topics could be read. Try a clearer picture or paste the text.' });
+    return res.status(200).json({ ok: true, subjects: out, model: ran.model });
+  }
   const isImport = body.mode === 'import';
   const b = {
     subject: String(body.subject || '').slice(0, 80).trim(),
@@ -192,57 +326,9 @@ module.exports = async (req, res) => {
     content = buildPrompt(b);
   }
 
-  const maxTokens = parseInt(process.env.OPENROUTER_MAX_TOKENS, 10) || (isImport ? 8000 : 6000);
-  const deadline = Date.now() + 54000;                 // Vercel stops the function at 60 seconds
-  // With one model name (the free router picks a different free model each time) try twice.
-  const attempts = MODELS.length === 1 ? [MODELS[0], MODELS[0]] : MODELS;
-  let parsed = null, lastErr = null, usedModel = '';
-
-  for (const model of attempts) {
-    const left = deadline - Date.now();
-    if (left < 6000) { lastErr = lastErr || { status: 504, message: 'The AI took too long.' }; break; }
-    let r, data = {};
-    const ac = new AbortController(), timer = setTimeout(() => ac.abort(), left);
-    try {
-      const payload = { model, messages: [{ role: 'user', content }], temperature: isImport ? 0.2 : 0.4, max_tokens: maxTokens };
-      if (hasPdf) payload.plugins = [{ id: 'file-parser', pdf: { engine: 'pdf-text' } }];   // free text reading of PDFs
-      r = await fetch(OR_URL + '/chat/completions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key, 'HTTP-Referer': SITE, 'X-Title': 'PrepHub' },
-        body: JSON.stringify(payload),
-        signal: ac.signal
-      });
-      try { data = await r.json(); } catch (e) {}
-    } catch (e) {
-      clearTimeout(timer);
-      lastErr = { status: 0, message: ac.signal.aborted ? 'The AI took too long. Try fewer questions or fewer pages.' : 'Could not reach the AI service. Try again.' };
-      if (ac.signal.aborted) break;
-      continue;
-    }
-    clearTimeout(timer);
-    // OpenRouter can answer 200 with an "error" object inside
-    const apiErr = data && data.error;
-    if (!r.ok || apiErr) {
-      const status = r.ok ? ((apiErr && apiErr.code) | 0) || 502 : r.status;
-      const gm = (apiErr && (apiErr.message || (apiErr.metadata && apiErr.metadata.raw))) || ('AI service error ' + status);
-      lastErr = { status, message: String(gm).slice(0, 300), model };
-      if ([401, 402, 403].includes(status)) break;               // key / credits problem: another model will not help
-      continue;                                                  // busy, rate-limited, model gone, bad output: try again / next model
-    }
-    const text = msgText(data);
-    if (!text.trim()) { lastErr = { status: 200, message: 'The AI returned nothing usable. Try different wording or fewer questions.', model }; continue; }
-    try { parsed = parseJSON(text); usedModel = data.model || model; lastErr = null; break; }
-    catch (e) { lastErr = { status: 200, message: 'The AI gave an unreadable answer. Please try again.', model, unreadable: true }; continue; }
-  }
-
-  if (!parsed) {
-    const e = lastErr || { status: 502, message: 'The AI did not answer.' };
-    if (e.status === 401) return res.status(502).json({ ok: false, message: 'OpenRouter rejected the API key. Check OPENROUTER_API_KEY on Vercel.' });
-    if (e.status === 402) return res.status(502).json({ ok: false, message: 'OpenRouter says this needs credits. Use a free model (id ending in :free) or add credits.' });
-    if (e.status === 429) return res.status(429).json({ ok: false, message: 'The free AI is busy or today\'s free limit is reached. Please try again later.' });
-    if (e.status === 504 || e.status === 0 || e.unreadable || e.status === 200) return res.status(502).json({ ok: false, message: e.message });
-    return res.status(502).json({ ok: false, message: 'AI error: ' + e.message });
-  }
+  const ran = await runAI(key, content, { maxTokens: isImport ? 8000 : 6000, temperature: isImport ? 0.2 : 0.4, hasPdf });
+  if (ran.err) return sendErr(res, ran.err);
+  const parsed = ran.parsed, usedModel = ran.model;
 
   const out = [];
   (Array.isArray(parsed.questions) ? parsed.questions : []).forEach(q => {
