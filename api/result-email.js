@@ -19,7 +19,7 @@ module.exports = async (req, res) => {
     let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = {}; } } b = b || {};
     const num = (x) => Math.max(0, Math.min(100000, Number(x) || 0));
     const pct = Math.min(100, num(b.pct)), secs = num(b.seconds);
-    const app = process.env.APP_NAME || 'JambPlug', site = String(process.env.PORTAL_URL || '').replace(/\/$/, '');
+    const app = process.env.APP_NAME || 'PrepHub', site = String(process.env.PORTAL_URL || '').replace(/\/$/, '');
     const title = String(b.title || 'Exam').slice(0, 120);
     const nodemailer = require('nodemailer');
     const tx = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD } });

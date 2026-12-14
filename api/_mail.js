@@ -22,7 +22,7 @@ function transport() {
   return nodemailer.createTransport({ service: 'gmail', auth: { user: String(process.env.GMAIL_USER || '').trim(), pass } });
 }
 
-const appName = () => process.env.APP_NAME || 'JambPlug';
+const appName = () => process.env.APP_NAME || 'PrepHub';
 const siteUrl = () => String(process.env.PORTAL_URL || '').replace(/\/$/, '');
 
 // Turns a nodemailer/Gmail failure into something you can act on.

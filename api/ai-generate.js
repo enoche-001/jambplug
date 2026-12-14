@@ -1,20 +1,23 @@
 // POST /api/ai-generate
 // Headers: Authorization: Bearer <Firebase ID token of a signed-in ADMIN>
-// Body: { subject, topic, className, count (1-12), difficulty, style, material (text, max ~24000 chars),
-//         diagrams (bool), avoid: [first words of questions already made] }
-// Returns: { ok:true, questions:[{questionText, options:{a,b,c,d}, correctAnswer, explanation, diagramSvg?}] }
+// Body (topic mode):  { subject, topic, className, count (1-12), difficulty, style, material, diagrams, avoid }
+// Body (import mode): { mode:"import", subject, subjects:[...], diagrams, files:[{mime, data(base64)}] }  (pictures or PDF)
+// Returns: { ok:true, questions:[{questionText, options:{a,b,c,d}, correctAnswer, explanation, subject?, fromSource?, diagramSvg?}], model }
 // GET shows whether the server is set up (no secrets shown).
 //
+// AI provider: OpenRouter (https://openrouter.ai)
 // Vercel environment variables:
-//   GEMINI_API_KEY   your key from https://aistudio.google.com/apikey   (REQUIRED)
-//   GEMINI_MODEL     optional, default "gemini-3.8-flash". Any Gemini model name from AI Studio works.
-//                    You can list several, comma separated: they are tried in order if one is busy/unavailable.
+//   OPENROUTER_API_KEY   your key from https://openrouter.ai/keys   (REQUIRED)
+//   OPENROUTER_MODEL     optional. Default "openrouter/free" (OpenRouter picks a free model that fits the request,
+//                        including pictures). To pick your own, copy a model id from https://openrouter.ai/collections/free-models
+//                        (free ones end in ":free"). You can list several, comma separated: they are tried in order.
+//   OPENROUTER_MAX_TOKENS optional, default 6000
 // Optional: ALLOWED_ORIGIN, FIREBASE_PROJECT_ID
 
 const PROJECT = process.env.FIREBASE_PROJECT_ID || 'jambplug-b225b';
 const SITE = 'https://jambplug.vercel.app';
-// GEMINI_MODEL may hold several names separated by commas. They are tried in order when one is busy or unavailable.
-const MODELS = String(process.env.GEMINI_MODEL || 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite').split(',').map(x => x.trim().replace(/^models\//, '')).filter(Boolean);
+const OR_URL = 'https://openrouter.ai/api/v1';
+const MODELS = String(process.env.OPENROUTER_MODEL || 'openrouter/free').split(',').map(x => x.trim()).filter(Boolean);
 const MODEL = MODELS[0];
 
 const cors = require('./_cors');
@@ -92,16 +95,56 @@ function buildPrompt(b) {
   ].filter(Boolean).join('\n');
 }
 
+// ---- import mode prompt (questions already printed in pictures / a PDF) ----
+function buildImportPrompt(b) {
+  const grouped = b.subjects.length > 0;
+  return [
+    'You are reading pictures or PDF pages of a printed or handwritten exam / past-question paper.',
+    'Extract EVERY complete multiple-choice question you can read, in order. Copy the wording faithfully; fix only obvious scan typos.',
+    grouped ? 'Set "subject" on each question to exactly one of: ' + b.subjects.join(', ') + '. Choose by the question content.' : 'The subject is "' + b.subject + '".',
+    'Each question needs exactly 4 options (a, b, c, d). If the paper uses A-E or 1-4, keep the first four sensible options only when the fifth is clearly extra; otherwise skip the question.',
+    'If the paper shows the correct answer (answer key, tick, circle), use it and set "fromSource": true. If it does NOT show the answer, work it out yourself, set "fromSource": false.',
+    'Skip any question that is cut off, unreadable, or depends on a picture you cannot reproduce (unless diagrams are allowed below).',
+    '- Write maths in plain Unicode only (x², √, ½, π, °, ×, ÷, ≤, ≥). Never use LaTeX, $ signs or backslashes.',
+    '- "explanation": 1 short sentence, or "" if you have nothing useful.',
+    b.diagrams
+      ? '- DIAGRAMS: when a question refers to a figure you can see, redraw it as a simple accurate SVG in "diagramSvg": one <svg viewBox="0 0 300 200"> using only line, polyline, polygon, rect, circle, ellipse, path, text, g; stroke="#111" stroke-width="2"; fill="none" or "#eef2ff"; labels in <text font-size="14" font-family="Arial">; no scripts, images, CSS or external references; under 2500 characters.'
+      : '- Do not include diagrams.',
+    '',
+    'Respond with ONLY valid JSON (no markdown, no commentary) in exactly this shape:',
+    '{"questions":[{"questionText":"...","options":{"a":"...","b":"...","c":"...","d":"..."},"correctAnswer":"a","explanation":"...","subject":"...","fromSource":true' + (b.diagrams ? ',"diagramSvg":"<svg ...>...</svg>"' : '') + '}]}'
+  ].join('\n');
+}
+
+const GOOD_MIME = /^(image\/(jpeg|png|webp|gif)|application\/pdf)$/;
+const B64 = /^[A-Za-z0-9+/=\s]+$/;
+
+function msgText(data) {
+  const m = data && data.choices && data.choices[0] && data.choices[0].message;
+  if (!m) return '';
+  if (typeof m.content === 'string') return m.content;
+  if (Array.isArray(m.content)) return m.content.map(p => (p && p.text) || '').join('');
+  return '';
+}
+
 module.exports = async (req, res) => {
   setCors(req, res, 'Content-Type, Authorization');
   if (req.method === 'OPTIONS') return res.status(204).end();
+  const key = process.env.OPENROUTER_API_KEY;
   if (req.method === 'GET') {
-    return res.status(200).json({ ok: true, service: 'ai-generate', geminiKeySet: !!process.env.GEMINI_API_KEY, models: MODELS });
+    let keyValid = null;
+    if (key) {
+      try {
+        const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000);
+        const r = await fetch(OR_URL + '/key', { headers: { Authorization: 'Bearer ' + key }, signal: ac.signal });
+        clearTimeout(t); keyValid = r.ok;
+      } catch (e) { keyValid = null; }
+    }
+    return res.status(200).json({ ok: true, service: 'ai-generate', provider: 'openrouter', openrouterKeySet: !!key, openrouterKeyValid: keyValid, models: MODELS });
   }
   if (req.method !== 'POST') return res.status(405).json({ ok: false, message: 'Method not allowed' });
 
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return res.status(500).json({ ok: false, message: 'AI is not set up on the server yet (GEMINI_API_KEY missing).' });
+  if (!key) return res.status(500).json({ ok: false, message: 'AI is not set up on the server yet (OPENROUTER_API_KEY missing).' });
 
   const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
   if (!m) return res.status(401).json({ ok: false, message: 'Please sign in again.' });
@@ -113,8 +156,10 @@ module.exports = async (req, res) => {
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
   body = body || {};
+  const isImport = body.mode === 'import';
   const b = {
     subject: String(body.subject || '').slice(0, 80).trim(),
+    subjects: Array.isArray(body.subjects) ? body.subjects.slice(0, 30).map(x => String(x).slice(0, 80).trim()).filter(Boolean) : [],
     topic: String(body.topic || '').slice(0, 200).trim(),
     className: String(body.className || '').slice(0, 40).trim(),
     difficulty: ['easy', 'medium', 'hard', 'mixed'].includes(body.difficulty) ? body.difficulty : 'medium',
@@ -124,71 +169,97 @@ module.exports = async (req, res) => {
     diagrams: body.diagrams === true,
     avoid: Array.isArray(body.avoid) ? body.avoid.slice(0, 40).map(x => String(x).slice(0, 70)) : []
   };
-  if (!b.subject) return res.status(400).json({ ok: false, message: 'Subject is required.' });
-  if (!b.topic && !b.material) return res.status(400).json({ ok: false, message: 'Give a topic or upload teaching material.' });
+  if (!isImport) {
+    if (!b.subject) return res.status(400).json({ ok: false, message: 'Subject is required.' });
+    if (!b.topic && !b.material) return res.status(400).json({ ok: false, message: 'Give a topic or upload teaching material.' });
+  }
 
-  let text = '', lastErr = null, usedModel = '';
-  const runModels = async (list) => { for (const model of list) {
+  // Build the message sent to the AI
+  let content, hasPdf = false;
+  if (isImport) {
+    const files = Array.isArray(body.files) ? body.files.slice(0, 8) : [];
+    if (!files.length) return res.status(400).json({ ok: false, message: 'No files received.' });
+    const parts = [{ type: 'text', text: buildImportPrompt(b) }];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i] || {}, mime = String(f.mime || ''), data = String(f.data || '');
+      if (!GOOD_MIME.test(mime) || !data || !B64.test(data)) return res.status(400).json({ ok: false, message: 'One of the files could not be read. Use JPG, PNG or PDF.' });
+      const url = 'data:' + mime + ';base64,' + data.replace(/\s+/g, '');
+      if (mime === 'application/pdf') { hasPdf = true; parts.push({ type: 'file', file: { filename: 'paper-' + (i + 1) + '.pdf', file_data: url } }); }
+      else parts.push({ type: 'image_url', image_url: { url } });
+    }
+    content = parts;
+  } else {
+    content = buildPrompt(b);
+  }
+
+  const maxTokens = parseInt(process.env.OPENROUTER_MAX_TOKENS, 10) || (isImport ? 8000 : 6000);
+  const deadline = Date.now() + 54000;                 // Vercel stops the function at 60 seconds
+  // With one model name (the free router picks a different free model each time) try twice.
+  const attempts = MODELS.length === 1 ? [MODELS[0], MODELS[0]] : MODELS;
+  let parsed = null, lastErr = null, usedModel = '';
+
+  for (const model of attempts) {
+    const left = deadline - Date.now();
+    if (left < 6000) { lastErr = lastErr || { status: 504, message: 'The AI took too long.' }; break; }
     let r, data = {};
+    const ac = new AbortController(), timer = setTimeout(() => ac.abort(), left);
     try {
-      r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+      const payload = { model, messages: [{ role: 'user', content }], temperature: isImport ? 0.2 : 0.4, max_tokens: maxTokens };
+      if (hasPdf) payload.plugins = [{ id: 'file-parser', pdf: { engine: 'pdf-text' } }];   // free text reading of PDFs
+      r = await fetch(OR_URL + '/chat/completions', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: buildPrompt(b) }] }],
-          generationConfig: { temperature: 0.4, maxOutputTokens: parseInt(process.env.GEMINI_MAX_TOKENS, 10) || 6000, responseMimeType: 'application/json' }
-        })
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key, 'HTTP-Referer': SITE, 'X-Title': 'PrepHub' },
+        body: JSON.stringify(payload),
+        signal: ac.signal
       });
       try { data = await r.json(); } catch (e) {}
-    } catch (e) { lastErr = { status: 0, message: 'Could not reach the AI service. Try again.' }; continue; }
-    if (!r.ok) {
-      const gm = (data && data.error && data.error.message) || ('AI service error ' + r.status);
-      lastErr = { status: r.status, message: gm, model };
-      // busy / overloaded / model gone: try the next model in the list
-      if (r.status === 429 || r.status === 404 || r.status >= 500 || /no longer available|not found|overloaded|high demand/i.test(gm)) continue;
-      break;
+    } catch (e) {
+      clearTimeout(timer);
+      lastErr = { status: 0, message: ac.signal.aborted ? 'The AI took too long. Try fewer questions or fewer pages.' : 'Could not reach the AI service. Try again.' };
+      if (ac.signal.aborted) break;
+      continue;
     }
-    const cand = data.candidates && data.candidates[0];
-    if (!cand || !cand.content || !cand.content.parts) {
-      lastErr = { status: 200, message: 'The AI returned nothing usable (' + ((data.promptFeedback && data.promptFeedback.blockReason) || (cand && cand.finishReason) || 'empty answer') + '). Try different wording or fewer questions.', blocked: true };
-      break;
+    clearTimeout(timer);
+    // OpenRouter can answer 200 with an "error" object inside
+    const apiErr = data && data.error;
+    if (!r.ok || apiErr) {
+      const status = r.ok ? ((apiErr && apiErr.code) | 0) || 502 : r.status;
+      const gm = (apiErr && (apiErr.message || (apiErr.metadata && apiErr.metadata.raw))) || ('AI service error ' + status);
+      lastErr = { status, message: String(gm).slice(0, 300), model };
+      if ([401, 402, 403].includes(status)) break;               // key / credits problem: another model will not help
+      continue;                                                  // busy, rate-limited, model gone, bad output: try again / next model
     }
-    text = cand.content.parts.map(p => p.text || '').join(''); usedModel = model; lastErr = null; break;
-  } };
-  await runModels(MODELS);
-  // If none of the configured model names exist (Google retires models), ask Google which models this key can use and try the newest "flash" ones.
-  if (lastErr && !usedModel && [400, 404].includes(lastErr.status)) {
-    try {
-      const lr = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
-      const ld = await lr.json(), ver = (n) => (n.match(/\d+(?:\.\d+)?/) || ['0'])[0] * 1;
-      const found = (ld.models || []).filter(m => /flash/i.test(m.name) && !/image|tts|embed|live|audio|native|robotics|computer/i.test(m.name) && (m.supportedGenerationMethods || []).includes('generateContent'))
-        .map(m => m.name.replace(/^models\//, '')).filter(n => !MODELS.includes(n))
-        .sort((x, y) => ver(y) - ver(x) || (/lite/.test(x) ? 1 : 0) - (/lite/.test(y) ? 1 : 0)).slice(0, 3);
-      if (found.length) { lastErr = null; await runModels(found); }
-    } catch (e) { /* keep the first error */ }
-  }
-  if (lastErr) {
-    if (lastErr.blocked || lastErr.status === 0) return res.status(502).json({ ok: false, message: lastErr.message });
-    if (lastErr.status === 429) return res.status(429).json({ ok: false, message: 'The AI is busy or the free daily limit is reached. Please try again later.' });
-    if ([400, 401, 403, 404].includes(lastErr.status)) return res.status(502).json({ ok: false, message: 'Gemini rejected the request (check the API key and model name): ' + lastErr.message });
-    return res.status(502).json({ ok: false, message: 'Gemini error: ' + lastErr.message });
+    const text = msgText(data);
+    if (!text.trim()) { lastErr = { status: 200, message: 'The AI returned nothing usable. Try different wording or fewer questions.', model }; continue; }
+    try { parsed = parseJSON(text); usedModel = data.model || model; lastErr = null; break; }
+    catch (e) { lastErr = { status: 200, message: 'The AI gave an unreadable answer. Please try again.', model, unreadable: true }; continue; }
   }
 
-  let parsed;
-  try { parsed = parseJSON(text); }
-  catch (e) { return res.status(502).json({ ok: false, message: 'The AI gave an unreadable answer. Please try again.' }); }
+  if (!parsed) {
+    const e = lastErr || { status: 502, message: 'The AI did not answer.' };
+    if (e.status === 401) return res.status(502).json({ ok: false, message: 'OpenRouter rejected the API key. Check OPENROUTER_API_KEY on Vercel.' });
+    if (e.status === 402) return res.status(502).json({ ok: false, message: 'OpenRouter says this needs credits. Use a free model (id ending in :free) or add credits.' });
+    if (e.status === 429) return res.status(429).json({ ok: false, message: 'The free AI is busy or today\'s free limit is reached. Please try again later.' });
+    if (e.status === 504 || e.status === 0 || e.unreadable || e.status === 200) return res.status(502).json({ ok: false, message: e.message });
+    return res.status(502).json({ ok: false, message: 'AI error: ' + e.message });
+  }
 
   const out = [];
   (Array.isArray(parsed.questions) ? parsed.questions : []).forEach(q => {
-    if (!q || typeof q.questionText !== 'string' || !q.options) return;
+    if (!q || typeof q.questionText !== 'string' || !q.questionText.trim() || !q.options) return;
     const o = {}; for (const k of ['a', 'b', 'c', 'd']) { if (q.options[k] == null || String(q.options[k]).trim() === '') return; o[k] = String(q.options[k]).trim(); }
     const ca = String(q.correctAnswer || '').toLowerCase().trim();
     if (!['a', 'b', 'c', 'd'].includes(ca)) return;
     if (new Set(Object.values(o)).size < 4) return;                // duplicate options = broken question
     const item = { questionText: q.questionText.trim(), options: o, correctAnswer: ca, explanation: String(q.explanation || '').trim() };
+    if (isImport) {
+      const want = String(q.subject || '').trim().toLowerCase();
+      item.subject = b.subjects.find(s => s.toLowerCase() === want) || (b.subjects.length ? b.subjects[0] : b.subject);
+      item.fromSource = q.fromSource !== false;
+    }
     if (b.diagrams && q.diagramSvg) { const s = cleanSvg(q.diagramSvg); if (s) item.diagramSvg = s; }
     out.push(item);
   });
-  if (!out.length) return res.status(502).json({ ok: false, message: 'No usable questions came back. Try again or change the topic.' });
+  if (!out.length) return res.status(502).json({ ok: false, message: isImport ? 'No complete questions could be read. Try a clearer picture.' : 'No usable questions came back. Try again or change the topic.' });
   return res.status(200).json({ ok: true, questions: out, model: usedModel });
 };
