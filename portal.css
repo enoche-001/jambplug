@@ -927,3 +927,6 @@ td .sel{margin:0;padding:6px 8px;font-size:.82rem}.pv .sel{width:auto;margin:6px
 .ss-o.on{background:var(--primary-l);color:var(--primary);font-weight:700}.ss-o.on svg{opacity:1}
 .ss-o.hide,.ss-g.hide{display:none}
 @media(min-width:641px){.ssheet{align-items:center}.ss-card{border-radius:22px;border-bottom:1px solid var(--border);padding-bottom:14px;animation:pop2 .22s cubic-bezier(.2,.8,.2,1)}}
+
+/* v22.3: tutorials grouped by subject */
+#tplist .fold,.tsg .fold{margin-bottom:10px}#tplist .fold-in,.tsg .fold-in{padding-left:12px;padding-right:12px}
