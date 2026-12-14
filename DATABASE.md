@@ -16,6 +16,7 @@ Rule of the app: **a student's profile is saved only when they finish sign-up** 
 | `tutorials/{tutId}` | tutorial (one topic of one subject) | admin | title, subject, track ("auto"), published, sectionCount, cardCount, createdAt |
 | `tutorials/{tutId}/sections/{id}` | lesson-notes section | admin | heading, body, ord |
 | `tutorials/{tutId}/cards/{id}` | flashcard | admin | front, back, hint, ord |
+| `syllabi/{subjectKey}` | saved syllabus (topic list) for one subject, used by the AI topic ideas | admin | subject, label, topics[], updatedAt |
 | `users/{uid}/tutProgress/{tutId}` | student's progress in one tutorial | that student | known (card ids), read, total, at |
 | `results/{id}` | finished attempt | student | uid, examId, title, score, total, pct, createdAt, per-question answers |
 | `leaderboard/{day}_{uid}` | student's best for a day | student | uid, day, name, pct |

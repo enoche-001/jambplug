@@ -1,3 +1,13 @@
+# v22.4: AI topic ideas + syllabus (Admin > Tutorials)
+**Publish `firestore.rules` again** (new `syllabi` rule, admin only), then upload everything. Cache `jp-v50`.
+- **AI topic ideas:** tick subjects (or *Select all subjects*), tap *Suggest topics*. The AI lists topics you have NOT made yet (it is sent your existing tutorial titles). Untick any, tap *Create*, and they become drafts already ticked in Lesson notes and Flashcards. Then build the one prompt, paste it into Gemini or ChatGPT, import the CSV. Tap Suggest again for the next batch.
+- **Syllabus:** Tutorials > Syllabus. Upload pictures, a PDF (up to 3 MB) or a text file, or paste text; choose the subject or let the AI detect it; check the topic list, save. One syllabus per subject (saving again replaces it). A subject with a syllabus gets topics only from it; a subject without one gets the AI's own knowledge of the JAMB syllabus.
+- Server: `api/ai-generate.js` has two new modes, `topics` and `syllabus`.
+
+# v22.3: Tutorials tab simplified
+- **One prompt:** Lesson notes and Flashcards now build ONE prompt for everything you tick (plus the continue prompt). One ticked topic gives a single-topic prompt. The "per topic / few per prompt" choice is gone.
+- **Cleaner screen:** topics are grouped by subject in collapsed panels (tick all or clear per subject), class level and extra instructions are under "More options", the prompt is shown as a Copy button with a collapsed preview, and "All tutorials" is grouped by subject too. Cache `jp-v49`.
+
 # AI provider: now OpenRouter (replaces Gemini)
 `api/ai-generate.js` now calls OpenRouter. Picture/PDF import (which the admin page already sent but the old server ignored) is now handled too.
 **Vercel env vars:** add `OPENROUTER_API_KEY` (required). Optional `OPENROUTER_MODEL` (default `openrouter/free`, comma-separate several to use as fallbacks) and `OPENROUTER_MAX_TOKENS`. Delete `GEMINI_API_KEY` and `GEMINI_MODEL`. Redeploy after changing env vars.

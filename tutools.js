@@ -1,7 +1,7 @@
 /* tutools.js: pure helpers (no Firebase, no DOM) for tutorials. Shared by admintut.js, learn.js, home.html and the tests.
    A tutorial = ONE topic of ONE subject. It holds lesson notes (sections) and flashcards (cards).
    1. buildTopics()/parseTopicLines(): bulk "subject + topic" creation
-   2. notesPrompts()/cardsPrompts()/continuePrompt(): the prompts to paste into ChatGPT or Gemini
+   2. notesPrompts()/cardsPrompts()/continuePrompt(): the ONE prompt (plus the continue prompt) to paste into your AI
    3. parseNotes()/parseCards(): one CSV for many tutorials, matched back to the right tutorial
    4. notesHTML(): turns a notes body into paragraphs, bullets and call-outs
    5. deck helpers for the flashcard player */
@@ -41,17 +41,17 @@ const csvRules = (head) => [
   "4. Put double quotes around EVERY field. Double any quote inside a field. Never put a real line break inside a field: write line breaks as <br>. Use UTF-8.",
 ];
 export const codeOf = (i) => "T" + (i + 1);
-const split = (rows, mode, max) => (mode === "each" ? rows.map((r, i) => [{ ...r, code: codeOf(i) }]) : (() => { const out = []; for (let i = 0; i < rows.length; i += max) out.push(rows.slice(i, i + max).map((r, j) => ({ ...r, code: codeOf(i + j) }))); return out; })());
+const group = (rows) => rows.map((r, i) => ({ ...r, code: codeOf(i) }));
 const listOf = (g) => g.map((r) => "- Code " + r.code + " | Subject \"" + r.subject + "\" | Topic \"" + r.title + "\"").join("\n");
 
-// rows: [{ title, subject }]. mode "each" = one prompt per topic, "all" = grouped prompts of up to `max` topics.
-export function notesPrompts({ rows = [], level = "", notes = "", mode = "each", max = 4 } = {}) {
+// rows: [{ title, subject }]. ALWAYS one prompt holding every topic (a single topic gets a single-topic prompt).
+export function notesPrompts({ rows = [], level = "", notes = "" } = {}) {
   if (!rows.length) return [];
-  return split(rows, mode, max).map((g) => {
+  return [group(rows)].map((g) => {
     const ex = g[0], text = [
       "You are an experienced Nigerian teacher writing clear, complete lesson notes" + (level ? " for " + level : "") + ", following the Nigerian secondary school and JAMB/WAEC syllabus.",
       "",
-      "WRITE LESSON NOTES FOR THESE TOPICS (" + g.length + ")",
+      g.length === 1 ? "WRITE LESSON NOTES FOR THIS TOPIC" : "WRITE LESSON NOTES FOR ALL " + g.length + " TOPICS BELOW (in this one reply, in the order given)",
       listOf(g),
       notes ? "\nEXTRA INSTRUCTIONS\n" + notes.trim() : "",
       "",
@@ -66,23 +66,23 @@ export function notesPrompts({ rows = [], level = "", notes = "", mode = "each",
       ...csvRules(HEAD_N),
       "5. One row per section. All sections of one topic stay together, in order. Heading is a short title (2 to 6 words). Body is the full text of that section.",
       "6. " + FORMAT,
-      "7. If you run out of space, stop after a complete row; I will ask you to continue.",
+      "7. Cover every topic in the list in this one reply, in the order given, and do not stop to ask me questions. Only if you truly run out of space, stop after a complete row; I will ask you to continue.",
       "",
       "EXAMPLE ROW",
       HEAD_N,
       "\"" + ex.code + "\",\"" + ex.subject + "\",\"" + ex.title + "\",\"Introduction\",\"First paragraph.<br><br>Second paragraph.<br><br>- first point<br>- second point<br><br>Remember: the one thing to keep in mind.\"",
     ].filter((x, i, a) => !(x === "" && a[i - 1] === "")).join("\n");
-    return { label: mode === "each" ? ex.subject + " · " + ex.title : g.length + " topics", text, total: g.length };
+    return { label: g.length === 1 ? ex.subject + " · " + ex.title : g.length + " topics", text, total: g.length };
   });
 }
-export function cardsPrompts({ rows = [], count = 20, level = "", notes = "", mode = "each", max = 5 } = {}) {
+export function cardsPrompts({ rows = [], count = 20, level = "", notes = "" } = {}) {
   if (!rows.length) return [];
   const n = Math.max(1, Math.min(60, parseInt(count, 10) || 20));
-  return split(rows, mode, max).map((g) => {
+  return [group(rows)].map((g) => {
     const ex = g[0], total = g.length * n, text = [
       "You are an experienced Nigerian teacher writing revision flashcards" + (level ? " for " + level : "") + ", following the Nigerian secondary school and JAMB/WAEC syllabus.",
       "",
-      "WRITE EXACTLY " + n + " FLASHCARDS FOR EACH OF THESE TOPICS (" + total + " cards in total)",
+      "WRITE EXACTLY " + n + " FLASHCARDS " + (g.length === 1 ? "FOR THIS TOPIC" : "FOR EACH OF THE " + g.length + " TOPICS BELOW (" + total + " cards in total, all in this one reply, in the order given)") + "",
       listOf(g),
       notes ? "\nEXTRA INSTRUCTIONS\n" + notes.trim() : "",
       "",
@@ -96,13 +96,13 @@ export function cardsPrompts({ rows = [], count = 20, level = "", notes = "", mo
       ...csvRules(HEAD_C),
       "5. One row per card. All cards of one topic stay together.",
       "6. " + FORMAT,
-      "7. Give the exact number of cards requested for each topic. If you run out of space, stop after a complete row; I will ask you to continue.",
+      "7. Give the exact number of cards requested for each topic, cover every topic in this one reply, and do not stop to ask me questions. Only if you truly run out of space, stop after a complete row; I will ask you to continue.",
       "",
       "EXAMPLE ROW",
       HEAD_C,
       "\"" + ex.code + "\",\"" + ex.subject + "\",\"" + ex.title + "\",\"State Newton's second law of motion.\",\"The force on a body equals its mass times its acceleration (F = ma).\",\"Force, mass, acceleration\"",
     ].filter((x, i, a) => !(x === "" && a[i - 1] === "")).join("\n");
-    return { label: mode === "each" ? ex.subject + " · " + ex.title + " · " + n : g.length + " topics · " + total + " cards", text, total };
+    return { label: g.length === 1 ? ex.subject + " · " + ex.title + " · " + n : g.length + " topics · " + total + " cards", text, total };
   });
 }
 export const continuePrompt = () => "Continue the same CSV from exactly where you stopped. Do not repeat the header row and do not repeat any row you already wrote. Keep the same columns and the same rules. Carry on until you have finished every topic in my list, then stop. CSV rows only, no other text.";

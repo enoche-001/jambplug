@@ -65,6 +65,8 @@ service cloud.firestore {
       match /sections/{sid} { allow read: if signedIn() && tutOpen(tid); allow write: if isAdmin(); }
       match /cards/{cid} { allow read: if signedIn() && tutOpen(tid); allow write: if isAdmin(); }
     }
+    // Syllabi the admin uploads (topic lists per subject). Only the admin reads or writes them; the AI topic ideas use them.
+    match /syllabi/{sid} { allow read, write: if isAdmin(); }
     // Each student's own tutorial progress (cards known, lesson read). The admin does not read it.
     match /users/{uid}/tutProgress/{tid} {
       allow read, delete: if signedIn() && request.auth.uid == uid;
