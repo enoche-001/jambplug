@@ -1,5 +1,7 @@
 import { auth, db, API_URL, TRACKS, toast, confirmBox, esc, APP_NAME, ic, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, consumeDrop, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, loadSubjects, subjectsFor, askSignOut, fold, loader, saveXLSX, loadXLSX, fmtMarks, liveStreak, badgeSVG, BADGES, skel, examFits, hit, searchBar, rich, dirAttr, isMathSubject, norm, decodeText, parseCSV, canonSubject, sameSubject } from "./app.js";
 import { renderReports, openReportCount } from "./modtab.js";
+import { subjKey } from "./app.js";
+import { takeFor, examQCount, poolShort, SEPS, buildTitles, parseExamLines, buildPrompts, continuePrompt, suggestCount, stripFences, parseMulti } from "./examtools.js";
 import { watchEmoji } from "./emoji.js"; import { watchUpdates } from "./update.js"; watchEmoji(); watchUpdates();
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, orderBy, limit, where, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
@@ -27,10 +29,13 @@ const ts = (x) => (x && x.toDate ? x.toDate() : null);
 const safe = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { console.warn(e); toast(e.message || "Something went wrong", true); } };
 const markOf = (e, name) => { if (!e.grouped) return totalOf(e); const s = (e.subjects || []).find((x) => x.name === name); return s ? Number(s.marks) || 0 : 0; };
 const countOf = (e, name) => (e.subjCounts && e.subjCounts[name]) || 0;
-const eachMark = (e, name) => { const n = e.grouped ? countOf(e, name) : e.qCount || 0; return n ? fmtMarks(markOf(e, name) / n) : "–"; };
-const examReady = (e) => (e.grouped ? (e.subjects || []).length > 0 && e.subjects.every((s) => countOf(e, s.name) > 0) : (e.qCount || 0) > 0);
+const eachMark = (e, name) => { const n = takeFor(e, name) || (e.grouped ? countOf(e, name) : e.qCount || 0); return n ? fmtMarks(markOf(e, name) / n) : "–"; };
+const examReady = (e) => (e.grouped ? (e.subjects || []).length > 0 && e.subjects.every((s) => countOf(e, s.name) > 0) : (e.qCount || 0) > 0) && !poolShort(e);
+const hasTake = (e) => (e.grouped ? subjNames(e).some((n) => takeFor(e, n)) : !!takeFor(e, e.subject));
+// "40 questions", or "100 in pool · 40 per attempt" when the exam gives students a random pick
+const qLine = (e) => (hasTake(e) ? `${e.qCount || 0} in pool \u00b7 ${examQCount(e)} per attempt` : `${e.qCount || 0} questions`);
 const statusTag = (e) => `<span class="tag ${e.published ? "ok" : "gray"}">${e.published ? "Published" : "Draft"}</span>`;
-const examMeta = (e) => `${e.grouped ? subjNames(e).map(esc).join(" · ") : esc(e.subject)} · ${reachLabel(e)} · ${e.duration} min · ${e.qCount || 0} questions · ${fmtMarks(totalOf(e))} marks${e.maxAttempts ? " · " + e.maxAttempts + " attempt" + (e.maxAttempts > 1 ? "s" : "") : ""}`;
+const examMeta = (e) => `${e.grouped ? subjNames(e).map(esc).join(" · ") : esc(e.subject)} · ${reachLabel(e)} · ${e.duration} min · ${qLine(e)} · ${fmtMarks(totalOf(e))} marks${e.maxAttempts ? " · " + e.maxAttempts + " attempt" + (e.maxAttempts > 1 ? "s" : "") : ""}`;
 const empty = (t) => `<p class="empty">${t}</p>`;
 const ready = hideSplash;
 
@@ -112,17 +117,18 @@ const sumMarks = (subs) => Math.round(subs.reduce((a, s) => a + (Number(s.marks)
 // One form for both "create" and "edit". onSave(data) gets the finished exam fields.
 function mountExamForm(box, ex, onSave, label) {
   const edit = !!ex, isComp = !!(edit && ex.comp && ex.comp.on), localDT = (ms) => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); }; let kind = isComp ? 1 : edit && ex.pq && ex.pq.on ? 2 : 0; let grouped = edit ? !!ex.grouped : false, total = edit ? Number(ex.totalMarks) || ex.qCount || 100 : 100;
-  let subs = edit && ex.grouped ? (ex.subjects || []).map((s) => ({ name: s.name, marks: Number(s.marks) || 0 })) : [];
+  let subs = edit && ex.grouped ? (ex.subjects || []).map((s) => ({ name: s.name, marks: Number(s.marks) || 0, take: (ex.takes && ex.takes[s.name]) || "" })) : [];
   const locked = (edit && ex.subjCounts) || {}, dl = "dl" + Math.random().toString(36).slice(2, 7);
   box.innerHTML = `<label class="l">Title</label><input data-f="title" value="${esc(edit ? ex.title : "")}" maxlength="80">
     ${edit ? "" : `<div class="seg3" data-f="mode"><button type="button" data-m="single" class="on">One subject</button><button type="button" data-m="group">Grouped (JAMB style)</button></div>`}
     <div data-f="single"><label class="l">Subject</label><select data-f="subject"></select></div><datalist id="${dl}"></datalist>
-    <div data-f="group" class="hide"><label class="l">Subjects and their marks</label><div data-f="subs"></div>
+    <div data-f="group" class="hide"><label class="l">Subjects, their marks, and questions per attempt (empty = all)</label><div data-f="subs"></div>
       <div class="row" style="gap:8px"><input data-f="newsub" list="${dl}" placeholder="Add subject" style="margin:0" maxlength="60"><button type="button" class="btn ghost sm" data-f="addsub">Add</button></div><div class="drop" data-f="sugg" style="margin-top:10px"></div></div>
     <div class="panel" data-f="reach" style="margin:4px 0 12px;padding:10px 12px;font-size:.82rem"></div>
     <div class="cols"><div><label class="l">Total marks</label><input data-f="total" type="number" min="1" max="10000" step="any" value="${total}"></div></div>
     <div class="cols"><div><label class="l">Minutes</label><input data-f="dur" type="number" min="1" max="360" value="${edit ? ex.duration : 30}"></div>
       <div><label class="l">Attempts (0 = unlimited)</label><input data-f="att" type="number" min="0" max="99" value="${edit ? ex.maxAttempts || 0 : 0}"></div></div>
+    <div data-f="takebox"><label class="l">Questions per attempt</label><input data-f="take" type="number" min="1" max="500" placeholder="All questions" value="${edit && !ex.grouped && ex.take ? ex.take : ""}"><p style="font-size:.78rem;margin:2px 0 12px">Empty gives every student all the questions. Add a bigger pool and set a number here: each student gets that many, picked at random, and the marks are shared across them. For grouped exams set it per subject above.</p></div>
     <label class="l">Type</label><div class="seg3" data-f="ctype"><button type="button" data-c="0" class="${kind === 0 ? "on" : ""}">Normal</button><button type="button" data-c="2" class="${kind === 2 ? "on" : ""}">Past question</button><button type="button" data-c="1" class="${kind === 1 ? "on" : ""}">Competition</button></div>
     <div data-f="pbox" class="${kind === 2 ? "" : "hide"}"><div class="cols"><div><label class="l">Year</label><input data-f="pyear" type="number" min="1980" max="2100" placeholder="2019" value="${edit && ex.pq && ex.pq.year ? ex.pq.year : ""}"></div><div><label class="l">Exam body</label><select data-f="pbody">${["JAMB", "WAEC", "NECO", "Post-UTME", "Other"].map((b) => `<option ${edit && ex.pq && ex.pq.body === b ? "selected" : ""}>${b}</option>`).join("")}</select></div></div><p style="font-size:.78rem;margin:2px 0 12px">Appears under Exams > Past questions for the classes that get this exam, grouped by subject, newest year first.</p></div>
     <div data-f="cbox" class="${kind === 1 ? "" : "hide"}"><label class="l">Closes at</label><input data-f="cend" type="datetime-local" value="${isComp ? localDT(ex.comp.endsAt) : ""}"><p style="font-size:.78rem;margin:2px 0 12px">Pinned on every student's Home and Exams page, with a live scoreboard for the classes that get this exam. Each student can write it once, only before this time.</p></div>
@@ -139,18 +145,20 @@ function mountExamForm(box, ex, onSave, label) {
     box.querySelector("#" + dl).innerHTML = pool().map((s) => `<option value="${esc(s)}">`).join("");
     { const cur = q("subject").value || (edit && !ex.grouped ? ex.subject : ""), opts = pool(); if (cur && !opts.includes(cur)) opts.unshift(cur);
       q("subject").innerHTML = `<option value="">Choose subject</option>` + opts.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join(""); q("subject").value = cur; }
-    q("subs").innerHTML = subs.length ? subs.map((s, i) => `<div class="subrow"><b>${esc(s.name)}</b><input type="number" min="0.01" step="any" data-sm="${i}" value="${s.marks}" aria-label="Marks for ${esc(s.name)}">${locked[s.name] ? "" : `<button type="button" class="btn red sm" data-rm="${i}" aria-label="Remove">${ic("x")}</button>`}</div>`).join("") : empty("No subject yet.");
+    q("subs").innerHTML = subs.length ? subs.map((s, i) => `<div class="subrow"><b>${esc(s.name)}</b><input type="number" min="0.01" step="any" data-sm="${i}" value="${s.marks}" aria-label="Marks for ${esc(s.name)}">${kind === 0 ? `<input type="number" min="1" step="1" data-st="${i}" value="${s.take || ""}" placeholder="All" title="Questions per attempt" aria-label="Questions per attempt for ${esc(s.name)}" style="width:76px">` : ""}${locked[s.name] ? "" : `<button type="button" class="btn red sm" data-rm="${i}" aria-label="Remove">${ic("x")}</button>`}</div>`).join("") : empty("No subject yet.");
     q("sugg").innerHTML = pool().filter((s) => !subs.some((x) => x.name === s)).map((s) => `<button type="button" class="fchip" data-sg="${esc(s)}">${ic("plus")}<span>${esc(s)}</span></button>`).join("");
     q("total").value = total;
     q("subs").querySelectorAll("[data-sm]").forEach((x) => (x.oninput = () => { subs[+x.dataset.sm].marks = Number(x.value) || 0; total = sumMarks(subs); q("total").value = total; }));
+    q("subs").querySelectorAll("[data-st]").forEach((x) => (x.oninput = () => { subs[+x.dataset.st].take = x.value; }));
+    q("takebox").classList.toggle("hide", grouped || kind !== 0);
     q("subs").querySelectorAll("[data-rm]").forEach((x) => (x.onclick = () => { subs.splice(+x.dataset.rm, 1); total = sumMarks(subs); paint(); }));
     q("sugg").querySelectorAll("[data-sg]").forEach((x) => (x.onclick = () => addSub(x.dataset.sg)));
     paintReach();
   };
   q("subject").onchange = paintReach;
-  q("ctype").querySelectorAll("button").forEach((b) => (b.onclick = () => { kind = +b.dataset.c; q("ctype").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); q("cbox").classList.toggle("hide", kind !== 1); q("pbox").classList.toggle("hide", kind !== 2); }));
+  q("ctype").querySelectorAll("button").forEach((b) => (b.onclick = () => { kind = +b.dataset.c; q("ctype").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); q("cbox").classList.toggle("hide", kind !== 1); q("pbox").classList.toggle("hide", kind !== 2); paint(); }));
   const addSub = (name) => { name = String(name || "").trim(); if (!name) return; if (subs.some((s) => s.name.toLowerCase() === name.toLowerCase())) return toast("Already added", true);
-    subs.push({ name, marks: subs.length ? subs[0].marks : 100 }); total = sumMarks(subs); q("newsub").value = ""; paint(); };
+    subs.push({ name, marks: subs.length ? subs[0].marks : 100, take: "" }); total = sumMarks(subs); q("newsub").value = ""; paint(); };
   q("addsub").onclick = () => addSub(q("newsub").value); q("newsub").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); addSub(q("newsub").value); } };
   q("total").oninput = () => { total = Number(q("total").value) || 0; if (grouped && subs.length && total > 0) { splitMarks(total, subs.length).forEach((m, i) => (subs[i].marks = m)); q("subs").querySelectorAll("[data-sm]").forEach((x, i) => (x.value = subs[i].marks)); } };
   if (q("mode")) q("mode").querySelectorAll("button").forEach((b) => (b.onclick = () => { grouped = b.dataset.m === "group"; q("mode").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
@@ -164,6 +172,9 @@ function mountExamForm(box, ex, onSave, label) {
     let data = { title, track: edit && ex.track ? ex.track : "auto", duration, maxAttempts, totalMarks: tm, grouped };
     if (kind === 2) { const year = parseInt(q("pyear").value, 10); if (!(year >= 1980 && year <= 2100)) return toast("Enter the year, for example 2019", true); data.pq = { on: true, year, body: q("pbody").value }; } else data.pq = { on: false };
     if (kind === 1) { const end = new Date(q("cend").value).getTime(); if (!end) return toast("Choose when the competition closes", true); if (end <= Date.now() && !(isComp && ex.comp.endsAt === end)) return toast("The closing time must be in the future", true); data.comp = { on: true, endsAt: end }; data.maxAttempts = 1; } else data.comp = { on: false };
+    data.take = 0; data.takes = {};
+    if (kind === 0) { if (grouped) { for (const s of subs) { const raw = String(s.take || "").trim(), t = parseInt(raw, 10); if (raw && !(t >= 1)) return toast("Questions per attempt for " + s.name + " must be 1 or more", true); if (t >= 1) data.takes[s.name] = t; } }
+      else { const raw = q("take").value.trim(), t = parseInt(raw, 10); if (raw && !(t >= 1)) return toast("Questions per attempt must be 1 or more", true); data.take = t >= 1 ? t : 0; } }
     if (grouped) { if (subs.length < 2) return toast("Add at least 2 subjects", true); if (subs.some((s) => !(s.marks > 0))) return toast("Every subject needs marks", true); data.subjects = subs.map((s) => ({ name: s.name, marks: Number(s.marks) })); data.subject = subs.map((s) => s.name).join(" · "); }
     else { const s = q("subject").value.trim(); if (!s) return toast("Choose a subject", true); data.subject = s; data.subjects = []; }
     q("save").disabled = true; try { await onSave(data); } finally { q("save").disabled = false; }
@@ -172,7 +183,7 @@ function mountExamForm(box, ex, onSave, label) {
 }
 
 function renderExams() {
-  $("s-exams").innerHTML = fold("New exam", '<div id="exForm"></div>', { icon: "plus2", open: !exams.length }) + searchBar("exq", "Search exams by title or subject", F.ex.q, [{ id: "exst", value: F.ex.st, options: [["", "All status"], ["pub", "Published"], ["draft", "Draft"]] }, { id: "extr", value: F.ex.tr, options: GROUP_OPTS("All classes") }])
+  $("s-exams").innerHTML = fold("New exam", '<div id="exForm"></div>', { icon: "plus2", open: !exams.length }) + fold("Create many exams", '<div id="bxForm"></div>', { icon: "copy", sub: "One batch, one prefix" }) + searchBar("exq", "Search exams by title or subject", F.ex.q, [{ id: "exst", value: F.ex.st, options: [["", "All status"], ["pub", "Published"], ["draft", "Draft"]] }, { id: "extr", value: F.ex.tr, options: GROUP_OPTS("All classes") }])
     + `<div class="panel-h" style="margin:4px 2px 10px"><h3>All exams</h3><span class="tag gray" id="excnt">${exams.length}</span></div><div id="elist"></div>`;
   mountExamForm($("exForm"), null, async (data) => {
     const L = loader("Creating exam"); try { await addDoc(collection(db, "exams"), { ...data, published: false, qCount: 0, subjCounts: {}, createdAt: serverTimestamp() }); await loadAll(); L.done(); }
@@ -187,7 +198,7 @@ function renderExams() {
   $("elist").querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => openQuestions(b.dataset.m)));
   $("elist").querySelectorAll("[data-e]").forEach((b) => (b.onclick = () => editExam(exams.find((x) => x.id === b.dataset.e))));
   $("elist").querySelectorAll("[data-p]").forEach((b) => (b.onclick = safe(async () => { const e = exams.find((x) => x.id === b.dataset.p);
-    if (!e.published && !examReady(e)) return toast(e.grouped ? "Every subject needs at least one question" : "Add questions first", true);
+    if (!e.published && !examReady(e)) return toast(poolShort(e) || (e.grouped ? "Every subject needs at least one question" : "Add questions first"), true);
     await updateDoc(doc(db, "exams", e.id), { published: !e.published }); e.published = !e.published; toast(e.published ? "Published" : "Unpublished"); renderExams(); })));
   $("elist").querySelectorAll("[data-x]").forEach((b) => (b.onclick = safe(async () => { const e = exams.find((x) => x.id === b.dataset.x);
     if (!(await confirmBox({ title: "Delete this exam?", message: e.title + " and its questions.", confirmText: "Delete", danger: true }))) return;
@@ -197,6 +208,7 @@ function renderExams() {
   };
   $("exq").oninput = () => { F.ex.q = $("exq").value; paintEx(); }; $("exst").onchange = () => { F.ex.st = $("exst").value; paintEx(); }; $("extr").onchange = () => { F.ex.tr = $("extr").value; paintEx(); };
   paintEx();
+  mountBulkExams($("bxForm"), paintEx);
 }
 function editExam(e) {
   $("mbox").innerHTML = `<div class="row sp" style="margin-bottom:12px"><h3>Edit exam</h3><button class="btn ghost sm" id="mx">Close</button></div><div id="edForm"></div>`;
@@ -212,12 +224,13 @@ const LET = ["a", "b", "c", "d"];
 function renderQuestions() {
   if (cur) return renderWs();
   if (!exams.length) { $("s-questions").innerHTML = `<div class="panel"><p class="empty">No exams yet.</p><button class="btn" id="goNew">${ic("plus")}Create an exam</button></div>`; $("goNew").onclick = () => go("exams"); return; }
-  $("s-questions").innerHTML = searchBar("qxq", "Search exams to add questions", F.qx.q, [{ id: "qxs", value: F.qx.st, options: [["", "All status"], ["pub", "Published"], ["draft", "Draft"], ["empty", "No questions yet"]] }]) + '<div id="xg"></div>';
+  $("s-questions").innerHTML = fold("Bulk import: prompt and one CSV", '<div id="bqBox"></div>', { icon: "sparkles", sub: "Many exams at once" }) + searchBar("qxq", "Search exams to add questions", F.qx.q, [{ id: "qxs", value: F.qx.st, options: [["", "All status"], ["pub", "Published"], ["draft", "Draft"], ["empty", "No questions yet"]] }]) + '<div id="xg"></div>';
   const paint = () => { const list = exams.filter((e) => hit(F.qx.q, e.title, e.subject, subjNames(e).join(" ")) && (!F.qx.st || (F.qx.st === "empty" ? !(e.qCount > 0) : (F.qx.st === "pub") === !!e.published)));
     $("xg").innerHTML = list.length ? `<div class="xgrid">${list.map((e) => `<button class="xcard" data-x="${e.id}"><div class="row sp"><b>${esc(e.title)}</b>${statusTag(e)}</div><small>${e.grouped ? subjNames(e).map(esc).join(" · ") : esc(e.subject)}</small>
       <div class="row sp"><small>${e.qCount || 0} questions · ${fmtMarks(totalOf(e))} marks</small><span style="color:var(--primary)">${ic("arrow")}</span></div></button>`).join("")}</div>` : empty("No exams match.");
     $("xg").querySelectorAll("[data-x]").forEach((b) => (b.onclick = () => openQuestions(b.dataset.x))); };
   $("qxq").oninput = () => { F.qx.q = $("qxq").value; paint(); }; $("qxs").onchange = () => { F.qx.st = $("qxs").value; paint(); }; paint();
+  mountBulkQ($("bqBox"), paint);
 }
 
 async function renderWs() {
@@ -242,8 +255,8 @@ async function reloadQs(sync) {
 }
 function paintSum() {
   const e = cur, g = e.grouped; if (!$("wsSum")) return;
-  $("wsSum").innerHTML = `<div class="row sp"><h3 style="font-size:1.02rem">${esc(e.title)}</h3>${statusTag(e)}</div><p style="font-size:.82rem;margin-top:4px">${e.qCount || 0} question${e.qCount === 1 ? "" : "s"} · ${fmtMarks(totalOf(e))} marks${g ? "" : " · " + eachMark(e, e.subject) + " each"} · ${e.duration} min</p>
-    ${g ? `<div class="bk">${subjNames(e).map((n) => `<div><span>${esc(n)}</span><span>${countOf(e, n)} q · ${fmtMarks(markOf(e, n))} marks · ${eachMark(e, n)} each</span></div>`).join("")}</div>` : ""}`;
+  $("wsSum").innerHTML = `<div class="row sp"><h3 style="font-size:1.02rem">${esc(e.title)}</h3>${statusTag(e)}</div><p style="font-size:.82rem;margin-top:4px">${hasTake(e) ? qLine(e) : (e.qCount || 0) + " question" + (e.qCount === 1 ? "" : "s")} · ${fmtMarks(totalOf(e))} marks${g ? "" : " · " + eachMark(e, e.subject) + " each"} · ${e.duration} min</p>${poolShort(e) ? `<p style="font-size:.8rem;margin-top:6px;color:var(--warn)">${esc(poolShort(e))}. Add more questions before publishing.</p>` : ""}
+    ${g ? `<div class="bk">${subjNames(e).map((n) => `<div><span>${esc(n)}</span><span>${countOf(e, n)} q${takeFor(e, n) ? " · " + takeFor(e, n) + " per attempt" : ""} · ${fmtMarks(markOf(e, n))} marks · ${eachMark(e, n)} each</span></div>`).join("")}</div>` : ""}`;
 }
 function paintTabs() {
   const box = $("wsTabs"); if (!box) return;
@@ -456,6 +469,266 @@ function wireBulk() {
       L.done(); } catch (e) { L.fail(); throw e; }
     setPreview(r.items, "File", r.errors, r.notes); });
   $("bktpl").onclick = safe(async () => { const L = loader("Preparing template"); try { await saveXLSX("prephub-questions-template.xlsx", [["Questions", TEMPLATE]]); L.done(); } catch (e) { L.fail(); throw e; } });
+}
+
+/* ---------- bulk exams: one batch, many single-subject exams ---------- */
+const lsGet = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const poolSubjects = () => [...new Set(Object.values(subj).flat())];
+function mountBulkExams(box, repaint) {
+  let kind = 0, picked = [], manual = {}, removed = new Set(), rows = [];
+  const val = (n) => box.querySelector('[data-b="' + n + '"]');
+  const init = () => {
+    kind = 0; picked = []; manual = {}; removed = new Set(); rows = [];
+    box.innerHTML = `<p style="font-size:.82rem;margin-bottom:12px">One draft exam per subject, all single-subject. Competitions are made one at a time.</p>
+      <label class="l">Subjects (one exam each)</label><div class="drop" data-b="chips"></div>
+      <div class="row" style="gap:8px"><input data-b="newsub" placeholder="Other subject" maxlength="60" style="margin:0"><button type="button" class="btn ghost sm" data-b="addsub">Add</button></div>
+      <label class="l" style="margin-top:14px">Title prefix (optional)</label><input data-b="prefix" maxlength="50" placeholder="Mock 1" value="${esc(lsGet("jp_bx_prefix"))}">
+      <div class="cols"><div><label class="l">Order</label><select data-b="order"><option value="prefix">Prefix first</option><option value="subject">Subject first</option></select></div>
+        <div><label class="l">Separator</label><select data-b="sep"><option value="dash">Dash ( – )</option><option value="hyphen">Hyphen ( - )</option><option value="colon">Colon ( : )</option><option value="space">Space</option></select></div></div>
+      <div class="cols"><div><label class="l">Numbered copies per subject</label><input data-b="copies" type="number" min="1" max="30" value="1"></div><div><label class="l">Start at number</label><input data-b="start" type="number" min="1" max="999" value="1"></div></div>
+      <p style="font-size:.78rem;margin:2px 0 12px">1 means no number. 3 gives Mock 1, Mock 2, Mock 3 for every subject.</p>
+      <label class="l">Or paste lines: Title | Subject | minutes | marks</label><textarea data-b="paste" rows="3" placeholder="Week 1 Test | Physics&#10;Week 1 Test | Chemistry | 20 | 20"></textarea>
+      <label class="chk2"><input type="checkbox" data-b="pfx">Add the prefix to pasted titles too</label>
+      <div class="cols"><div><label class="l">Minutes</label><input data-b="dur" type="number" min="1" max="360" value="30"></div><div><label class="l">Total marks</label><input data-b="tm" type="number" min="1" max="10000" step="any" value="100"></div></div>
+      <div class="cols"><div><label class="l">Attempts (0 = unlimited)</label><input data-b="att" type="number" min="0" max="99" value="0"></div><div data-b="takew"><label class="l">Questions per attempt</label><input data-b="take" type="number" min="1" max="500" placeholder="All"></div></div>
+      <label class="l">Type</label><div class="seg3" data-b="kind"><button type="button" data-k="0" class="on">Normal</button><button type="button" data-k="2">Past question</button></div>
+      <div data-b="pbox" class="hide"><div class="cols"><div><label class="l">Year</label><input data-b="pyear" type="number" min="1980" max="2100" placeholder="2019"></div><div><label class="l">Exam body</label><select data-b="pbody">${["JAMB", "WAEC", "NECO", "Post-UTME", "Other"].map((b) => `<option>${b}</option>`).join("")}</select></div></div></div>
+      <div class="panel-h" style="margin:8px 2px 10px"><h3>Review</h3><span class="tag gray" data-b="cnt">0</span></div><div data-b="tbl"></div>
+      <button type="button" class="btn full" data-b="go" disabled>Create exams</button>`;
+    wire(); paintChips();
+  };
+  const titleOf = (t, order, sep, prefix) => (!prefix ? t : order === "subject" ? t + sep + prefix : prefix + sep + t);
+  const rebuild = () => {
+    const prefix = val("prefix").value.trim(), order = val("order").value, sep = SEPS[val("sep").value], pq = kind === 2 ? { body: val("pbody").value, year: val("pyear").value } : null;
+    const gen = buildTitles({ subjects: picked, prefix, order, sep, copies: val("copies").value, start: val("start").value, pq });
+    const pasted = parseExamLines(val("paste").value, poolSubjects()).filter((r) => r.title || r.subject).map((r) => {
+      let t = r.title; if (!t) t = buildTitles({ subjects: [r.subject], prefix, order, sep, pq })[0].title; else if (val("pfx").checked && prefix) t = titleOf(t, order, sep, prefix).slice(0, 80);
+      return { ...r, title: t }; });
+    rows = [...gen, ...pasted].filter((r) => !removed.has(r.key)).map((r) => ({ ...r, title: manual[r.key] != null ? manual[r.key] : r.title }));
+    paintTbl();
+  };
+  const paintTbl = () => {
+    const have = new Set(exams.map((e) => norm(e.title))), seen = new Set();
+    rows.forEach((r) => { const k = norm(r.title); r.dup = have.has(k) ? "exists" : seen.has(k) ? "twice" : ""; seen.add(k); r.reach = r.subject ? reachKeys({ grouped: false, subject: r.subject }).length : 0; });
+    val("cnt").textContent = rows.length;
+    val("tbl").innerHTML = rows.length ? rows.map((r, i) => `<div class="item"><div class="row" style="gap:8px"><input data-bt="${i}" value="${esc(r.title)}" maxlength="80" aria-label="Exam title" style="margin:0;flex:1"><button type="button" class="btn red sm" data-bx="${i}" aria-label="Remove">${ic("x")}</button></div>
+      <small style="display:block;margin-top:6px">${r.subject ? esc(r.subject) : '<span class="tag err">No subject</span>'}${r.minutes ? " · " + r.minutes + " min" : ""}${r.marks ? " · " + r.marks + " marks" : ""} ${r.dup === "exists" ? '<span class="tag warn">Title already used</span>' : r.dup === "twice" ? '<span class="tag warn">Repeated here</span>' : ""}${r.subject && !r.reach ? ' <span class="tag err">No class gets this</span>' : ""}</small></div>`).join("") : empty("Pick subjects or paste lines to see the exams here.");
+    val("tbl").querySelectorAll("[data-bt]").forEach((x) => (x.onchange = () => { const r = rows[+x.dataset.bt]; manual[r.key] = x.value.trim(); r.title = manual[r.key]; paintTbl(); }));
+    val("tbl").querySelectorAll("[data-bx]").forEach((x) => (x.onclick = () => { removed.add(rows[+x.dataset.bx].key); rebuild(); }));
+    val("go").disabled = !rows.length; val("go").textContent = rows.length ? "Create " + rows.length + " exam" + (rows.length === 1 ? "" : "s") : "Create exams";
+  };
+  const paintChips = () => {
+    const all = [...new Set([...poolSubjects(), ...picked])];
+    val("chips").innerHTML = all.length ? all.map((s) => `<button type="button" class="btn sm ${picked.includes(s) ? "" : "ghost"}" data-sg="${esc(s)}">${esc(s)}</button>`).join("") : "<small>No subjects yet. Add them in the Subjects tab, or type one below.</small>";
+    val("chips").querySelectorAll("[data-sg]").forEach((b) => (b.onclick = () => { const s = b.dataset.sg; picked = picked.includes(s) ? picked.filter((x) => x !== s) : [...picked, s]; paintChips(); }));
+    rebuild();
+  };
+  const wire = () => {
+    const reset = () => { manual = {}; rebuild(); };
+    ["prefix", "order", "sep", "copies", "start", "pyear", "pbody"].forEach((n) => { val(n).oninput = reset; val(n).onchange = reset; });
+    val("paste").oninput = rebuild; val("pfx").onchange = rebuild;
+    const add = () => { const s = val("newsub").value.trim(); if (!s) return; if (!picked.some((x) => x.toLowerCase() === s.toLowerCase())) picked.push(canonSubject(s, poolSubjects()) || s); val("newsub").value = ""; paintChips(); };
+    val("addsub").onclick = add; val("newsub").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } };
+    val("kind").querySelectorAll("button").forEach((b) => (b.onclick = () => { kind = +b.dataset.k; val("kind").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); val("pbox").classList.toggle("hide", kind !== 2); val("takew").classList.toggle("hide", kind !== 0); manual = {}; rebuild(); }));
+    val("go").onclick = safe(create);
+  };
+  const create = async () => {
+    const dur = parseInt(val("dur").value, 10), tm = Number(val("tm").value), att = Math.max(0, parseInt(val("att").value, 10) || 0);
+    if (!(dur >= 1 && dur <= 360)) return toast("Minutes must be 1 to 360", true);
+    if (!(tm > 0 && tm <= 10000)) return toast("Total marks must be more than 0", true);
+    let take = 0, pq = { on: false };
+    if (kind === 2) { const year = parseInt(val("pyear").value, 10); if (!(year >= 1980 && year <= 2100)) return toast("Enter the year, for example 2019", true); pq = { on: true, year, body: val("pbody").value }; }
+    else { const raw = val("take").value.trim(); take = parseInt(raw, 10) || 0; if (raw && !(take >= 1)) return toast("Questions per attempt must be 1 or more", true); }
+    if (!rows.length) return;
+    if (rows.some((r) => !r.title.trim())) return toast("Every exam needs a title", true);
+    if (rows.some((r) => !r.subject)) return toast("Every exam needs a subject. Check your pasted lines.", true);
+    const dups = rows.filter((r) => r.dup).length;
+    if (dups && !(await confirmBox({ title: dups + " title" + (dups > 1 ? "s" : "") + " already used", message: "Create them anyway?", confirmText: "Create" }))) return;
+    const L = loader("Creating exams", ["Saving"]), made = [];
+    try {
+      for (let i = 0; i < rows.length; i += 400) {
+        const bt = writeBatch(db);
+        rows.slice(i, i + 400).forEach((r) => { const ref = doc(collection(db, "exams")); made.push({ id: ref.id, title: r.title, subject: r.subject });
+          bt.set(ref, { title: r.title, track: "auto", duration: r.minutes || dur, maxAttempts: att, totalMarks: r.marks || tm, grouped: false, subject: r.subject, subjects: [], pq, comp: { on: false }, take, takes: {}, published: false, qCount: 0, subjCounts: {}, createdAt: serverTimestamp() }); });
+        await bt.commit();
+      }
+      await loadAll(); L.done();
+    } catch (e) { L.fail(); throw e; }
+    lsSet("jp_bx_prefix", val("prefix").value.trim()); if (repaint) repaint(); done(made);
+  };
+  const done = (made) => {
+    box.innerHTML = `<div class="panel-h"><h3>${ic("checkc")}Created ${made.length} exam${made.length === 1 ? "" : "s"}</h3></div><p style="font-size:.82rem;margin-bottom:10px">They are drafts. Add questions, then publish.</p>
+      ${made.map((m) => `<div class="item"><div class="row sp"><b>${esc(m.title)}</b><button type="button" class="btn sm" data-m="${m.id}">${ic("plus")}Questions</button></div><small>${esc(m.subject)}</small></div>`).join("")}
+      <button type="button" class="btn ghost full" data-b="more">Make more</button>`;
+    box.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => openQuestions(b.dataset.m))); val("more").onclick = init;
+  };
+  init();
+}
+
+/* ---------- prompt builder + one CSV for many exams ---------- */
+let lastImport = null;   // [{ examId, ids }] so the last import can be undone
+async function syncCounts(e) {
+  const s = await getDocs(collection(db, "exams", e.id, "questions")), sc = {};
+  s.docs.forEach((d) => { const k = e.grouped ? d.data().subject : e.subject; if (k) sc[k] = (sc[k] || 0) + 1; });
+  await updateDoc(doc(db, "exams", e.id), { qCount: s.size, subjCounts: sc }); e.qCount = s.size; e.subjCounts = sc;
+}
+async function writeQuestions(e, items) {
+  const col = collection(db, "exams", e.id, "questions"), base = Date.now(), ids = [];
+  for (let i = 0; i < items.length; i += 400) {
+    const bt = writeBatch(db);
+    items.slice(i, i + 400).forEach((it, j) => { const ref = doc(col); ids.push(ref.id);
+      bt.set(ref, { text: String(it.text).slice(0, 2000), options: it.options, correct: it.correct, explanation: String(it.explanation || "").slice(0, 600), subject: e.grouped ? it.subject : e.subject, ord: base + i + j, createdAt: serverTimestamp() }); });
+    await bt.commit();
+  }
+  return ids;
+}
+const copyText = async (t) => { try { await navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (_) {} ta.remove(); } toast("Copied"); };
+function mountBulkQ(box, repaint) {
+  let tick = new Set(), cfg = {}, asked = new Map(), codes = new Map(), loaded = [], assign = {}, existing = new Map(), editing = null, seq = 0, srch = "", mode = "each";
+  const fid = "bqf" + Math.random().toString(36).slice(2, 7), v = (n) => box.querySelector('[data-q="' + n + '"]');
+  const exCount = (e, n) => (e.grouped ? countOf(e, n) : e.qCount || 0);
+  const conf = (e, n) => { const k = e.id + "|" + n; return cfg[k] || (cfg[k] = { count: suggestCount(e, n, exCount(e, n)), diff: "medium", topic: "" }); };
+  box.innerHTML = `<div data-q="undo"></div>
+    <div class="panel-h" style="margin:0 2px 10px"><h3>1. Make the prompt</h3></div>
+    <p style="font-size:.82rem;margin-bottom:10px">Tick the exams, set the numbers, copy the prompt into ChatGPT or Gemini, then import the CSV it gives you.</p>
+    ${searchBar("bqs", "Search your exams", "")}<div data-q="elist" style="max-height:240px;overflow:auto;margin-bottom:10px"></div><div data-q="nums"></div>
+    <div class="cols"><div><label class="l">Exam style</label><select data-q="style">${["JAMB UTME", "WAEC", "NECO", "Post-UTME", "General"].map((s) => `<option>${s}</option>`).join("")}</select></div><div><label class="l">Class level</label><input data-q="level" value="SS3 / UTME candidates" maxlength="60"></div></div>
+    <label class="l">Extra instructions (optional)</label><textarea data-q="notes" rows="2" placeholder="For example: use Nigerian names and places in word problems"></textarea>
+    <div class="seg3" data-q="mode"><button type="button" data-m="each" class="on">One prompt per subject</button><button type="button" data-m="all">One combined prompt</button></div>
+    <button type="button" class="btn full" data-q="build">${ic("sparkles")}Build prompt</button><div data-q="prompts" style="margin-top:12px"></div>
+    <div class="panel-h" style="margin:18px 2px 10px"><h3>2. Import the CSV</h3></div>
+    <div class="wrapb" style="margin:0 0 10px"><label class="btn ghost" for="${fid}">${ic("sheet")}CSV or Excel</label></div><input type="file" id="${fid}" class="hide" accept=".csv,.tsv,.txt,.xlsx,.xls" multiple>
+    <textarea data-q="paste" rows="5" placeholder="Or paste the CSV here"></textarea>
+    <div class="wrapb" style="margin:0 0 10px"><button type="button" class="btn ghost" data-q="addp">Add pasted CSV</button><button type="button" class="btn ghost" data-q="clear">Clear</button></div><div data-q="rev"></div>`;
+  hydrate(box);
+
+  const paintList = () => {
+    const list = exams.filter((e) => hit(srch, e.title, e.subject, subjNames(e).join(" ")));
+    v("elist").innerHTML = list.length ? list.map((e) => `<label class="chk2" style="display:flex;align-items:flex-start;gap:8px;margin:0 0 8px"><input type="checkbox" data-te="${e.id}" ${tick.has(e.id) ? "checked" : ""}><span><b style="font-size:.86rem">${esc(e.title)}</b><small style="display:block">${subjNames(e).map(esc).join(" · ")} · ${e.qCount || 0} q${e.published ? "" : " · draft"}</small></span></label>`).join("") : empty("No exams match.");
+    v("elist").querySelectorAll("[data-te]").forEach((c) => (c.onchange = () => { c.checked ? tick.add(c.dataset.te) : tick.delete(c.dataset.te); paintNums(); }));
+  };
+  const diffOpts = (cur) => [["easy", "Easy"], ["medium", "Medium"], ["hard", "Hard"], ["mixed", "Mixed"]].map(([k, t]) => `<option value="${k}" ${cur === k ? "selected" : ""}>${t}</option>`).join("");
+  const tickedRows = () => exams.filter((e) => tick.has(e.id)).flatMap((e) => subjNames(e).map((n) => ({ e, n, c: conf(e, n) })));
+  const paintNums = () => {
+    const rs = tickedRows();
+    v("nums").innerHTML = rs.length ? rs.map(({ e, n, c }, i) => `<div class="item"><b style="font-size:.86rem">${esc(e.title)}${e.grouped ? " · " + esc(n) : ""}</b><small style="display:block;margin-bottom:6px">Has ${exCount(e, n)} question${exCount(e, n) === 1 ? "" : "s"}${takeFor(e, n) ? " · " + takeFor(e, n) + " per attempt" : ""}. Questions to write:</small>
+      <div class="cols"><input type="number" min="0" max="300" data-nc="${i}" value="${c.count}" aria-label="How many questions"><select data-nd="${i}" aria-label="Difficulty">${diffOpts(c.diff)}</select></div><input data-nt="${i}" value="${esc(c.topic)}" maxlength="120" placeholder="Focus topic (optional)" style="margin-bottom:0"></div>`).join("") : "";
+    v("nums").querySelectorAll("[data-nc]").forEach((x) => (x.oninput = () => { rs[+x.dataset.nc].c.count = Math.max(0, Math.min(300, parseInt(x.value, 10) || 0)); }));
+    v("nums").querySelectorAll("[data-nd]").forEach((x) => (x.onchange = () => { rs[+x.dataset.nd].c.diff = x.value; }));
+    v("nums").querySelectorAll("[data-nt]").forEach((x) => (x.oninput = () => { rs[+x.dataset.nt].c.topic = x.value.trim(); }));
+  };
+  box.querySelector("#bqs").oninput = (ev) => { srch = ev.target.value; paintList(); };
+  v("mode").querySelectorAll("button").forEach((b) => (b.onclick = () => { mode = b.dataset.m; v("mode").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); }));
+  v("build").onclick = safe(async () => {
+    const rs = tickedRows(); if (!rs.length) return toast("Tick at least one exam", true);
+    const codeOf = new Map(); exams.filter((e) => tick.has(e.id)).forEach((e, i) => codeOf.set(e.id, "E" + (i + 1)));
+    const bySubj = new Map(); rs.forEach(({ e, n }) => { const k = subjKey(n); (bySubj.get(k) || bySubj.set(k, new Set()).get(k)).add(e.id); });
+    const withExam = [...bySubj.values()].some((s) => s.size > 1);
+    codes = new Map(); asked = new Map(); rs.forEach(({ e, n, c }) => { codes.set(codeOf.get(e.id), e.id); if (c.count > 0) asked.set(e.id + "|" + n, c.count); });
+    const built = buildPrompts({ rows: rs.map(({ e, n, c }) => ({ code: codeOf.get(e.id), examTitle: e.title, subject: n, count: c.count, difficulty: c.diff, topic: c.topic })), style: v("style").value, level: v("level").value.trim(), notes: v("notes").value, mode, withExam });
+    if (!built.length) return toast("Every count is 0. Type how many questions you want.", true);
+    v("prompts").innerHTML = (built.some((b) => b.total > 40) ? '<p style="font-size:.78rem;margin-bottom:10px">Replies of more than about 40 rows often get cut off. When that happens, send the continue prompt.</p>' : "")
+      + built.map((b, i) => `<div class="item"><div class="row sp"><b style="font-size:.88rem">${esc(b.label)}</b><span class="tag gray">${b.total} q</span></div><textarea readonly rows="5" style="margin:8px 0">${esc(b.text)}</textarea><div class="wrapb"><button type="button" class="btn sm" data-pc="${i}">${ic("copy")}Copy prompt</button><button type="button" class="btn ghost sm" data-pk="${i}">Copy continue prompt</button></div></div>`).join("");
+    v("prompts").querySelectorAll("[data-pc]").forEach((b) => (b.onclick = () => copyText(built[+b.dataset.pc].text)));
+    v("prompts").querySelectorAll("[data-pk]").forEach((b) => (b.onclick = () => copyText(continuePrompt())));
+    hydrate(v("prompts"));
+  });
+
+  /* ----- import ----- */
+  const addRows = (items) => { items.forEach((it) => loaded.push({ ...it, id: ++seq })); };
+  const splitT = (t) => { const i = t.indexOf("|"); return [t.slice(0, i), t.slice(i + 1)]; };
+  const gkey = (it) => String(it.exam || "").toUpperCase() + "¦" + subjKey(it.subject);
+  const autoTarget = (it) => {
+    if (it.exam) { const id = codes.get(String(it.exam).toUpperCase()); const e = (id && exams.find((x) => x.id === id)) || exams.find((x) => norm(x.title) === norm(it.exam));
+      if (e) { const n = canonSubject(it.subject, subjNames(e)) || (!e.grouped ? e.subject : ""); return n ? e.id + "|" + n : ""; } }
+    const hits = exams.filter((e) => canonSubject(it.subject, subjNames(e))), tk = hits.filter((e) => tick.has(e.id)), pick = tk.length === 1 ? tk : hits.length === 1 ? hits : [];
+    return pick.length ? pick[0].id + "|" + canonSubject(it.subject, subjNames(pick[0])) : "";
+  };
+  const groupsNow = () => {
+    const map = new Map(); loaded.forEach((it) => { const k = gkey(it); (map.get(k) || map.set(k, { k, items: [] }).get(k)).items.push(it); });
+    const gs = [...map.values()].map((g) => ({ ...g, target: g.k in assign ? assign[g.k] : autoTarget(g.items[0]) })), seen = new Map();
+    gs.forEach((g) => g.items.forEach((it) => { it.dup = false; if (it.error || !g.target) return; const eid = splitT(g.target)[0]; if (!seen.has(eid)) seen.set(eid, new Set(existing.get(eid) || []));
+      const s = seen.get(eid), k = norm(it.text); if (s.has(k)) it.dup = true; else s.add(k); }));
+    return gs;
+  };
+  const refresh = async () => {
+    const need = [...new Set(groupsNow().map((g) => g.target && splitT(g.target)[0]).filter(Boolean))].filter((id) => !existing.has(id));
+    if (need.length) await Promise.all(need.map(async (id) => { const s = await getDocs(collection(db, "exams", id, "questions")); existing.set(id, new Set(s.docs.map((d) => norm(d.data().text)))); }));
+    paintRev();
+  };
+  const itemHTML = (it, sn) => {
+    const math = { math: isMathSubject(sn || it.subject) };
+    if (editing === it.id) return `<div class="pv"><textarea data-ex="t" rows="3">${esc(it.text)}</textarea>${LET.map((k) => `<input data-ex="${k}" value="${esc(it.options[k] || "")}" placeholder="Option ${k.toUpperCase()}">`).join("")}
+      <div class="cols"><select data-ex="c">${it.correct ? "" : '<option value="">Answer?</option>'}${LET.map((k) => `<option value="${k}" ${it.correct === k ? "selected" : ""}>Answer: ${k.toUpperCase()}</option>`).join("")}</select><input data-ex="e" value="${esc(it.explanation || "")}" placeholder="Explanation"></div>
+      <div class="wrapb"><button type="button" class="btn sm" data-es="${it.id}">Save</button><button type="button" class="btn ghost sm" data-ec="1">Cancel</button></div></div>`;
+    return `<div class="pv ${it.error ? "guess" : ""}" style="${it.dup ? "opacity:.55" : ""}"><div class="row"><div class="t"${dirAttr(it.text)}><b>${it.rowNo}.</b> ${rich(it.text || "(empty)", math)}</div><button type="button" class="btn ghost sm" data-ie="${it.id}" aria-label="Edit">${ic("edit")}</button><button type="button" class="btn ghost sm" data-ir="${it.id}" aria-label="Remove">${ic("x")}</button></div>
+      ${it.error ? `<small style="color:var(--err)">${esc(it.error)}</small>` : LET.map((k) => `<div class="o ${k === it.correct ? "c" : ""}"${dirAttr(it.options[k])}>${k.toUpperCase()}. ${rich(it.options[k] || "", math)}</div>`).join("")}${it.dup ? "<small>Already in this exam, skipped.</small>" : ""}</div>`;
+  };
+  const targetOpts = (cur) => exams.flatMap((e) => subjNames(e).map((n) => ({ id: e.id + "|" + n, label: e.title + (e.grouped ? " · " + n : "") })))
+    .map((t) => `<option value="${esc(t.id)}" ${t.id === cur ? "selected" : ""}>${esc(t.label)}</option>`).join("");
+  const paintRev = () => {
+    const rev = v("rev"); if (!loaded.length) { rev.innerHTML = ""; return; }
+    const gs = groupsNow(), good = gs.reduce((a, g) => a + (g.target ? g.items.filter((it) => !it.error && !it.dup).length : 0), 0), bad = loaded.filter((it) => it.error).length, dups = loaded.filter((it) => it.dup).length, lost = gs.filter((g) => !g.target).length;
+    rev.innerHTML = `<div class="panel"><div class="panel-h"><h3>${ic("checkc")}Review ${loaded.length} row${loaded.length === 1 ? "" : "s"}</h3><button type="button" class="btn ghost sm" data-q="discard">Discard</button></div>
+      ${bad ? `<p style="font-size:.8rem;margin-bottom:10px;color:var(--warn)">${bad} row${bad === 1 ? "" : "s"} need fixing. Tap edit on a red row, or they are skipped.</p>` : ""}${dups ? `<p style="font-size:.78rem;margin-bottom:10px">${dups} already in their exam, skipped.</p>` : ""}${lost ? `<p style="font-size:.8rem;margin-bottom:10px;color:var(--warn)">Choose an exam for ${lost} group${lost === 1 ? "" : "s"} below.</p>` : ""}
+      ${gs.map((g, gi) => { const [eid, sn] = g.target ? splitT(g.target) : ["", ""], e = eid && exams.find((x) => x.id === eid), ok = g.items.filter((it) => !it.error && !it.dup), ask = asked.get(g.target), first = g.items[0];
+        const pool = e ? exCount(e, sn) + ok.length : 0, tk = e ? takeFor(e, sn) : 0, errs = g.items.filter((it) => it.error), goodItems = g.items.filter((it) => !it.error);
+        return `<div class="panel" style="margin-bottom:10px"><div class="row sp"><b style="font-size:.9rem">${esc(first.subject || "No subject")}${first.exam ? " (" + esc(first.exam) + ")" : ""}</b><span class="tag ${ask && ok.length < ask ? "warn" : "gray"}">${ok.length}${ask ? " of " + ask + " asked" : " ready"}</span></div>
+          <select data-ga="${gi}" style="margin:8px 0"><option value="">Choose where these go</option>${targetOpts(g.target)}</select>
+          ${e ? `<small style="display:block;margin-bottom:8px">Pool after import: ${pool}${tk ? " · " + tk + " per attempt" + (pool < tk ? " (too few)" : "") : ""}</small>` : ""}
+          ${errs.map((it) => itemHTML(it, sn)).join("")}
+          ${goodItems.length ? `<details ${goodItems.some((it) => it.id === editing) ? "open" : ""}><summary style="cursor:pointer;font-size:.84rem;margin:4px 0 8px">Show ${goodItems.length} question${goodItems.length === 1 ? "" : "s"}</summary>${goodItems.map((it) => itemHTML(it, sn)).join("")}</details>` : ""}</div>`; }).join("")}
+      <button type="button" class="btn full" data-q="imp" ${good ? "" : "disabled"}>Add ${good} question${good === 1 ? "" : "s"}</button></div>`;
+    hydrate(rev);
+    rev.querySelector('[data-q="discard"]').onclick = () => { loaded = []; assign = {}; editing = null; paintRev(); };
+    rev.querySelectorAll("[data-ga]").forEach((s) => (s.onchange = () => { assign[gs[+s.dataset.ga].k] = s.value; refresh(); }));
+    rev.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => { loaded = loaded.filter((it) => it.id !== +b.dataset.ir); refresh(); }));
+    rev.querySelectorAll("[data-ie]").forEach((b) => (b.onclick = () => { editing = +b.dataset.ie; paintRev(); }));
+    rev.querySelectorAll("[data-ec]").forEach((b) => (b.onclick = () => { editing = null; paintRev(); }));
+    rev.querySelectorAll("[data-es]").forEach((b) => (b.onclick = () => {
+      const it = loaded.find((x) => x.id === +b.dataset.es), pv = b.closest(".pv"), g = (n) => pv.querySelector('[data-ex="' + n + '"]').value.trim(), o = {}; LET.forEach((k) => (o[k] = g(k)));
+      if (!g("t") || LET.some((k) => !o[k]) || !g("c")) return toast("Fill the question, four options and the answer", true);
+      Object.assign(it, { text: g("t"), options: o, correct: g("c"), explanation: g("e"), error: "" }); editing = null; refresh(); }));
+    rev.querySelector('[data-q="imp"]').onclick = safe(() => doImport(gs));
+  };
+  const doImport = async (gs) => {
+    const byEx = new Map(), used = new Set();
+    gs.forEach((g) => { if (!g.target) return; const [eid, sn] = splitT(g.target); g.items.forEach((it) => { if (it.error || it.dup) return; used.add(it.id); (byEx.get(eid) || byEx.set(eid, []).get(eid)).push({ ...it, subject: sn }); }); });
+    if (!byEx.size) return toast("Nothing to add yet", true);
+    const L = loader("Adding questions", ["Saving questions", "Updating exams"]), done = []; let n = 0;
+    try {
+      for (const [eid, items] of byEx) { const e = exams.find((x) => x.id === eid); done.push({ examId: eid, ids: await writeQuestions(e, items) }); n += items.length; }
+      L.step(1); for (const d of done) await syncCounts(exams.find((x) => x.id === d.examId)); L.done();
+    } catch (e) { L.fail(); if (done.length) { lastImport = done; drawUndo(); if (repaint) repaint(); } throw e; }
+    lastImport = done; done.forEach((d) => existing.delete(d.examId)); loaded = loaded.filter((it) => !used.has(it.id)); editing = null;
+    toast(n + " question" + (n === 1 ? "" : "s") + " added to " + done.length + " exam" + (done.length === 1 ? "" : "s")); drawUndo(); if (repaint) repaint(); refresh();
+  };
+  const drawUndo = () => {
+    const u = v("undo"), n = lastImport ? lastImport.reduce((a, d) => a + d.ids.length, 0) : 0;
+    u.innerHTML = n ? `<div class="panel" style="margin-bottom:12px"><div class="row sp"><span style="font-size:.84rem">${n} question${n === 1 ? "" : "s"} added in the last import</span><button type="button" class="btn red sm" data-q="undob">Undo</button></div></div>` : "";
+    if (n) u.querySelector('[data-q="undob"]').onclick = safe(async () => {
+      if (!(await confirmBox({ title: "Undo the last import?", message: "The " + n + " questions it added will be deleted.", confirmText: "Undo", danger: true }))) return;
+      const L = loader("Removing questions", ["Deleting", "Updating exams"]);
+      try { for (const d of lastImport) { for (let i = 0; i < d.ids.length; i += 400) { const bt = writeBatch(db); d.ids.slice(i, i + 400).forEach((id) => bt.delete(doc(db, "exams", d.examId, "questions", id))); await bt.commit(); } }
+        L.step(1); for (const d of lastImport) { const e = exams.find((x) => x.id === d.examId); if (e) await syncCounts(e); } L.done();
+      } catch (e) { L.fail(); throw e; }
+      lastImport = null; existing.clear(); toast("Import undone"); drawUndo(); if (repaint) repaint(); refresh();
+    });
+  };
+  box.querySelector("#" + fid).onchange = safe(async (ev) => {
+    const files = [...ev.target.files]; ev.target.value = ""; if (!files.length) return;
+    const L = loader("Reading files", ["Opening", "Checking questions"]);
+    try { for (const f of files) { const buf = await f.arrayBuffer(); let rows;
+        if (/\.(csv|tsv|txt)$/i.test(f.name) || /^text\//.test(f.type)) rows = parseCSV(stripFences(decodeText(buf).text));
+        else { const X = await loadXLSX(); L.step(1); const wb = X.read(buf, { type: "array", codepage: 65001 }); rows = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "", blankrows: false, raw: false }); }
+        addRows(parseMulti(rows, f.name)); }
+      L.done(); } catch (e) { L.fail(); throw e; }
+    if (!loaded.length) toast("No questions found in that file", true); await refresh();
+  });
+  v("addp").onclick = safe(async () => { const t = v("paste").value.trim(); if (!t) return toast("Paste the CSV first", true); const n = loaded.length; addRows(parseMulti(parseCSV(stripFences(t)), "pasted")); v("paste").value = ""; if (loaded.length === n) toast("No questions found in that text", true); await refresh(); });
+  v("clear").onclick = () => { loaded = []; assign = {}; editing = null; v("paste").value = ""; paintRev(); };
+  paintList(); paintNums(); drawUndo();
 }
 
 /* ---------- students ---------- */

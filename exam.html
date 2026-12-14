@@ -35,6 +35,7 @@ import { watchUpdates } from "./update.js";
 import { shareResult } from "./share.js";
 import { wireStudy, okSvg, createChallenge, shareChallenge, challengeScores, chBoardHTML, scoreDoc } from "./study.js";
 import { compInfo, ranked, closesText } from "./comp.js";
+import { shuffleOptions, takeFor } from "./examtools.js";
 import { applyExam, levelInfo } from "./engage.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, getDocs, addDoc, setDoc, collection, query, where, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
@@ -114,8 +115,11 @@ onAuthStateChanged(auth, async (u) => {
       qs = (await getDocs(collection(db, "exams", id, "questions"))).docs.map((d) => ({ id: d.id, ...d.data() }));
       if (!qs.length) return stop("This exam has no questions yet.");
     }
+    qs = qs.map((q) => shuffleOptions(q));   // every student sees the options in their own order; the answer key moves with them
     if (exam.grouped && (exam.subjects || []).length) groups = exam.subjects.map((s) => ({ name: s.name, marks: Number(s.marks) || 0, list: shuffle(qs.filter((q) => q.subject === s.name)) })).filter((g) => g.list.length);
     if (!groups.length) groups = [{ name: exam.subject, marks: Number(exam.totalMarks) || qs.length, list: shuffle(qs.slice()) }];
+    // "Questions per attempt": each student gets this many, picked at random from the pool (the lists are already shuffled)
+    groups.forEach((g) => { const t = takeFor(exam, g.name); if (t && g.list.length > t) g.list = g.list.slice(0, t); });
     groups.forEach((g, gi) => { start[gi] = flat.length; g.list.forEach((q) => { flat.push(q); gOf.push(gi); }); });
     const out = r2(groups.reduce((a, g) => a + g.marks, 0));
     $("et").textContent = exam.title; $("it").textContent = exam.title;

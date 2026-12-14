@@ -43,6 +43,7 @@
 <script type="module">
 import { auth, db, sendWelcome, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, waBannerHTML, waCardHTML, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses, askSignOut, fmtMarks, examFits, hit, searchBar, reviewHTML, wireReview, firstName, shownName, fold, rich, dirAttr, isMathSubject } from "./app.js";
 import { watchEmoji } from "./emoji.js";
+import { examQCount } from "./examtools.js";
 import { watchUpdates } from "./update.js";
 import { compInfo, compCardHTML, scoreboardHTML, compOver, ranked, leftText } from "./comp.js";
 import { loadSaved, savedList, savedCount, unsaveQuestion, wireStudy, okSvg, myChallenges, shareChallenge } from "./study.js";
@@ -444,7 +445,7 @@ function renderExams() {
   watchComps();
   const list = pool.filter((e) => (exView !== "pq" || !exYr || String(e.pq.year) === String(exYr)) && !((compInfo(e) || {}).recent && (compInfo(e) || {}).active) && (!exSub || subLabel(e) === exSub) && hit(exQ, e.title, e.subject, e.grouped ? (e.subjects || []).map((x) => x.name).join(" ") : ""));
   const card = (e) => { const taken = results.filter((r) => r.examId === e.id).length, max = e.maxAttempts || 0, ci = compInfo(e), over = ci && !ci.active, locked = over || (max > 0 && taken >= max), marks = Number(e.totalMarks) || e.qCount || 0;
-    return `<div class="ex">${isPQ(e) ? `<span class="tag pqt">${esc(e.pq.body || "Past question")} · ${esc(e.pq.year)}</span>` : ""}<b class="ex-t">${esc(e.title)}</b>${e.grouped ? `<small class="ex-s">${(e.subjects || []).map((x) => esc(x.name)).join(" · ")}</small>` : ""}<div class="meta">${ic("clock")} ${e.duration} min <span class="sep">|</span> ${ic("help")} ${e.qCount || 0} <span class="sep">|</span> ${ic("target")} ${fmtMarks(marks)} marks</div>
+    return `<div class="ex">${isPQ(e) ? `<span class="tag pqt">${esc(e.pq.body || "Past question")} · ${esc(e.pq.year)}</span>` : ""}<b class="ex-t">${esc(e.title)}</b>${e.grouped ? `<small class="ex-s">${(e.subjects || []).map((x) => esc(x.name)).join(" · ")}</small>` : ""}<div class="meta">${ic("clock")} ${e.duration} min <span class="sep">|</span> ${ic("help")} ${examQCount(e)} <span class="sep">|</span> ${ic("target")} ${fmtMarks(marks)} marks</div>
       ${max || taken ? `<small class="ex-s">${max ? `Attempts: ${taken}/${max}` : `Taken ${taken} time${taken > 1 ? "s" : ""}`}</small>` : ""}
       <button class="btn full" data-s="${e.id}" ${locked ? "disabled" : ""}>${over ? "Competition ended" : locked ? "No attempts left" : taken ? "Try again" : "Start"}</button></div>`; };
   if (!list.length) { $("exlist").innerHTML = `<div class="panel"><p class="empty">${pool.length ? "Nothing matches." : exView === "pq" ? "No past questions yet." : "No exams yet."}</p></div>`; return; }
