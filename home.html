@@ -58,7 +58,7 @@ import { compInfo, compCardHTML, scoreboardHTML, compOver, ranked, leftText } fr
 import { loadSaved, savedList, savedCount, unsaveQuestion, wireStudy, okSvg, myChallenges, shareChallenge } from "./study.js";
 import { dk, levelInfo, challengeState, atRisk, streakLive } from "./engage.js";
 import { levelHTML, riskHTML, dailyPanel, weekPanel, shieldPanel, streakPanel, heatPanel, levelPanel, quickPanel } from "./challenges.js";
-import { overviewCardHTML, bindOverview } from "./overview.js";
+import { openProgress } from "./overview.js";
 import { mountChat } from "./chat.js";
 import { initSocial, unreadCount, pokeInbox, moderate, renderInbox, mountThread, messagesOn, setMessagesOn, blockedList, unblock, syncProfile } from "./social.js";
 import { CLOUDINARY } from "./firebase-config.js";
@@ -311,7 +311,7 @@ function paintBadges() {
   const tot = m + v.exams + v.learn + v.ann; document.title = (tot ? "(" + (tot > 9 ? "9+" : tot) + ") " : "") + document.title.replace(/^\(\d+\+?\)\s*/, "");
 }
 /* ---------- home ---------- */
-const TILES = [["learn", "Learn", "gradcap"], ["exams", "Exams", "exam"], ["quick", "Quick 10", "zap"], ["mock", "JAMB mock", "rocket"], ["pq", "Past papers", "book"], ["ch", "Challenges", "target"], ["dm", "Chats", "chat"], ["saved", "Saved", "bookmark"], ["lb", "Ranks", "trophy"], ["hall", "Hall of fame", "crown"]];
+const TILES = [["learn", "Learn", "gradcap"], ["exams", "Exams", "exam"], ["quick", "Quick 10", "zap"], ["mock", "JAMB mock", "rocket"], ["pq", "Past papers", "book"], ["ch", "Challenges", "target"], ["dm", "Chats", "chat"], ["saved", "Saved", "bookmark"], ["lb", "Ranks", "trophy"], ["progress", "Progress", "chart"], ["hall", "Hall of fame", "crown"]];
 const SUBHUE = ["#2f6bed,#5b8cff", "#0f7c8a,#32b6c4", "#3d4fc4,#6a7cf0", "#1d5fa8,#4aa0e6", "#0b6e63,#2fb39f", "#4a3fb0,#7f74e6"];
 function ringSVG(p) { const r = 34, c = 2 * Math.PI * r; return `<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="${r}" class="rg-bg"/><circle cx="40" cy="40" r="${r}" class="rg-fg" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - p)).toFixed(1)}" transform="rotate(-90 40 40)"/></svg>`; }
 function dashBody() {
@@ -326,7 +326,7 @@ function dashBody() {
       <div class="gstats"><div><b id="myRank">${myRankTxt}</b><small>Rank today</small></div><div><b>${avg}%</b><small>Average</small></div><div><b>${n}</b><small>Exams</small></div></div>
       <button type="button" class="goal-cta" id="goEx">Practise ${ic("arrow")}</button></div></div>
     <div class="hm-body">${inst}${waBannerHTML()}${st && atRisk(me, day) ? `<div class="risk2">${ic("flame")}<b>Your ${st}-day streak ends tonight</b><button class="btn sm" data-quick>Quick 10</button></div>` : ""}
-      ${overviewCardHTML()}<div class="tiles">${TILES.map(tile).join("")}</div><div data-compbox></div>${learnStrip()}
+      <div class="tiles">${TILES.map(tile).join("")}</div><div data-compbox></div>${learnStrip()}
       ${subs.length ? `<div class="sec-h"><h3>Subjects</h3><button type="button" data-tile="exams">See all</button></div><div class="subrow">${subs.slice(0, 10).map((x, i) => `<button type="button" class="subc" data-sub="${esc(x)}" style="--g:${SUBHUE[i % SUBHUE.length]}"><span class="subc-i">${ic("zap")}</span><b>${esc(x)}</b><small>Quick 10</small></button>`).join("")}</div>` : ""}
       <div class="sec-h"><h3>Recent results</h3>${results.length ? '<button type="button" data-tile="results">See all</button>' : ""}</div>
       ${results.length ? `<div class="rlist">${results.slice(0, 3).map(res).join("")}</div>` : `<div class="rempty">${ic("exam")}<b>No exams yet</b><small>Your scores will show up here.</small><button class="btn sm" data-tile="exams">Start an exam</button></div>`}</div>`;
@@ -339,9 +339,10 @@ function paintDash() {
   box.querySelectorAll("[data-lt]").forEach((b) => (b.onclick = () => openTut(b.dataset.lt)));
   $("goEx").onclick = openQuick;
   if ($("instGo")) $("instGo").onclick = async () => { if (await runInstall()) return; try { localStorage.setItem("jp_noinst", "1"); } catch (e) {} go("settings"); };
-  bindReview(box); bindOverview(box, () => ({ user, me, results })); bindEngage(box, quickSubs()); paintComps(); paintBell();
+  bindReview(box); bindEngage(box, quickSubs()); paintComps(); paintBell();
 }
 function tileGo(k) {
+  if (k === "progress") return openProgress({ me, results, tuts, tutProg });
   if (k === "quick") return openQuick(); if (k === "mock") return openMock();
   if (k === "pq" || k === "exams") { exView = k === "pq" ? "pq" : "exam"; document.querySelectorAll("#exView button").forEach((x) => x.classList.toggle("on", x.dataset.v === exView)); exSub = ""; exYr = ""; }
   go(k === "pq" ? "exams" : k);

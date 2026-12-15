@@ -1,84 +1,103 @@
-// AI progress overview for the student dashboard.
-// One card with one button. Tap it and the AI writes a short overview of the student's whole progress.
-// It is not a chat: the student never types anything to the AI.
-import { callApi, esc, ic, openModal, closeLayer, SPINNER } from "./app.js";
+// Progress overview (student dashboard).
+// Built in: reads the student's own data already in the app (results, profile, tutorials), calculates everything on the phone
+// and shows it as a clear summary. No server, no AI service, no internet needed.
+import { esc, ic, openModal, closeLayer } from "./app.js";
+import { levelInfo } from "./engage.js";
 
 const CSS = `
-.aiov{display:flex;align-items:center;gap:12px;padding:14px 16px;margin:0 0 14px;border-radius:18px;border:1px solid var(--border);background:var(--surface);box-shadow:var(--shadow-s)}
-.aiov-i{flex:none;width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--btn);color:#fff}.aiov-i .i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.aiov-t{flex:1;min-width:0}.aiov-t b{display:block;font-size:.95rem}.aiov-t small{display:block;color:var(--muted);line-height:1.4}
-.aiov .btn{flex:none}
-.aio-h{font-size:1.05rem;font-weight:800;line-height:1.35;margin:4px 0 8px}
-.aio-s{line-height:1.55;margin:0 0 12px}
-.aio-b{border-radius:14px;padding:12px 14px;margin:0 0 10px;border:1px solid var(--border)}
-.aio-b h4{margin:0 0 6px;font-size:.82rem;text-transform:uppercase;letter-spacing:.04em}
-.aio-b ul,.aio-b ol{margin:0;padding-left:1.15rem}.aio-b li{margin:0 0 5px;line-height:1.45}
-.aio-b.ok{background:var(--ok-bg);border-color:var(--ok-b)}.aio-b.ok h4{color:var(--ok)}
-.aio-b.err{background:var(--err-bg);border-color:var(--err-b)}.aio-b.err h4{color:var(--err)}
-.aio-n{color:var(--muted);font-size:.86rem;line-height:1.45;margin:10px 0 0}
-.aio-load{display:flex;flex-direction:column;align-items:center;gap:10px;padding:28px 8px;text-align:center;color:var(--muted)}.aio-load .spin{width:30px;height:30px}
-.aio-err{padding:10px 0;line-height:1.5}
-@media(max-width:480px){.aiov{flex-wrap:wrap}.aiov-t{flex:1 1 60%}.aiov .btn{width:100%}}`;
-let styled = false;
-function addStyle() { if (styled) return; styled = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
+.tile[data-tile=progress] .tile-i{width:66px;height:66px;border-radius:22px;background:linear-gradient(135deg,#2f6bed,#4a56d6);color:#fff;box-shadow:0 8px 18px rgba(47,107,237,.32)}
+.tile[data-tile=progress] .tile-i svg{width:30px;height:30px}
+.tile[data-tile=progress] .tile-t{font-weight:700;color:var(--text)}
+.pg-top{display:flex;align-items:center;gap:14px;margin:2px 0 14px}
+.pg-ring{position:relative;width:84px;height:84px;flex:none}.pg-ring svg{width:100%;height:100%}.pg-ring .rb{fill:none;stroke:var(--border);stroke-width:8}.pg-ring .rf{fill:none;stroke:var(--btn);stroke-width:8;stroke-linecap:round}
+.pg-ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:1.15rem;font-weight:800}
+.pg-top h4{margin:0 0 3px;font-size:1.05rem;line-height:1.3}.pg-top p{margin:0;color:var(--muted);font-size:.86rem;line-height:1.45}
+.pg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}
+.pg-grid div{border:1px solid var(--border);border-radius:14px;padding:10px 6px;text-align:center;background:var(--surface)}
+.pg-grid b{display:block;font-size:1.05rem;font-weight:800}.pg-grid small{color:var(--muted);font-size:.7rem}
+.pg-h{font-size:.78rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:16px 0 8px}
+.pg-tr{display:flex;align-items:center;gap:12px;border-radius:14px;padding:12px 14px;border:1px solid var(--border)}
+.pg-tr.up{background:var(--ok-bg);border-color:var(--ok-b)}.pg-tr.down{background:var(--err-bg);border-color:var(--err-b)}
+.pg-tr svg.sp{flex:none;width:96px;height:34px}.pg-tr .t{flex:1;min-width:0;font-size:.88rem;line-height:1.4}.pg-tr .t b{display:block}
+.pg-sub{margin:0 0 9px}.pg-sub .r{display:flex;justify-content:space-between;gap:8px;font-size:.88rem;margin-bottom:4px}.pg-sub .r span:first-child{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pg-sub .r small{color:var(--muted)}
+.pg-bar{height:9px;border-radius:9px;background:var(--border);overflow:hidden}.pg-bar i{display:block;height:100%;border-radius:9px}
+.pg-bx{border-radius:14px;padding:12px 14px;margin:0 0 9px;border:1px solid var(--border);font-size:.9rem;line-height:1.45}
+.pg-bx.ok{background:var(--ok-bg);border-color:var(--ok-b)}.pg-bx.err{background:var(--err-bg);border-color:var(--err-b)}.pg-bx b{display:block;margin-bottom:2px}
+.pg-st{margin:0;padding-left:1.15rem}.pg-st li{margin:0 0 7px;line-height:1.45;font-size:.92rem}
+.pg-empty{text-align:center;padding:26px 8px;color:var(--muted);line-height:1.5}
+@media(max-width:350px){.pg-tr svg.sp{display:none}}`;
+(function () { const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); })();
 
 const secs = (t) => (t && t.toMillis ? t.toMillis() : t && t.seconds ? t.seconds * 1000 : 0);
-const dayOf = (t) => { const ms = secs(t); return ms ? new Date(ms).toISOString().slice(0, 10) : ""; };
-const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+const colour = (p) => (p >= 70 ? "var(--ok)" : p >= 50 ? "var(--btn)" : "var(--err)");
 
-// Turns the student's profile and results into the small summary the server needs.
-function summary(me, results) {
-  const list = (results || []).filter((r) => r && typeof r.pct === "number").slice().sort((a, b) => secs(b.createdAt) - secs(a.createdAt));
+// Everything is worked out here from the data the app already holds.
+function analyse({ me, results, tuts, tutProg }) {
+  const list = (results || []).filter((r) => r && typeof r.pct === "number").slice().sort((a, b) => secs(a.createdAt) - secs(b.createdAt));   // oldest first
+  const n = list.length, pcts = list.map((r) => r.pct);
+  const a = { n, avg: Math.round(avg(pcts)), best: n ? Math.max(...pcts) : 0, pass: n ? Math.round((pcts.filter((p) => p >= 50).length / n) * 100) : 0, streak: me.streak || 0, bestStreak: me.bestStreak || 0, lvl: levelInfo(me.xp || 0), xp: me.xp || 0 };
+  const day = 86400000, now = Date.now();
+  a.week = list.filter((r) => now - secs(r.createdAt) < 7 * day).length;
+  a.lastAgo = n ? Math.floor((now - secs(list[n - 1].createdAt)) / day) : null;
+  // trend: last 5 attempts against the 5 before them
+  const rec = pcts.slice(-5), prev = pcts.slice(-10, -5);
+  a.spark = pcts.slice(-10);
+  a.trend = prev.length ? Math.round(avg(rec) - avg(prev)) : null;
+  // subjects
   const by = new Map();
-  list.slice().reverse().forEach((r) => {            // oldest first so "last" ends as the newest score
-    const k = String(r.subject || "General").trim() || "General";
-    const e = by.get(k) || by.set(k, { subject: k, n: 0, sum: 0, last: 0, best: 0 }).get(k);
-    e.n++; e.sum += r.pct; e.last = r.pct; e.best = Math.max(e.best, r.pct);
-  });
-  const n = me.totalExams || list.length, avg = me.totalExams ? Math.round((me.sumPct || 0) / me.totalExams) : (list.length ? Math.round(list.reduce((a, r) => a + r.pct, 0) / list.length) : 0);
-  return {
-    name: (me.name || me.username || "").split(" ")[0], track: me.track || "", className: me.className || "", target: me.target || "",
-    totalExams: n, avg, streak: me.streak || 0, bestStreak: me.bestStreak || 0, xp: me.xp || 0,
-    subjects: [...by.values()].map((e) => ({ subject: e.subject, n: e.n, avg: Math.round(e.sum / e.n), last: e.last, best: e.best })).sort((a, b) => b.n - a.n).slice(0, 25),
-    recent: list.slice(0, 15).map((r) => ({ title: r.title || "Exam", subject: r.subject || "", pct: r.pct, day: dayOf(r.createdAt) }))
-  };
+  list.forEach((r) => { const k = String(r.subject || "General").trim() || "General"; const e = by.get(k) || by.set(k, { subject: k, v: [] }).get(k); e.v.push(r.pct); });
+  a.subjects = [...by.values()].map((e) => ({ subject: e.subject, n: e.v.length, avg: Math.round(avg(e.v)), best: Math.max(...e.v), last: e.v[e.v.length - 1] })).sort((x, y) => y.avg - x.avg);
+  // lessons
+  let started = 0, read = 0, known = 0, cards = 0;
+  (tuts || []).forEach((t) => { const p = tutProg(t); if (p) { started++; if (p.r) read++; known += p.k || 0; cards += p.n || 0; } });
+  a.learn = { total: (tuts || []).length, started, read, known, cards };
+  return a;
 }
 
-const bullets = (title, cls, items, ordered) => items && items.length ? `<div class="aio-b ${cls}"><h4>${title}</h4><${ordered ? "ol" : "ul"}>${items.map((x) => `<li>${esc(x)}</li>`).join("")}</${ordered ? "ol" : "ul"}></div>` : "";
-function overviewHTML(o) {
-  return `<div class="aio-h">${esc(o.headline || "Your progress so far")}</div><p class="aio-s">${esc(o.summary)}</p>
-    ${bullets("Doing well", "ok", o.strengths)}${bullets("Needs work", "err", o.focus)}${bullets("Your plan this week", "", o.plan, true)}
-    ${o.note ? `<p class="aio-n">${esc(o.note)}</p>` : ""}`;
+function verdict(a) {
+  if (!a.n) return ["Let's get you started", "Take your first exam and your progress will show here."];
+  if (a.avg >= 70) return ["You are doing very well", "Your average is strong. Keep this up and aim higher."];
+  if (a.avg >= 50) return ["You are on the right track", "You are passing. A little more practice will push you up."];
+  return ["You have room to grow", "Your average is below the 50% pass mark. Regular practice will turn this around."];
 }
 
-export function overviewCardHTML() {
-  addStyle();
-  return `<div class="aiov"><span class="aiov-i">${ic("sparkles")}</span><div class="aiov-t"><b>AI progress overview</b><small>See how you are doing across all your exams.</small></div><button type="button" class="btn sm" data-aiov>Get overview</button></div>`;
+function steps(a) {
+  const out = [], weak = a.subjects.filter((s) => s.avg < 50), mid = a.subjects.filter((s) => s.avg >= 50 && s.avg < 70);
+  if (!a.n) return ["Take a Quick 10 in any subject to get your first score.", "Open Learn and read one lesson before your next exam.", "Come back here to see your progress."];
+  if (a.lastAgo >= 3) out.push("You last practised " + a.lastAgo + " days ago. Do a Quick 10 today to get back in rhythm.");
+  if (weak.length) out.push("Focus on " + weak.slice(-2).reverse().map((s) => s.subject).join(" and ") + ". Read the lesson first, then take a Quick 10 and review your mistakes.");
+  else if (mid.length) out.push("Push " + mid[mid.length - 1].subject + " above 70% with two more Quick 10 rounds this week.");
+  if (a.week < 3) out.push("Aim for at least 3 exams this week. You did " + a.week + " in the last 7 days.");
+  if (a.learn.total && a.learn.started < a.learn.total) out.push("Read more lessons. You have started " + a.learn.started + " of " + a.learn.total + ".");
+  if (a.streak < 3) out.push("Practise a little every day to build your streak.");
+  else out.push("Protect your " + a.streak + "-day streak by practising before midnight.");
+  return out.slice(0, 4);
 }
 
-export function bindOverview(root, ctx) {
-  const b = root.querySelector("[data-aiov]"); if (b) b.onclick = () => openOverview(ctx());
+const ringSvg = (p) => { const r = 36, c = 2 * Math.PI * r; return `<svg viewBox="0 0 84 84" aria-hidden="true"><circle class="rb" cx="42" cy="42" r="${r}"/><circle class="rf" cx="42" cy="42" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - Math.min(100, p) / 100)).toFixed(1)}" transform="rotate(-90 42 42)"/></svg>`; };
+const sparkSvg = (v, col) => { if (v.length < 2) return ""; const w = 96, h = 34, pts = v.map((p, i) => (i * (w - 6) / (v.length - 1) + 3).toFixed(1) + "," + (h - 3 - (p / 100) * (h - 6)).toFixed(1)).join(" ");
+  return `<svg class="sp" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`; };
+
+function html(a) {
+  const [vh, vt] = verdict(a);
+  if (!a.n) return `<div class="pg-top"><div class="pg-ring">${ringSvg(0)}<b>0%</b></div><div><h4>${vh}</h4><p>${vt}</p></div></div><div class="pg-empty">No exams yet.</div><div class="pg-h">Next steps</div><ol class="pg-st">${steps(a).map((x) => `<li>${esc(x)}</li>`).join("")}</ol>`;
+  const t = a.trend, tcls = t == null ? "" : t >= 3 ? "up" : t <= -3 ? "down" : "";
+  const ttxt = t == null ? ["Not enough data yet", "Take a few more exams to see your trend."] : t >= 3 ? ["Improving", "Your last 5 exams average " + t + " points higher than the 5 before."] : t <= -3 ? ["Dropping", "Your last 5 exams average " + Math.abs(t) + " points lower than the 5 before."] : ["Steady", "Your recent scores are close to your earlier ones."];
+  const best = a.subjects[0], worst = a.subjects[a.subjects.length - 1];
+  return `<div class="pg-top"><div class="pg-ring">${ringSvg(a.avg)}<b>${a.avg}%</b></div><div><h4>${vh}</h4><p>${vt}</p></div></div>
+  <div class="pg-grid"><div><b>${a.n}</b><small>Exams taken</small></div><div><b>${a.pass}%</b><small>Pass rate</small></div><div><b>${a.best}%</b><small>Best score</small></div>
+    <div><b>${a.streak}</b><small>Day streak</small></div><div><b>${a.lvl.level}</b><small>${esc(a.lvl.title)}</small></div><div><b>${a.week}</b><small>This week</small></div></div>
+  <div class="pg-h">Trend</div><div class="pg-tr ${tcls}">${sparkSvg(a.spark, colour(a.avg))}<div class="t"><b>${ttxt[0]}</b>${ttxt[1]}</div></div>
+  <div class="pg-h">By subject</div>${a.subjects.map((s) => `<div class="pg-sub"><div class="r"><span>${esc(s.subject)}</span><span>${s.avg}% <small>· ${s.n} exam${s.n === 1 ? "" : "s"}</small></span></div><div class="pg-bar"><i style="width:${Math.max(3, s.avg)}%;background:${colour(s.avg)}"></i></div></div>`).join("")}
+  ${a.subjects.length > 1 ? `<div class="pg-bx ok"><b>Strongest: ${esc(best.subject)}</b>${best.avg}% average, best ${best.best}%.</div><div class="pg-bx err"><b>Needs work: ${esc(worst.subject)}</b>${worst.avg}% average, latest ${worst.last}%.</div>` : ""}
+  ${a.learn.total ? `<div class="pg-h">Learning</div><div class="pg-bx"><b>${a.learn.started} of ${a.learn.total} lessons started</b>${a.learn.read} read${a.learn.cards ? " · " + a.learn.known + " of " + a.learn.cards + " flashcards known" : ""}.</div>` : ""}
+  <div class="pg-h">Next steps</div><ol class="pg-st">${steps(a).map((x) => `<li>${esc(x)}</li>`).join("")}</ol>`;
 }
 
-async function openOverview({ user, me, results }) {
-  addStyle();
-  const sum = summary(me, results), key = "jp_aiov_" + user.uid, sig = sum.totalExams + ":" + (sum.recent[0] ? sum.recent[0].day + sum.recent[0].pct : "");
-  const head = '<div class="row sp"><h3>Your progress</h3><button class="btn ghost sm" id="mx">Close</button></div>';
-  const box = document.getElementById("mbox"), body = (h) => { box.innerHTML = head + h; const x = document.getElementById("mx"); if (x) x.onclick = () => closeLayer(); };
-  body(""); openModal();
-  let saved = null; try { saved = JSON.parse(lsGet(key)); } catch (e) {}
-  const show = (o, when) => { body(overviewHTML(o) + `<div class="dlg-btns"><button class="btn ghost" id="aioRe">Refresh</button></div>` + (when ? `<p class="aio-n">Updated ${esc(when)}</p>` : ""));
-    document.getElementById("aioRe").onclick = () => load(true); };
-  async function load(force) {
-    if (!force && saved && saved.sig === sig && saved.o) return show(saved.o, new Date(saved.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
-    body(`<div class="aio-load">${SPINNER}<span>Reading your results...</span></div>`);
-    const r = await callApi("/api/ai-overview", user, sum);
-    if (!r.ok || !r.overview) {
-      body(`<p class="aio-err">${esc(r.message || "Could not get your overview. Please try again.")}</p><div class="dlg-btns"><button class="btn" id="aioRe">Try again</button></div>`);
-      document.getElementById("aioRe").onclick = () => load(true); return;
-    }
-    saved = { sig, at: Date.now(), o: r.overview }; lsSet(key, JSON.stringify(saved)); show(r.overview, "just now");
-  }
-  load(false);
+// ctx: { me, results, tuts, tutProg }
+export function openProgress(ctx) {
+  const box = document.getElementById("mbox");
+  box.innerHTML = `<div class="row sp"><h3>Your progress</h3><button class="btn ghost sm" id="mx">Close</button></div>` + html(analyse(ctx));
+  openModal();
 }
