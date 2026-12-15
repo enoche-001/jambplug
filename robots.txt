@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /home.html
+Disallow: /exam.html
+Disallow: /learn.html
+Disallow: /verify.html
+Disallow: /api/
+
+Sitemap: https://prephub.com.ng/sitemap.xml

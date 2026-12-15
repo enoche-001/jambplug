@@ -1,3 +1,11 @@
+# v22.14: modern landing page + SEO (JAMB, WAEC, NECO)
+**Upload:** `index.html`, the new `assets/` folder, `sitemap.html`, `sitemap.xml`, `robots.txt`, `login.html`, `privacy.html`, `terms.html`, `home.html`, `exam.html`, `verify.html`, `sw.js`. Cache `jp-v61`. No `firestore.rules` change.
+- **Landing page redesigned** in the app's blue (no colour change): hero with student picture and floating cards, exam band (JAMB / UTME, WAEC, NECO, Post-UTME), subject search, picture collage, exam cards, tutorials, how it works, FAQ, closing call to action.
+- **Pictures:** illustrated SVGs in `assets/` (hero-student, student-1..4, exam-jamb/waec/neco, tutorials). To use real photos, save them in `assets/` and change the `src` in `index.html`.
+- **SEO:** new title, description, keywords, canonical, Open Graph and Twitter tags; JSON-LD (Organization, WebSite, WebApplication, FAQPage). Every heading and FAQ names JAMB, WAEC and NECO.
+- **Sitemap:** `sitemap.html` (for people), `sitemap.xml` and `robots.txt` (for Google). Submit `https://prephub.com.ng/sitemap.xml` in Google Search Console.
+- `home.html`, `exam.html`, `verify.html` are marked `noindex` (private app pages). `login.html`, `privacy.html`, `terms.html` got titles and canonical links.
+
 # v22.13: landing page
 **Upload everything new or changed:** `index.html` (now the landing page), `login.html` (the old `index.html`, unchanged), `landing-bg.webp`, `privacy.html`, `terms.html`, `sw.js`, `learn.js`, `exam.html`, `verify.html`, `home.html`. Cache `jp-v60`. No `firestore.rules` change.
 - **Landing page:** `index.html` is now the public front page (what PrepHub does, Tutorials, how it works, contact, hamburger menu on phones). Sign up opens `login.html?mode=signup`; Login opens `login.html`. Signed-in visitors still go straight to Home (add `?stay` to the address to view the landing page while signed in).
