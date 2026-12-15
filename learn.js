@@ -47,8 +47,17 @@ async function freshen(uid, sv) {
 }
 
 /* ---------- boot ---------- */
+// Instant start: when this tutorial is already saved on the phone, show it at once without waiting for the sign-in check to finish.
+const optP = (async () => { try { const uid = lsGet("jp_uid"); if (!uid || lsGet("jp_in") !== "1" || !id) return false;
+  const cm = JSON.parse(lsGet("jp_c_" + uid + "_me")); let sv = await dget("tut_" + id); if (!sv) { try { sv = JSON.parse(lsGet("jp_tut_" + id)); } catch (e) {} }
+  if (!(cm && cm.classId && sv && sv.tut && (sv.secs || sv.cards))) return false;
+  user = { uid }; me = cm; tut = { id, ...sv.tut }; secs = sv.secs || []; cards = sv.cards || [];
+  prog = loadLocalProg() || { known: [], read: false }; known = prog.known.filter((k) => cards.some((c) => c.id === k));
+  start(); freshen(uid, sv); return true; } catch (e) { return false; } })();
 onAuthStateChanged(auth, async (u) => {
   if (!u) { lsSet("jp_next", "learn.html?id=" + id); return (location.href = "index.html"); }
+  lsSet("jp_uid", u.uid);
+  if (await optP) { if (user && user.uid !== u.uid) return location.reload(); user = u; return; }
   user = u; if (!id) return stop("No tutorial selected.");
   try {
     // Saved copy first: the notes open at once, then the newest version is fetched quietly for the next open.

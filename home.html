@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#f0f5fe"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="theme.js"></script><script>document.documentElement.classList.add("pgapp");try{if(sessionStorage.getItem("jp_sp"))document.documentElement.classList.add("nosp");else sessionStorage.setItem("jp_sp","1")}catch(e){}</script><title>PrepHub</title><link rel="stylesheet" href="portal.css"></head><body>
+<script src="theme.js"></script><script>document.documentElement.classList.add("pgapp");try{if(sessionStorage.getItem("jp_sp"))document.documentElement.classList.add("nosp");else sessionStorage.setItem("jp_sp","1")}catch(e){}</script><title>PrepHub</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Math&family=Noto+Sans+Symbols+2&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Math&family=Noto+Sans+Symbols+2&display=swap"></noscript><link rel="modulepreload" href="app.js"><link rel="modulepreload" href="select.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js"><link rel="modulepreload" href="firebase-config.js"><link rel="modulepreload" href="richtext.js"><link rel="modulepreload" href="engage.js"><link rel="modulepreload" href="emoji.js"><link rel="modulepreload" href="examtools.js"><link rel="modulepreload" href="tutools.js"><link rel="modulepreload" href="update.js"><link rel="modulepreload" href="store.js"><link rel="modulepreload" href="comp.js"><link rel="modulepreload" href="study.js"><link rel="modulepreload" href="challenges.js"><link rel="modulepreload" href="chat.js"><link rel="modulepreload" href="social.js"><link rel="modulepreload" href="guard.js"><link rel="stylesheet" href="portal.css"></head><body>
 <div id="splash"><div class="sp-stage"><i class="sp-ring"></i><i class="sp-dot"></i><i class="sp-dot"></i><i class="sp-dot"></i><div class="sp-core"><svg viewBox="0 0 48 48"><path d="M24 12l14 7-14 7-14-7z" fill="#fff"/><path d="M17 24v6c0 2 3.5 4 7 4s7-2 7-4v-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 19v9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></div></div><div class="sp-name" id="spn">PrepHub</div></div>
 <div id="setup" class="login onb hide"><div class="auth-deco"><span class="d1"></span><span class="d2"></span><span class="d3"></span><span class="d4"></span></div><button class="tbtn auth-theme" data-theme-toggle></button><div class="lcard" id="setupCard" role="dialog" aria-modal="true" aria-live="polite"></div></div>
 
@@ -41,8 +41,14 @@
 <nav class="bnav hide" id="bnav"></nav>
 <div id="modal" class="modal sheetm hide"><div class="mbox" id="mbox"></div></div>
 
+<script>/* Instant open: paint the last copy of this screen (and scroll spot when coming back) at once, while the app wakes up behind it. */
+(function(){try{if(localStorage.getItem("jp_in")!=="1")return;var t=new URLSearchParams(location.search).get("tab")||"dash",g=JSON.parse(localStorage.getItem("jp_g_"+t));if(!g||Date.now()-g.at>2592e5)return;
+var r=/\/(exam|learn)\.html/.test(document.referrer)||((performance.getEntriesByType("navigation")[0]||{}).type==="back_forward");
+var d=document.createElement("div");d.id="jpghost";d.setAttribute("aria-hidden","true");d.setAttribute("inert","");d.style.cssText="position:fixed;inset:0;z-index:150;pointer-events:none;background:var(--bg)";d.innerHTML=g.h;document.body.appendChild(d);document.documentElement.classList.add("nosp");var c=d.querySelector(".content");if(c&&r)c.scrollTop=g.sc;
+var off=function(){var e=document.getElementById("jpghost");if(e)e.remove();window.__ghostOff=null};window.__ghostOff=function(){requestAnimationFrame(function(){requestAnimationFrame(off)})};setTimeout(off,6000)}catch(e){}})();</script>
 <script type="module">
 import { auth, db, sendWelcome, TRACKS, ACH_BADGES, STREAK_TIERS, toast, confirmBox, alertBox, esc, APP_NAME, ICON, ic, badgeSVG, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, shrinkImage, consumeDrop, canInstall, runInstall, installCardHTML, bindInstall, waBannerHTML, waCardHTML, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, liveStreak, nextTier, skel, loadSubjects, subjectsFor, loadClasses, askSignOut, fmtMarks, examFits, hit, searchBar, reviewHTML, wireReview, firstName, shownName, fold, rich, dirAttr, isMathSubject } from "./app.js";
+import { disableNetwork, enableNetwork } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { watchEmoji } from "./emoji.js";
 import { examQCount } from "./examtools.js";
 import { tutorialReady } from "./tutools.js";
@@ -71,16 +77,28 @@ const TITLES = { dash: ["Home"], learn: ["Learn"], exams: ["Exams"], ch: ["Chall
 // (never in the database), so abandoned sign-ups leave nothing behind.
 let isNew = false;
 onAuthStateChanged(auth, async (u) => {
-  if (!u) { try { localStorage.removeItem("jp_in"); } catch (e) {} return location.replace("index.html"); }
-  try { localStorage.setItem("jp_in", "1"); } catch (e) {}
+  if (!u) { try { localStorage.removeItem("jp_in"); localStorage.removeItem("jp_uid"); Object.keys(localStorage).filter((k) => k.indexOf("jp_g_") === 0).forEach((k) => localStorage.removeItem(k)); } catch (e) {} return location.replace("index.html"); }
+  try { localStorage.setItem("jp_in", "1"); localStorage.setItem("jp_uid", u.uid); } catch (e) {}
   user = u; let s;
   { const cm = cLoad("me"); if (cm && cm.username && cm.classId) { me = { ...cm, welcomePending: false }; isNew = false; next(); refreshMe(); return; } }   // saved profile: open at once, check it quietly after
   try { s = await getDoc(doc(db, "users", u.uid)); }
-  catch (e) { ready(); return alertBox({ title: "Could not load your account", message: e.message, confirmText: "Retry" }).then(() => location.reload()); }
+  catch (e) { ready(); return alertBox({ title: "Could not load your account", message: window.friendly(e), confirmText: "Retry" }).then(() => location.reload()); }
   if (s.exists()) { me = s.data(); isNew = !me.classId; if (me.classId && me.username) cSave("me", { ...me, welcomePending: false }); }   // an old half-finished profile is treated like a new one
   else { isNew = true; me = { name: u.displayName || "", email: u.email, photoURL: u.photoURL || "" }; }
   next();
 });
+/* Each student's pictures live in their own Cloudinary folder, prephub/students/<uid>, tagged and labelled with the username so the Media Library is easy to browse.
+   If the upload preset does not allow the folder options, it falls back so a student can always change their picture. */
+async function uploadAvatar(blob) {
+  const folder = "prephub/students/" + user.uid, pid = "profile-" + Date.now().toString(36), tags = "prephub,student,profile", context = "uid=" + user.uid + "|username=" + String(me.username || "").replace(/[|=]/g, "");
+  const tries = [{ folder, asset_folder: folder, public_id: pid, tags, context }, { folder, public_id: pid, tags }, {}];
+  for (const extra of tries) {
+    const fd = new FormData(); fd.append("file", blob, "photo.jpg"); fd.append("upload_preset", CLOUDINARY.uploadPreset); Object.entries(extra).forEach(([k, v]) => fd.append(k, v));
+    const r = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY.cloudName}/image/upload`, { method: "POST", body: fd }), j = await r.json().catch(() => ({}));
+    if (j.secure_url) return j; console.warn("picture upload:", j.error && j.error.message);
+  }
+  throw new Error("We could not upload your picture. Please try again.");
+}
 async function refreshMe() {
   try { const s = await getDoc(doc(db, "users", user.uid)); if (!s.exists()) return; const d = s.data();
     if (!d.classId || !d.username) { try { localStorage.removeItem(CK("me")); } catch (e) {} return location.reload(); }   // the account was reset: start the sign-up steps again
@@ -143,43 +161,58 @@ async function startShell() {
   if (me.welcomePending === true) sendWelcome(user).then((ok) => { if (ok) updateDoc(doc(db, "users", user.uid), { welcomePending: false }).catch(() => {}); });   // one welcome email, retried on later opens until it really sends
   try { const k = "jp_ms_" + user.uid, v = (me.photoURL || "-") + "|" + (me.name || ""); if (localStorage.getItem(k) !== v) { syncMember(); localStorage.setItem(k, v); } } catch (e) {}
   $("shell").classList.remove("hide"); $("bnav").classList.remove("hide"); closeSb = wireSidebar();
-  buildNav($("nav"), ITEMS, go); { const n = $("nav").querySelector('[data-k="dm"]'); if (n) n.insertAdjacentHTML("beforeend", '<i class="dm-n hide"></i>'); } hydrate(); $("out").onclick = () => askSignOut(() => signOut(auth)); paintUser();
+  buildNav($("nav"), ITEMS, goTab); { const n = $("nav").querySelector('[data-k="dm"]'); if (n) n.insertAdjacentHTML("beforeend", '<i class="dm-n hide"></i>'); } hydrate(); $("out").onclick = () => askSignOut(() => signOut(auth)); paintUser();
   const nb = (k, t, i) => `<button data-k="${k}">${ICON[i]}<span>${t}</span></button>`;
   $("bnav").innerHTML = nb("dash", "Home", "home") + nb("learn", "Learn", "gradcap") + `<button class="fab" id="fab" type="button" aria-label="Practise now">${ICON.zap}</button>` + nb("exams", "Exams", "exam") + `<button data-k="profile" id="navMe"><span class="nav-av" id="navMeAv"></span><span>Me</span></button>`;
-  $("bnav").querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => go(b.dataset.k))); $("fab").onclick = openQuick;
+  $("bnav").querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => goTab(b.dataset.k))); $("fab").onclick = openQuick;
   $("ahAv").onclick = () => go("profile"); $("ahBell").innerHTML = ic("bell") + '<i class="bell-dot hide"></i>'; $("ahBell").onclick = () => go("ann"); paintMe();
   const sv = { anns: cLoad("anns"), exams: cLoad("exams"), results: cLoad("results"), tuts: cLoad("tuts") }, hadAll = !!(sv.anns && sv.exams && sv.results);
   if (sv.anns) { anns = sv.anns; H.anns = true; } if (sv.exams) { exams = sv.exams; H.exams = true; } if (sv.tuts) { tuts = sv.tuts; H.tuts = true; } if (sv.results) { results = sv.results; H.results = true; }
+  if (RET) { try { const f = JSON.parse(sessionStorage.getItem("jp_exf")); if (f) { exView = f.v || exView; exSub = f.s || ""; exQ = f.q || ""; exYr = f.y || ""; lnSub = f.ls || ""; lnQ = f.lq || ""; document.querySelectorAll("#exView button").forEach((x) => x.classList.toggle("on", x.dataset.v === exView)); } } catch (e) {} }
   const first = new URLSearchParams(location.search).get("tab") || "dash"; go(first, "init"); ready();
   const rs = await Promise.all([loadSubjects(), loadAnns(), loadExams(), loadResults(), loadSaved(user.uid), loadTuts()]); subj = rs[0]; paintBell();
   if (!["chat", "settings"].includes(cur) && (!hadAll || rs[1] || rs[2] || rs[3] || rs[5])) go(cur, "pop");
   initSocial({ db, user, getMe: () => me, openThread: (i) => openThread(i, false), goMe: () => go("profile"), onUnread: () => paintBadges(), chatUnread: () => NB.chat }); watchChat(); watchEmoji(); watchUpdates(); checkWins(); warmCache();
 }
 let cur = "dash", depth = 0;
-function paintUser() { if (me.classId && me.username) cSave("me", { ...me, welcomePending: false }); syncProfile(); paintMe(); if (cur === "dash" && $("dashBody")) paintDash(); $("uavw").innerHTML = avatar(me.photoURL, me.name || me.username, "uav", true); $("un").textContent = shownName(me); $("ur").textContent = [me.username ? "@" + me.username : "", me.className || TRACKS[me.track]?.label || ""].filter(Boolean).join(" · "); }
+/* Scroll memory: every tab remembers where you were. Going back (or switching tabs, or closing an exam / tutorial) puts you right there, never at the top. */
+let keepSc = false;
+const SC = (() => { try { return JSON.parse(sessionStorage.getItem("jp_sc") || "{}"); } catch (e) { return {}; } })();
+const RET = (() => { try { return /\/(exam|learn)\.html/.test(document.referrer) || ((performance.getEntriesByType("navigation")[0] || {}).type === "back_forward"); } catch (e) { return false; } })();
+addEventListener("pageshow", (ev) => { if (!ev.persisted || !user || !me) return; enableNetwork(db).catch(() => {}); Object.keys(T).forEach((k) => (T[k] = 0)); DV++; go(cur, "pop"); });   // came back from an exam or tutorial: same screen, same place, newest data
+const goTab = (k) => { if (k === cur && !(k === "dm" && dmWith)) { $("content").scrollTo({ top: 0, behavior: "smooth" }); closeSb && closeSb(); return; } keepSc = true; try { go(k); } finally { keepSc = false; } };
+function snapGhost() { try { const sh = $("shell"); if (!sh || sh.classList.contains("hide") || !cur || cur === "chat" || cur === "dm") return; if (document.querySelector(".modal:not(.hide),.dlg,.ssheet")) return;
+  const c = sh.cloneNode(true); c.querySelectorAll(".section").forEach((x) => { if (!x.classList.contains("active")) x.textContent = ""; });
+  const h = c.outerHTML + $("bnav").outerHTML; if (h.length > 300000) return localStorage.removeItem("jp_g_" + cur);
+  const v = JSON.stringify({ sc: $("content").scrollTop, h, at: Date.now() });
+  try { localStorage.setItem("jp_g_" + cur, v); } catch (e) { Object.keys(localStorage).filter((k) => k.indexOf("jp_g_") === 0).forEach((k) => localStorage.removeItem(k)); try { localStorage.setItem("jp_g_" + cur, v); } catch (x) {} } } catch (e) {} }
+addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") snapGhost(); });
+addEventListener("pagehide", (ev) => { snapGhost(); if (ev && ev.persisted) disableNetwork(db).catch(() => {}); try { if (cur && $("content")) SC[cur] = $("content").scrollTop; sessionStorage.setItem("jp_sc", JSON.stringify(SC)); sessionStorage.setItem("jp_exf", JSON.stringify({ v: exView, s: exSub, q: exQ, y: exYr, ls: lnSub, lq: lnQ })); } catch (e) {} });
+function paintUser() { DV++; if (me.classId && me.username) cSave("me", { ...me, welcomePending: false }); syncProfile(); paintMe(); if (cur === "dash" && $("dashBody")) paintDash(); $("uavw").innerHTML = avatar(me.photoURL, me.name || me.username, "uav", true); $("un").textContent = shownName(me); $("ur").textContent = [me.username ? "@" + me.username : "", me.className || TRACKS[me.track]?.label || ""].filter(Boolean).join(" · "); }
 window.addEventListener("popstate", (e) => { const k = e.state && e.state.tab; if (k && TITLES[k] && me && me.classId) { depth = Math.max(0, depth - 1); go(k, "pop"); } });
 function go(k, mode) {
-  if (!TITLES[k] || (k === "comp" && !compId)) k = "dash"; const prev = cur; if (unChat) { unChat(); unChat = null; } cur = k; if (k !== "dm") dmWith = null;
+  if (!TITLES[k] || (k === "comp" && !compId)) k = "dash"; const prev = cur; if (mode !== "init" && $("content")) SC[prev] = $("content").scrollTop; if (unChat) { unChat(); unChat = null; } cur = k; if (k !== "dm") dmWith = null;
   document.querySelectorAll(".section").forEach((s) => s.classList.toggle("active", s.id === "s-" + k));
   $("tt").textContent = TITLES[k][0]; $("ah").classList.toggle("hide", k === "dash" || k === "chat" || k === "profile" || (k === "dm" && !!dmWith)); $("shell").dataset.k = k; if (k === "ann") markSeen(); if (k === "exams") markExamsSeen(); if (k === "learn") markTutsSeen(); if (k === "chat") markChatSeen(); markActive($("nav"), k === "chat" ? "dm" : k); closeSb && closeSb();
   if (mode === "init") history.replaceState({ tab: k }, "", "?tab=" + k); else if (!mode) { const rep = consumeDrop(); if (k !== prev || rep) history[rep ? "replaceState" : "pushState"]({ tab: k }, "", "?tab=" + k); if (!rep) depth++; }
   $("bnav").querySelectorAll("button[data-k]").forEach((b) => b.classList.toggle("on", b.dataset.k === k || (b.dataset.k === "profile" && k === "settings")));
   const run = { dash: renderDash, learn: renderLearn, exams: renderExams, ch: renderChallenges, comp: renderComp, saved: renderSaved, hall: renderHall, chat: renderChat, dm: renderDm, lb: renderLb, results: renderResults, ann: renderAnn, profile: renderProfile, settings: renderSettings }[k];
   const need = { dash: [loadAnns, loadExams, loadResults, loadTuts], learn: [loadTuts], exams: [loadExams, loadResults], ch: [loadResults], lb: [loadResults], comp: [loadExams], results: [loadResults], ann: [loadAnns] }[k] || [];
-  $("content").scrollTop = 0;
-  if (mode === "init") return run();
+  const returning = mode === "pop" || keepSc, want = mode === "init" ? (RET ? SC[k] || 0 : 0) : k === prev ? SC[k] || 0 : (mode === "pop" || keepSc) ? SC[k] || 0 : 0;
+  const place = () => { const c = $("content"); c.scrollTop = want; if (want > 0) { const set = c.scrollTop; setTimeout(() => { if (cur === k && Math.abs(c.scrollTop - set) < 2 && c.scrollTop !== want) c.scrollTop = want; }, 350); } };   // second try: lists that fill in a moment later
+  if (mode === "init") { run(); RV[k] = DV; place(); return; }
   const t = ++loadTok;
   if (need.every((f) => H[nameOf(f)])) {   // we already have this tab's data: show it at once, refresh quietly in the background
-    setLoading(false); run();
+    setLoading(false); if (!(returning && FAST.has(k) && RV[k] === DV && $("s-" + k).firstElementChild)) { run(); RV[k] = DV; } place();
     const old = need.filter((f) => Date.now() - T[nameOf(f)] > 45000);
     if (old.length) Promise.all(old.map((f) => f())).then((ch) => {
       if (t !== loadTok || cur !== k || !ch.some(Boolean)) return; const a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
-      const sc = $("content").scrollTop; run(); $("content").scrollTop = sc; });
+      const sc = $("content").scrollTop; run(); RV[k] = DV; $("content").scrollTop = sc; });
     return;
   }
   // First ever visit (nothing saved yet): a short loading screen while the first data comes in.
   setLoading(true);
-  Promise.all(need.map((f) => f())).then(() => { if (t !== loadTok) return; try { run(); } finally { setLoading(false); $("content").scrollTop = 0; } });
+  Promise.all(need.map((f) => f())).then(() => { if (t !== loadTok) return; try { run(); RV[k] = DV; } finally { setLoading(false); place(); } });
 }
 function setLoading(on) { const t = $("tabload"), c = $("content"); if (on) t.innerHTML = '<div class="tl-ring" aria-hidden="true"></div><p class="tl-t">Loading</p>' + skel(3); t.classList.toggle("hide", !on); c.classList.toggle("loading", on); }
 
@@ -203,6 +236,8 @@ function warmCache() {
 
 /* ---------- data ---------- */
 /* Saved copy of the lists: the app paints from this at once, then refreshes quietly from the server. */
+/* Keep-alive tabs: coming back to a tab (tab bar, Back) shows what is already drawn, at once. It is drawn again only when its data changed (DV goes up). */
+let DV = 0; const RV = {}, FAST = new Set(["learn", "exams", "results", "ann", "profile", "settings"]);
 const H = { anns: false, exams: false, results: false, tuts: false }, T = { anns: 0, exams: 0, results: 0, tuts: 0 };
 const CK = (n) => "jp_c_" + (user ? user.uid : "x") + "_" + n;
 const isTs = (x) => x && typeof x === "object" && typeof x.seconds === "number" && typeof x.nanoseconds === "number";
@@ -213,16 +248,16 @@ const nameOf = (f) => (f === loadAnns ? "anns" : f === loadExams ? "exams" : f =
 // Each loader returns true only when the list really changed. On a failed fetch the saved copy stays on screen.
 async function loadAnns() { try { const s = await getDocs(query(collection(db, "announcements"), orderBy("createdAt", "desc")));
   const n = s.docs.map((d) => d.data()).filter((a) => a.audience === "all" || a.audience === me.track); H.anns = true; T.anns = Date.now();
-  if (same(n, anns)) return false; anns = n; cSave("anns", n); return true; } catch (e) { return false; } }
+  if (same(n, anns)) return false; anns = n; cSave("anns", n); DV++; return true; } catch (e) { return false; } }
 async function loadExams() { try { const [s, sj] = await Promise.all([getDocs(query(collection(db, "exams"), where("published", "==", true))), loadSubjects()]);
   const n = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => examFits(e, me.track, sj)); H.exams = true; T.exams = Date.now();
-  if (same(n, exams)) return false; exams = n; cSave("exams", n); return true; } catch (e) { return false; } }
+  if (same(n, exams)) return false; exams = n; cSave("exams", n); DV++; return true; } catch (e) { return false; } }
 async function loadTuts() { try { const [s, sj] = await Promise.all([getDocs(query(collection(db, "tutorials"), where("published", "==", true))), loadSubjects()]);
   const n = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((t) => tutorialReady(t) && examFits({ grouped: false, subject: t.subject, track: t.track || "auto" }, me.track, sj)); H.tuts = true; T.tuts = Date.now();
-  if (same(n, tuts)) return false; tuts = n; cSave("tuts", n); return true; } catch (e) { return false; } }
+  if (same(n, tuts)) return false; tuts = n; cSave("tuts", n); DV++; return true; } catch (e) { return false; } }
 async function loadResults() { try { const s = await getDocs(query(collection(db, "results"), where("uid", "==", user.uid)));
   const n = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)); H.results = true; T.results = Date.now();
-  if (same(n, results)) return false; results = n; cSave("results", n); return true; } catch (e) { return false; } }
+  if (same(n, results)) return false; results = n; cSave("results", n); DV++; return true; } catch (e) { return false; } }
 
 /* ---------- sections ---------- */
 const annItem = (a) => `<div class="item gold"><b>${esc(a.title)}</b><p style="margin:4px 0;color:var(--text);font-size:.88rem">${esc(a.body).replace(/\n/g, "<br>")}</p><small>${fmtDate(a.createdAt)}</small></div>`;
@@ -321,9 +356,13 @@ function openQuick() {
   if ($("qAny")) $("qAny").onclick = () => { const l = quickSubs(); startQuick(l[Math.floor(Math.random() * l.length)]); };
   $("qMock").onclick = () => { closeLayer(); setTimeout(openMock, 180); };
 }
+const LB = {}, LBT = {};
+async function getBoardC(scope, who, force) { const lk = "lb_" + scope + "_" + (who === "mine" ? me.classId : "all");
+  if (!force && LB[lk] && Date.now() - (LBT[lk] || 0) < 45000) return LB[lk];
+  const b = await getBoard(scope, who === "mine" ? { classId: me.classId } : null); LB[lk] = b; LBT[lk] = Date.now(); cSave(lk, b); return b; }
 async function renderDash() {
   $("s-dash").innerHTML = '<div id="dashBody"></div>'; paintDash(); watchComps();
-  try { const b = await getBoard("day"); if (cur !== "dash") return; const i = b.findIndex((e) => e.uid === user.uid); myRankTxt = i >= 0 ? "#" + (i + 1) : "–"; if ($("myRank")) $("myRank").textContent = myRankTxt; } catch (e) {}
+  try { const b = await getBoardC("day", "all"); if (cur !== "dash") return; const i = b.findIndex((e) => e.uid === user.uid); myRankTxt = i >= 0 ? "#" + (i + 1) : "–"; if ($("myRank")) $("myRank").textContent = myRankTxt; } catch (e) {}
 }
 const savedPanel = () => { const n = savedCount(); return n ? `<div class="panel q10"><div class="q10-t"><span class="sh-ic">${ic("bookmark")}</span><div class="grow"><b>Saved Vault</b><small>${n} question${n === 1 ? "" : "s"} waiting to be practised again.</small></div></div><div class="q10-r"><button class="btn gold" data-go="saved">Practise</button></div></div>` : ""; };
 /* ---------- competitions ---------- */
@@ -410,17 +449,17 @@ async function loadHall(force) {
   hall = lists.filter((x) => x.list.length); return hall;
 }
 async function renderHall() {
-  const box = $("s-hall"); box.innerHTML = skel(3);
+  const box = $("s-hall"); if (!box.querySelector(".panel,.cb-row")) box.innerHTML = skel(3);
   try { await loadHall(); } catch (e) { if (cur === "hall") box.innerHTML = '<div class="panel"><p class="empty">Could not load. Check your internet and try again.</p></div>'; return; }
   if (cur !== "hall") return;
   if (!hall.length) { box.innerHTML = `<div class="panel"><div class="panel-h"><h3>${ic("crown")}Hall of Fame</h3></div><p class="empty">No competition has finished yet. When one closes, its winners appear here.</p></div>`; return; }
   const wins = new Map(); hall.forEach(({ list }) => { const w = list[0], x = wins.get(w.uid) || { uid: w.uid, name: w.name, photoURL: w.photoURL, n: 0 }; x.n++; wins.set(w.uid, x); });
   const champs = [...wins.values()].sort((a, b) => b.n - a.n || String(a.name).localeCompare(String(b.name))).slice(0, 5);
-  const row = (x, k) => `<div class="cb-row top${k + 1} ${x.uid === user.uid ? "me" : ""}"><span class="cb-r">${ic("trophy")}<b>${k + 1}</b></span>${avatar(x.photoURL, x.name, "av")}<div class="grow"><b>${esc(x.name || "student")}${x.uid === user.uid ? " (you)" : ""}</b><small>${esc(x.className || "")}${x.seconds ? " · " + Math.floor(x.seconds / 60) + ":" + String(x.seconds % 60).padStart(2, "0") : ""}</small></div><span class="cb-p">${x.pct}%</span></div>`;
+  const row = (x, k) => `<div class="cb-row top${k + 1} ${x.uid === user.uid ? "me" : ""}"><span class="cb-r">${ic("trophy")}<b>${k + 1}</b></span>${avatar(x.photoURL, x.name, "av", false, x.uid)}<div class="grow"><b>${esc(x.name || "student")}${x.uid === user.uid ? " (you)" : ""}</b><small>${esc(x.className || "")}${x.seconds ? " · " + Math.floor(x.seconds / 60) + ":" + String(x.seconds % 60).padStart(2, "0") : ""}</small></div><span class="cb-p">${x.pct}%</span></div>`;
   const card = ({ e, list }) => { const at = list.findIndex((x) => x.uid === user.uid);
     return `<div class="hof"><div class="hof-t"><span class="comp-tag">${ic("trophy")}Winner</span><small>${new Date(e.comp.endsAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</small></div><b class="comp-t">${esc(e.title)}</b><small class="comp-s">${esc(e.subject || "")} · ${list.length} ${list.length === 1 ? "entry" : "entries"}</small>
       ${list.slice(0, 3).map(row).join("")}${at >= 3 ? `<div class="comp-me">You finished <b>#${at + 1}</b> of ${list.length} with ${list[at].pct}%</div>` : ""}<button class="btn ghost sm full" data-cview="${esc(e.id)}">Full scoreboard</button></div>`; };
-  box.innerHTML = `${champs.length ? `<div class="panel"><div class="panel-h"><h3>${ic("crown")}Most wins</h3></div>${champs.map((c, k) => `<div class="cb-row ${c.uid === user.uid ? "me" : ""}"><span class="cb-r"><b>${k + 1}</b></span>${avatar(c.photoURL, c.name, "av")}<div class="grow"><b>${esc(c.name || "student")}${c.uid === user.uid ? " (you)" : ""}</b></div><span class="cb-p">${c.n} win${c.n === 1 ? "" : "s"}</span></div>`).join("")}</div>` : ""}
+  box.innerHTML = `${champs.length ? `<div class="panel"><div class="panel-h"><h3>${ic("crown")}Most wins</h3></div>${champs.map((c, k) => `<div class="cb-row ${c.uid === user.uid ? "me" : ""}"><span class="cb-r"><b>${k + 1}</b></span>${avatar(c.photoURL, c.name, "av", false, c.uid)}<div class="grow"><b>${esc(c.name || "student")}${c.uid === user.uid ? " (you)" : ""}</b></div><span class="cb-p">${c.n} win${c.n === 1 ? "" : "s"}</span></div>`).join("")}</div>` : ""}
     <div class="group-l">${ic("trophy")} Past competitions</div>${hall.map(card).join("")}`;
 }
 // A student who finished first in a closed competition gets the Competition winner badge (checked once per competition, on this phone).
@@ -534,8 +573,9 @@ document.querySelectorAll("#lbView button").forEach((b) => (b.onclick = () => { 
 async function renderLb() {
   if (lbView === "prog") { const day = dk(); $("lbRank").classList.add("hide"); $("lbProg").classList.remove("hide"); $("lbProg").innerHTML = levelPanel(me) + weekPanel(me, results, day) + streakPanel(me, day) + heatPanel(results, day); return; }
   $("lbRank").classList.remove("hide"); $("lbProg").classList.add("hide");
-  $("lbTitle").textContent = (lbScope === "day" ? "Top students today" : "Top students this week") + (lbWho === "mine" ? " · " + (me.className || "") : ""); $("lbList").innerHTML = skel(5);
-  try { const b = await getBoard(lbScope, lbWho === "mine" ? { classId: me.classId } : null); if (cur === "lb") $("lbList").innerHTML = boardHTML(b, user.uid, 30); } catch (e) { $("lbList").innerHTML = '<p class="empty">Could not load.</p>'; }
+  $("lbTitle").textContent = (lbScope === "day" ? "Top students today" : "Top students this week") + (lbWho === "mine" ? " · " + (me.className || "") : ""); const lk = "lb_" + lbScope + "_" + (lbWho === "mine" ? me.classId : "all"), had = LB[lk] || cLoad(lk);
+  $("lbList").innerHTML = had ? boardHTML(had, user.uid, 30) : skel(5);   // last list at once, newest behind it
+  try { const b = await getBoardC(lbScope, lbWho, true); if (cur === "lb" && !same(b, had)) { const sc = $("content").scrollTop; $("lbList").innerHTML = boardHTML(b, user.uid, 30); $("content").scrollTop = sc; } } catch (e) { if (!had) $("lbList").innerHTML = '<p class="empty">Could not load.</p>'; }
 }
 document.querySelectorAll("#lbScope button").forEach((b) => (b.onclick = () => { lbScope = b.dataset.v; document.querySelectorAll("#lbScope button").forEach((x) => x.classList.toggle("on", x === b)); renderLb(); }));
 document.querySelectorAll("#lbWho button").forEach((b) => (b.onclick = () => { lbWho = b.dataset.v; document.querySelectorAll("#lbWho button").forEach((x) => x.classList.toggle("on", x === b)); renderLb(); }));
@@ -583,9 +623,7 @@ function renderSettings() {
     if (f.size > 12 * 1024 * 1024) return toast("Picture must be under 12MB", true);
     $("pav").classList.add("busy");
     try { const blob = await shrinkImage(f); $("pavw").innerHTML = avatar(URL.createObjectURL(blob), me.name || me.username, "av xl");
-      const fd = new FormData(); fd.append("file", blob, "photo.jpg"); fd.append("upload_preset", CLOUDINARY.uploadPreset);
-      const r = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY.cloudName}/image/upload`, { method: "POST", body: fd });
-      const j = await r.json(); if (!j.secure_url) throw new Error(j.error?.message || "Upload failed");
+      const j = await uploadAvatar(blob);
       await updateDoc(doc(db, "users", user.uid), { photoURL: j.secure_url }); await updateProfile(user, { photoURL: j.secure_url });
       me.photoURL = j.secure_url; syncMember(); paintUser(); renderSettings(); toast("Picture updated");
     } catch (x) { toast(x.message, true); renderSettings(); }

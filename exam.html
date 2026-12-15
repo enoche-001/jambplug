@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0f5fe">
-<script src="theme.js"></script><title>Exam</title><link rel="stylesheet" href="portal.css">
+<script src="theme.js"></script><title>Exam</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Math&family=Noto+Sans+Symbols+2&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Math&family=Noto+Sans+Symbols+2&display=swap"></noscript><link rel="modulepreload" href="app.js"><link rel="modulepreload" href="select.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js"><link rel="modulepreload" href="firebase-config.js"><link rel="modulepreload" href="richtext.js"><link rel="modulepreload" href="engage.js"><link rel="modulepreload" href="emoji.js"><link rel="modulepreload" href="update.js"><link rel="modulepreload" href="share.js"><link rel="modulepreload" href="study.js"><link rel="modulepreload" href="comp.js"><link rel="modulepreload" href="examtools.js"><link rel="modulepreload" href="store.js"><link rel="stylesheet" href="portal.css">
 <style>.bar{background:var(--surface);color:var(--text);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5}
 .bar b{font-size:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.timer{background:var(--primary-l);color:var(--primary);padding:7px 13px;border-radius:99px;font-weight:700;font-size:.9rem;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.timer.low{background:var(--err);color:#fff}
 .wrap{max-width:720px;margin:0 auto;padding:18px 14px 50px}.dot{width:40px;height:40px;padding:0;display:inline-block;margin:3px;border-radius:12px;background:var(--surface);color:var(--text);border:1px solid var(--bd2);font:600 .8rem 'DM Sans',sans-serif;cursor:pointer}
@@ -7,7 +7,7 @@
 .qt{font-size:1.05rem;line-height:1.5;margin:6px 0 14px;white-space:pre-line}.rhero{background:var(--btn);color:#fff;border-radius:22px;padding:26px;text-align:center;margin-bottom:16px}.rhero p{color:rgba(255,255,255,.85)}</style></head><body>
 <div class="bar"><b id="et">Exam</b><div class="tbar-r"><span class="timer hide" id="timer"></span><button class="tbtn sm" data-theme-toggle></button></div></div>
 <div class="wrap">
-  <div id="msg" class="panel"><p>Loading…</p></div>
+  <div id="msg" class="panel" aria-busy="true"><div class="sk" style="width:55%;height:22px"></div><div class="sk" style="width:92%"></div><div class="sk" style="width:76%"></div><div class="sk" style="width:38%;height:44px;border-radius:12px"></div></div>
   <div id="intro" class="panel hide"><h2 id="it"></h2><div class="chipsrow" id="ichips"></div><div id="cnote" class="cnote hide"></div><p style="font-size:.86rem">The timer starts when you press Start.</p>
     <div class="wrapb"><button class="btn" id="start">Start exam</button><button class="btn ghost" id="cancel">Back</button></div></div>
   <div id="chview" class="hide"></div>
@@ -45,6 +45,8 @@ const QS = new URLSearchParams(location.search), MOCK = QS.get("mock") === "1", 
 let id = MOCK ? "mock" : CH ? "ch" : SAVED ? "saved" : QS.get("id"), quick = false, chData = null, chMade = "";
 let user, me, exam, qs = [], flat = [], groups = [], start = [], gOf = [], lastIn = {}, ans = {}, idx = 0, endAt = 0, tick, startedAt = 0, done = false;
 document.title = APP_NAME; watchEmoji(); watchUpdates({ busy: () => startedAt > 0 && !done });
+// Closing goes one step BACK when we came from Home, so Home comes back exactly as it was (instantly); otherwise it opens that tab.
+const toHome = (tab) => { try { const r = document.referrer && new URL(document.referrer); if (r && r.origin === location.origin && /\/home\.html$/.test(r.pathname) && history.length > 1 && !(history.state && history.state.exam)) return history.back(); } catch (x) {} location.href = "home.html?tab=" + tab; };
 const stop = (t) => { $("msg").innerHTML = `<p style="color:var(--text)">${esc(t)}</p><div class="wrapb"><button class="btn" onclick="location.href='home.html'">Back</button></div>`; $("msg").classList.remove("hide"); };
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -94,7 +96,7 @@ async function showChallengeOnly() {
     <div class="wrapb"><button class="btn gold" id="chShare2">Invite a friend</button><button class="btn ghost" id="chBack2">Back</button></div>`;
   v.classList.remove("hide"); hydrate(v);
   $("chShare2").onclick = async () => { const r = await shareChallenge(CH, { pct: mine ? mine.pct : 0, subject: chData.subject }); if (r === "copied") toast("Link copied. Send it to your friend."); };
-  $("chBack2").onclick = () => (location.href = "home.html?tab=ch");
+  $("chBack2").onclick = () => toHome("ch");
 }
 
 // Saved copy first: a normal exam that was saved earlier (home.html saves them in the background) opens at once, then the newest version is fetched quietly.
@@ -115,8 +117,27 @@ async function freshen() {
   } catch (x) {}
 }
 
+function showIntro() {
+    qs = qs.map((q) => shuffleOptions(q));   // every student sees the options in their own order; the answer key moves with them
+    if (exam.grouped && (exam.subjects || []).length) groups = exam.subjects.map((s) => ({ name: s.name, marks: Number(s.marks) || 0, list: shuffle(qs.filter((q) => q.subject === s.name)) })).filter((g) => g.list.length);
+    if (!groups.length) groups = [{ name: exam.subject, marks: Number(exam.totalMarks) || qs.length, list: shuffle(qs.slice()) }];
+    // "Questions per attempt": each student gets this many, picked at random from the pool (the lists are already shuffled)
+    groups.forEach((g) => { const t = takeFor(exam, g.name); if (t && g.list.length > t) g.list = g.list.slice(0, t); });
+    groups.forEach((g, gi) => { start[gi] = flat.length; g.list.forEach((q) => { flat.push(q); gOf.push(gi); }); });
+    const out = r2(groups.reduce((a, g) => a + g.marks, 0));
+    $("et").textContent = exam.title; $("it").textContent = exam.title;
+    if (CH && chData) { $("cnote").classList.remove("hide"); $("cnote").innerHTML = `${ic("users")}<span><b>Challenge from @${esc(chData.name || "a friend")}</b> · the same ${qs.length} questions they answered.</span>`; }
+    { const ci = compInfo(exam); if (ci) { $("cnote").classList.remove("hide"); $("cnote").innerHTML = `${ic("trophy")}<span><b>Competition</b> · one attempt only. Closes ${closesText(ci.end)}.</span>`; } }
+    $("ichips").innerHTML = `<span class="tag">${flat.length} questions</span><span class="tag">${exam.duration} min</span><span class="tag">${fmtMarks(out)} marks</span>` + (groups.length > 1 ? groups.map((g) => `<span class="tag gray">${esc(g.name)}${MOCK ? " · " + g.list.length : ""}</span>`).join("") : `<span class="tag gray">${esc(exam.subject)}</span>`);
+    $("msg").classList.add("hide"); $("intro").classList.remove("hide");
+}
+// Instant start: when this exam is already saved on the phone, show it at once without waiting for the sign-in check to finish.
+const optP = (async () => { try { const uid = localStorage.getItem("jp_uid"); if (!uid || localStorage.getItem("jp_in") !== "1" || !id || CH || SAVED || MOCK) return false;
+  if (!(await tryFast({ uid }))) return false; user = { uid }; showIntro(); return true; } catch (e) { return false; } })();
 onAuthStateChanged(auth, async (u) => {
   if (!u) { try { if (CH) localStorage.setItem("jp_next", "exam.html?ch=" + CH); } catch (e) {} return (location.href = "index.html"); }
+  try { localStorage.setItem("jp_uid", u.uid); } catch (e) {}
+  if (await optP) { if (user && user.uid !== u.uid) return location.reload(); user = u; return; }
   user = u; if (!id) return stop("No exam selected.");
   try {
     const fast = !CH && !SAVED && !MOCK && (await tryFast(u));
@@ -137,21 +158,10 @@ onAuthStateChanged(auth, async (u) => {
       qs = (await getDocs(collection(db, "exams", id, "questions"))).docs.map((d) => ({ id: d.id, ...d.data() }));
       if (!qs.length) return stop("This exam has no questions yet.");
     }
-    qs = qs.map((q) => shuffleOptions(q));   // every student sees the options in their own order; the answer key moves with them
-    if (exam.grouped && (exam.subjects || []).length) groups = exam.subjects.map((s) => ({ name: s.name, marks: Number(s.marks) || 0, list: shuffle(qs.filter((q) => q.subject === s.name)) })).filter((g) => g.list.length);
-    if (!groups.length) groups = [{ name: exam.subject, marks: Number(exam.totalMarks) || qs.length, list: shuffle(qs.slice()) }];
-    // "Questions per attempt": each student gets this many, picked at random from the pool (the lists are already shuffled)
-    groups.forEach((g) => { const t = takeFor(exam, g.name); if (t && g.list.length > t) g.list = g.list.slice(0, t); });
-    groups.forEach((g, gi) => { start[gi] = flat.length; g.list.forEach((q) => { flat.push(q); gOf.push(gi); }); });
-    const out = r2(groups.reduce((a, g) => a + g.marks, 0));
-    $("et").textContent = exam.title; $("it").textContent = exam.title;
-    if (CH && chData) { $("cnote").classList.remove("hide"); $("cnote").innerHTML = `${ic("users")}<span><b>Challenge from @${esc(chData.name || "a friend")}</b> · the same ${qs.length} questions they answered.</span>`; }
-    { const ci = compInfo(exam); if (ci) { $("cnote").classList.remove("hide"); $("cnote").innerHTML = `${ic("trophy")}<span><b>Competition</b> · one attempt only. Closes ${closesText(ci.end)}.</span>`; } }
-    $("ichips").innerHTML = `<span class="tag">${flat.length} questions</span><span class="tag">${exam.duration} min</span><span class="tag">${fmtMarks(out)} marks</span>` + (groups.length > 1 ? groups.map((g) => `<span class="tag gray">${esc(g.name)}${MOCK ? " · " + g.list.length : ""}</span>`).join("") : `<span class="tag gray">${esc(exam.subject)}</span>`);
-    $("msg").classList.add("hide"); $("intro").classList.remove("hide");
-  } catch (err) { stop("Could not load the exam: " + err.message); }
+    showIntro();
+  } catch (err) { stop("We could not open this exam. " + window.friendly(err)); }
 });
-$("cancel").onclick = $("again").onclick = () => (location.href = "home.html?tab=" + (CH ? "ch" : SAVED ? "saved" : "exams")); $("lbb").onclick = () => (location.href = "home.html?tab=lb");
+$("cancel").onclick = $("again").onclick = () => toHome(CH ? "ch" : SAVED ? "saved" : "exams"); $("lbb").onclick = () => (location.href = "home.html?tab=lb");
 window.addEventListener("popstate", async () => { if (done || !startedAt) return;
   if (await confirmBox({ title: "Leave the exam?", message: "It will be submitted now.", confirmText: "Submit and leave", cancelText: "Keep going", danger: true })) finish(false); else history.pushState({ exam: 1 }, ""); });
 $("start").onclick = () => {
@@ -236,7 +246,7 @@ async function finish(auto) {
   if (quick) { const b = $("chBtn"); b.classList.remove("hide");
     b.onclick = async () => { b.disabled = true;
       try { if (!chMade) chMade = await createChallenge({ user, me, exam, flat, pct, score, total, seconds }); const r = await shareChallenge(chMade, { pct, subject: exam.subject }); if (r === "copied") toast("Link copied. Send it to your friend."); }
-      catch (e) { toast(e && e.code === "permission-denied" ? "Could not make the challenge. Publish the new firestore.rules first." : "Could not make the challenge: " + (e.message || e), true); }
+      catch (e) { toast("Could not make the challenge. " + window.friendly(e), true); }
       b.disabled = false; }; }
   let newBadges = [], eng = null;
   try {

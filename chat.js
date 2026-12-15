@@ -15,7 +15,7 @@ export function mountChat(el, { db, classId, className, uid, username, role, can
   const dm = kind === "dm";
   const path = base || ["classes", classId, "messages"];   // class chat by default; direct messages pass their own path
   const sub = dm ? "Private chat · clears after 7 days" : "Class chat · clears after 7 days";
-  const lead = dm ? `<span class="chh-av">${avatar((peer && peer.photoURL) || "", className, "av")}</span>` : `<span class="chh-av grp">${ic("users")}</span>`;
+  const lead = dm ? `<span class="chh-av">${avatar((peer && peer.photoURL) || "", className, "av", false, peer && peer.uid)}</span>` : `<span class="chh-av grp">${ic("users")}</span>`;
   el.innerHTML = `<div class="chat ${dm ? "dm" : "grp"}${full ? " full" : ""}"><div class="chat-h">${full ? `<button class="tbtn sm" id="cbk" aria-label="Back">${ic("back")}</button>` : ""}<b class="chh">${lead}<span class="chh-t"><span class="chh-n">${esc(className || "Class chat")}</span><small>${sub}</small></span></b><span class="kpill ${dm ? "dm" : "grp"}">${ic(dm ? "lock" : "users")}${dm ? "Private" : "Class"}</span></div>
     <div class="chat-body" id="cb"><p class="empty">Loading…</p></div><div class="rbar hide" id="rb"></div><div class="epanel hide" id="ep"></div>
     <div class="chat-in"><button class="tbtn emo-btn" id="eb" type="button" aria-label="Emoji">${ic("smile")}</button><input id="ci" maxlength="500" placeholder="Message" autocomplete="off" enterkeyhint="send"><button class="btn" id="cs" aria-label="Send">${ic("send")}</button></div>
@@ -35,7 +35,7 @@ export function mountChat(el, { db, classId, className, uid, username, role, can
       const q = m.reply ? `<div class="quote" data-q="${esc(m.reply.id)}" style="--h:${hue(m.reply.username)}"><b>${m.reply.uid === uid ? "You" : esc(m.reply.username || "student")}</b><span>${eh(m.reply.text)}</span></div>` : "";
       const who = !mine && !sameP ? `<div class="who" data-uid="${esc(m.uid)}" data-name="${esc(m.username || "")}" data-photo="${esc(photos[m.uid] || m.photoURL || "")}" style="--h:${hue(m.username)}">${esc(m.username || "student")}</div>` : "";
       const acts = sel === m.id ? `<div class="acts"><button data-a="reply">${ic("reply")}Reply</button>${mine || canMod ? `<button class="d" data-a="del">${ic("trash")}Delete</button>` : ""}</div>` : "";
-      const av = mine ? "" : `<div class="mav"${sameN ? "" : ` data-uid="${esc(m.uid)}" data-name="${esc(m.username || "")}" data-photo="${esc(photos[m.uid] || m.photoURL || "")}"`}>${sameN ? "" : avatar(photos[m.uid] || m.photoURL, m.username, "av")}</div>`;
+      const av = mine ? "" : `<div class="mav"${sameN ? "" : ` data-uid="${esc(m.uid)}" data-name="${esc(m.username || "")}" data-photo="${esc(photos[m.uid] || m.photoURL || "")}"`}>${sameN ? "" : avatar(photos[m.uid] || m.photoURL, m.username, "av", false, m.uid)}</div>`;
       const my = (m.reactions || {})[uid], g = grouped(m), total = g.reduce((a, x) => a + x[1].length, 0);
       const pick = sel === m.id ? `<div class="rxpick" role="group" aria-label="React">${QUICK.map((e) => `<button type="button" class="${my === e ? "on" : ""}" data-em="${esc(e)}" aria-label="React ${esc(e)}">${pic(e)}</button>`).join("")}<button type="button" class="more" data-more aria-label="More emoji">${ic("plus")}</button></div>` : "";
       const chips = g.length ? `<div class="rxs">${g.map(([e, us]) => `<button type="button" class="rx ${us.includes(uid) ? "me" : ""}" data-rx aria-label="${esc(e)} ${us.length}">${pic(e)}${us.length > 1 ? `<i>${us.length}</i>` : ""}</button>`).join("")}${g.length > 1 ? `<span class="rxn">${total}</span>` : ""}</div>` : "";
@@ -85,7 +85,7 @@ export function mountChat(el, { db, classId, className, uid, username, role, can
     const paint = (f) => { const list = rows.filter((r) => f === "all" || r.e === f);
       openSheet(`<div class="rxs-h"><b>${rows.length} reaction${rows.length === 1 ? "" : "s"}</b><button type="button" class="tbtn sm" data-close aria-label="Close">${ic("x")}</button></div>
         <div class="rxs-tabs"><button type="button" class="${f === "all" ? "on" : ""}" data-f="all">All ${rows.length}</button>${g.map(([e, us]) => `<button type="button" class="${f === e ? "on" : ""}" data-f="${esc(e)}">${pic(e)}<span>${us.length}</span></button>`).join("")}</div>
-        <div class="rxs-list">${list.map((r) => `<div class="rxs-row ${r.u === uid ? "me" : ""}" ${r.u === uid ? `data-own="${esc(r.e)}"` : ""}><span class="av-w">${avatar(photos[r.u], nameOf(r.u), "av")}</span><div class="grow"><b>${esc(nameOf(r.u))}</b>${r.u === uid ? "<small>Tap to remove</small>" : ""}</div><span class="rxe">${pic(r.e)}</span></div>`).join("")}</div>`);
+        <div class="rxs-list">${list.map((r) => `<div class="rxs-row ${r.u === uid ? "me" : ""}" ${r.u === uid ? `data-own="${esc(r.e)}"` : ""}><span class="av-w">${avatar(photos[r.u], nameOf(r.u), "av", false, r.u)}</span><div class="grow"><b>${esc(nameOf(r.u))}</b>${r.u === uid ? "<small>Tap to remove</small>" : ""}</div><span class="rxe">${pic(r.e)}</span></div>`).join("")}</div>`);
       rs.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => paint(b.dataset.f)));
       rs.querySelectorAll("[data-own]").forEach((b) => (b.onclick = () => { closeSheet(); react(id, b.dataset.own); })); };
     paint("all");
@@ -94,7 +94,7 @@ export function mountChat(el, { db, classId, className, uid, username, role, can
   async function react(id, emoji) {
     const m = msgs.find((x) => x.id === id); if (!m) return; const same = (m.reactions || {})[uid] === emoji; sel = null;
     try { await updateDoc(doc(db, ...path, id), { ["reactions." + uid]: same ? deleteField() : emoji }); }
-    catch (x) { toast("Could not react: " + (x.code === "permission-denied" ? "update the Firestore rules first" : x.message), true); }
+    catch (x) { toast("Could not react. " + window.friendly(x), true); }
   }
 
   function setReply(id) {

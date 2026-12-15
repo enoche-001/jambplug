@@ -73,7 +73,7 @@ export async function openProfile(uid, hint = {}) {
   const have = new Set((p && p.badges) || []), earned = [...STREAK_TIERS.filter((t) => have.has(t[3])).map((t) => [t[3], t[2]]), ...Object.entries(ACH_BADGES).filter(([k]) => have.has(k)).map(([k, v]) => [k, v[1]])];
   const off = p && p.dmOff === true, mine = C.getMe(), same = !!(p && p.classId && p.classId === mine.classId);
   box.innerHTML = `<div class="row sp" style="margin-bottom:6px"><h3>Profile</h3><button class="btn ghost sm" id="mx">Close</button></div>
-    <div class="pv"><div class="pv-top">${avatar(photo, name, "pf-img")}<h2>${esc(name)}</h2>${un ? `<p>${esc(un)}</p>` : ""}
+    <div class="pv"><div class="pv-top">${avatar(photo, name, "pf-img", false, uid)}<h2>${esc(name)}</h2>${un ? `<p>${esc(un)}</p>` : ""}
       <div class="pf-chips">${p && p.className ? `<span>${ic("school")}${esc(p.className)}</span>` : ""}${p && p.course ? `<span>${ic("target")}${esc(p.course)}</span>` : ""}${p && p.wins ? `<span>${ic("trophy")}${p.wins} win${p.wins === 1 ? "" : "s"}</span>` : ""}</div>
       ${p && p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : ""}
     ${p ? `<div class="gstats"><div><b>${p.level || 1}</b><small>Level</small></div><div><b>${p.totalExams || 0}</b><small>Exams</small></div><div><b>${p.avg || 0}%</b><small>Average</small></div><div><b>${p.bestStreak || 0}</b><small>Best streak</small></div></div>`
@@ -125,7 +125,7 @@ export function renderInbox(el, { onOpen, onClass }) {
     const list = inbox.filter((d) => !blocked.has(otherOf(d)));
     const cls = onClass && C.getMe().classId ? `<button type="button" class="dmrow grp" id="dmCls"><span class="grp-av">${ic("users")}</span><div class="grow"><b>${esc(C.getMe().className || "Class chat")}</b><small>Class chat · everyone in your class</small></div>${C.chatUnread && C.chatUnread() ? `<i class="nb in">${C.chatUnread() > 9 ? "9+" : C.chatUnread()}</i>` : ""}<span class="kpill grp">${ic("users")}Class</span></button>` : "";
     el.innerHTML = cls + (list.length ? `<div class="mg-t dm-lbl">Private messages</div><div class="dmlist">${list.map((d) => { const o = otherOf(d), nm = (d.names && d.names[o]) || {}, u = unread(d);
-      return `<button type="button" class="dmrow${u ? " un" : ""}" data-o="${esc(o)}">${avatar(nm.photoURL, nm.name || nm.username, "av")}<div class="grow"><b>${esc(nm.name || nm.username || "Student")}</b><small>${d.lastFrom === C.user.uid ? "You: " : ""}${esc(d.lastText || "")}</small></div><div class="dmr"><em>${ago(d.lastAt)}</em>${u ? "<i></i>" : ""}</div></button>`; }).join("")}</div>`
+      return `<button type="button" class="dmrow${u ? " un" : ""}" data-o="${esc(o)}">${avatar(nm.photoURL, nm.name || nm.username, "av", false, o)}<div class="grow"><b>${esc(nm.name || nm.username || "Student")}</b><small>${d.lastFrom === C.user.uid ? "You: " : ""}${esc(d.lastText || "")}</small></div><div class="dmr"><em>${ago(d.lastAt)}</em>${u ? "<i></i>" : ""}</div></button>`; }).join("")}</div>`
       : `<div class="rempty">${ic("chat")}<b>No messages yet</b><small>Tap a student's name or picture on Ranks or Class chat, then Message.</small></div>`);
     if ($("dmCls")) $("dmCls").onclick = onClass;
     el.querySelectorAll(".dmrow[data-o]").forEach((b) => (b.onclick = () => { const d = list.find((x) => otherOf(x) === b.dataset.o), nm = (d.names && d.names[b.dataset.o]) || {}; onOpen({ uid: b.dataset.o, name: nm.name || nm.username || "Student", photoURL: nm.photoURL || "", username: nm.username || "" }); })); };

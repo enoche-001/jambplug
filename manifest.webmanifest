@@ -3,7 +3,7 @@
  "name": "PrepHub",
  "short_name": "PrepHub",
  "description": "JAMB practice exams.",
- "start_url": "./index.html",
+ "start_url": "./home.html",
  "scope": "./",
  "display": "standalone",
  "orientation": "portrait",

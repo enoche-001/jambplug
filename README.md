@@ -1,3 +1,42 @@
+# v22.12: no blank screens anywhere
+**Upload everything.** Cache `jp-v58`. No `firestore.rules` change.
+- **Home opens instantly, even from a cold start:** the last copy of each screen is kept on the phone and painted the moment the page opens (the splash is skipped when it is there), then the live app takes over. Cleared on sign-out.
+- **Exams and tutorials open instantly:** when the exam or tutorial is already saved on the phone, it is shown at once without waiting for the sign-in check; the check finishes in the background (a different account triggers a reload). Where nothing is saved yet, a skeleton shows instead of "Loading…".
+- **The installed app opens straight on Home** (`start_url`), with no hop through the sign-in page.
+
+# v22.11: back to Home with no reload flash
+**Upload everything.** Cache `jp-v57`. No `firestore.rules` change.
+- **Instant return:** when you leave Home, the screen you were on is saved (picture and exact scroll spot). Coming back from an exam or tutorial paints that copy at once, then the live app takes over underneath it and the copy disappears. No blank screen, no jump to the top. Skipped for chats (live) and when a pop-up was open.
+- **Fixed a broken line in `app.js`** (`thumb`): a comment had swallowed the end of the line, so the file did not parse.
+
+# v22.10: speed pass
+**Upload everything.** Cache `jp-v56`. No `firestore.rules` change.
+- **Splash:** no longer held for 1.2s in the installed app; it leaves the moment the app is ready (and fades in 0.15s).
+- **Screen changes:** the page cross-fade (`@view-transition`) is removed, so Home, Exam and Learn swap instantly. Tab and button press feedback is 0.08s.
+- **Service worker:** scripts, styles and pictures open straight from the phone with no network call. Only pages re-check the server, at most once a minute. Updates still arrive silently (`update.js`).
+- **Updates are lighter:** the 870 KB of emoji pictures and the icons are saved once and no longer re-downloaded on every update; on first install they are saved after the app, so they never slow the first open.
+- **Caching headers:** `vercel.json` lets browsers keep pictures for a week.
+
+# v22.9: faster everywhere
+**Upload everything.** Cache `jp-v55`. No `firestore.rules` change.
+- **Tabs come back instantly:** going back to Learn, Exams, Results, Announcements, Profile or Settings (tab bar or Back) shows what is already drawn, in the same scroll spot, and draws it again only if its data changed (`DV` / `RV` in `home.html`).
+- **Back from an exam or tutorial:** closing goes one step back (`toHome` in `exam.html`, `goBack` in `learn.js`), and Home lets the browser keep it alive (back-forward cache: network paused on `pagehide`, resumed and refreshed on `pageshow`), so it can return instantly. Where the browser will not keep it alive, Home reloads from the saved copy as before.
+- **Start-up:** the Google Fonts `@import` that blocked drawing the first screen is gone (fonts load in the background and swap in). Every page now fetches all its scripts in parallel (`modulepreload`) instead of one after another.
+- **Feel:** no 300ms tap delay (`touch-action`), and a soft hand-over between screens in browsers that support it (`@view-transition`).
+
+# v22.8: pictures always show, student folders, plain-language errors, error pages
+**Upload everything, including the `api` folder** (error wording changed there too). Cache `jp-v54`. No `firestore.rules` change.
+- **Pictures:** other students' pictures now show in Low-data mode too (Low-data only makes them smaller). A profile with no picture never blanks one already known.
+- **Cloudinary:** new pictures go to `prephub/students/<uid>/profile-...`, tagged `prephub, student, profile`, with the username in the context. If the preset `jamb_plug` forces its own folder, that one wins; the upload still works either way. Old pictures stay where they are.
+- **Errors:** one helper (`friendly()` in `app.js`, also `window.friendly`) turns technical errors into plain sentences in every toast, and the server (`api/*`) no longer sends words like OpenRouter, Gemini, Vercel or Gmail setup hints to the screen; the real reason is printed in the Vercel logs (`[ai]`, `[mail]`, ...).
+- **Pages:** `404.html` (not found), `offline.html` (no internet; shown when a page is not saved yet and the phone is offline) and `error.html` (`?c=401|403|500|503|net`, optional `&r=/home.html` for the Try again target). All saved for offline use by the service worker. The app also shows a small "You are offline / back online" notice.
+
+# v22.7: pictures everywhere, instant tabs, scroll kept
+**Upload everything.** Cache `jp-v53`. No database or `firestore.rules` change.
+- **Profile pictures:** every picture of another student (Ranks, competition boards, Hall of fame, class chat, private chats, profile sheet) is now checked against that student's public profile, which always holds the newest picture, and fixed on screen as soon as it arrives (one batched read per 30 students, saved on the phone for 6 hours). Before, Ranks used a copy saved when the exam was written, which could be old or empty. Other students' pictures are hidden only if the student turned Low-data on in Settings, no longer when it switched on by itself on a slow network. Pictures load smaller and faster (Cloudinary resize, with the original as backup).
+- **Faster tabs:** no fade between tabs. Ranks and the Home rank show the last list at once and update behind it. Hall of fame no longer flashes a skeleton when it was already open.
+- **Scroll kept:** every tab remembers where you were. Back, switching tabs, and closing an exam or tutorial return to the same spot (and the same Exams / Learn search and filters). Tapping the tab you are already on scrolls it to the top.
+
 # v22.6: loading screen once, instant saved copies, one Chats entry
 **Upload everything.** Cache `jp-v52`. No database or `firestore.rules` change.
 - **Loading screen** shows only when the app is first opened (`sessionStorage` flag `jp_sp`, class `nosp` in `portal.css`). Closing an exam, result or tutorial goes straight back to the list.

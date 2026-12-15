@@ -404,7 +404,7 @@ function wireFile() {
       for (let i = 0; i < batches.length; i++) {
         if (batches.length > 1) L.msg("Part " + (i + 1) + " of " + batches.length);
         try { const j = await callAI({ mode: "import", subject: cur.grouped ? tgt : cur.subject, subjects: cur.grouped ? subjNames(cur) : [], diagrams: $("fdg").checked, files: batches[i].map((f) => ({ mime: f.mime, data: f.b64 })) }); all.push(...j.questions); }
-        catch (e) { errs.push((batches.length > 1 ? "Part " + (i + 1) + ": " : "") + e.message); }
+        catch (e) { errs.push((batches.length > 1 ? "Part " + (i + 1) + ": " : "") + window.friendly(e)); }
         L.pct(Math.round(((i + 1) / batches.length) * 80));
       }
       if (!all.length) throw new Error(errs[0] || "No questions found. Try a clearer picture.");

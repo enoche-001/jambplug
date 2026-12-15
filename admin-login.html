@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0f5fe"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="theme.js"></script>
 <script>window.__APP="admin";try{if(localStorage.getItem("jp_admin_in")==="1")location.replace("admin.html")}catch(e){}</script>
-<title>Admin sign in</title><link rel="stylesheet" href="portal.css"></head><body>
+<title>Admin sign in</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Math&family=Noto+Sans+Symbols+2&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Math&family=Noto+Sans+Symbols+2&display=swap"></noscript><link rel="stylesheet" href="portal.css"></head><body>
 <div class="auth" id="lw" style="visibility:hidden">
 <aside class="auth-side"><div class="brand"><span class="m" data-logo></span>PrepHub</div>
   <div><h2>Admin</h2><ul><li><span data-i="school"></span>Classes and students</li><li><span data-i="exam"></span>Exams and questions</li><li><span data-i="chart"></span>Results and exports</li></ul></div><small></small></aside>
@@ -35,6 +35,6 @@ $("go").onclick = async () => {
     const c = await signInWithEmailAndPassword(auth, email, pw);
     if (await isAdmin(c.user)) { try { localStorage.setItem("jp_admin_in", "1"); } catch (e) {} location.replace("admin.html"); }
     else { await signOut(auth); toast("This account is not an admin", true); $("go").disabled = false; }
-  } catch (e) { toast(e.code === "auth/invalid-credential" ? "Wrong email or password" : e.message, true); $("go").disabled = false; }
+  } catch (e) { toast(e.code === "auth/invalid-credential" ? "Wrong email or password" : e, true); $("go").disabled = false; }
 };
 </script></body></html>

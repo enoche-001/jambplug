@@ -1,7 +1,7 @@
 import "./select.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, getDocs, getDoc, doc, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, getDocs, getDoc, doc, query, where, documentId } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { firebaseConfig, APP_NAME, API_URL } from "./firebase-config.js";
 import { rich, dirAttr, isMathSubject } from "./richtext.js";
 import { streakLive } from "./engage.js";
@@ -25,8 +25,24 @@ export const TRACKS = {
 };
 
 /* ---- one alert style for the whole app: toast, confirmBox, alertBox ---- */
+/* Turns any technical error (Firebase, the server, the AI helper, the browser) into a short sentence a student understands.
+   Plain sentences that are already friendly pass through unchanged. The real error still goes to the console for you. */
+export function friendly(x) {
+  const raw = String((x && x.message) || x || ""), m = String((x && x.code) || "") + " " + raw;
+  if (/permission|PERMISSION_DENIED|insufficient/i.test(m)) return "You don't have access to this right now. Sign out, sign in again and retry. If it keeps happening, tell your teacher or contact support.";
+  if (/unauthenticated|requires-recent-login|token-expired|user-token|user-disabled/i.test(m)) return "Your session has ended. Please sign in again.";
+  if (/network|failed to fetch|load failed|offline|unavailable|timed? ?out|deadline|ECONN|reach the server|ERR_|aborted/i.test(m)) return "We can't connect right now. Check your internet and try again.";
+  if (/quota|exhausted|too-many|rate.?limit|429/i.test(m)) return "Too many requests at the moment. Please wait a minute and try again.";
+  if (/gemini|openrouter|\bllm\b|\bAI (error|service|is not|did not|returned|gave)|The AI /i.test(m)) return "The AI helper isn't available right now. Please try again in a moment.";
+  if (/firebase|firestore|vercel|cloudinary|\bgoogleapis|api[_ -]?key|\benv\b|deploy|failed-precondition|invalid-argument|internal|undefined|TypeError|ReferenceError|SyntaxError|is not a function|cannot read|unexpected token|\bJSON\b|\(auth\/|FirebaseError|\.rules|requires an index|status \d{3}/i.test(m)) return "Something went wrong on our side. Please try again in a moment.";
+  return raw || "Something went wrong. Please try again.";
+}
+window.friendly = friendly;
+addEventListener("offline", () => toast("You are offline. Some things may not load until you are back online.", "info"));
+addEventListener("online", () => toast("You are back online", "info"));
 export function toast(msg, kind) {
   const k = kind === true ? "error" : kind === false || kind == null ? "success" : kind;
+  if (k === "error") msg = friendly(msg);
   let host = document.getElementById("toasts");
   if (!host) { host = document.createElement("div"); host.id = "toasts"; host.setAttribute("aria-live", "polite"); document.body.appendChild(host); }
   while (host.children.length >= 3) host.firstChild.remove();
@@ -65,7 +81,7 @@ export async function callApi(path, user, body) {
     const r = await fetch(API_URL + path, { method: "POST", keepalive: true, headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
     const j = await r.json().catch(() => ({}));
     return { ...j, ok: r.ok && j.ok !== false, status: r.status };
-  } catch (e) { return { ok: false, status: 0, message: "Could not reach the server (" + API_URL.replace(/^https?:\/\//, "") + "). Check your connection, or that API_URL in firebase-config.js is your real Vercel address." }; }
+  } catch (e) { return { ok: false, status: 0, message: "We could not reach the server. Check your internet and try again." }; }
 }
 // Calls an endpoint that needs no login (used before the account exists).
 export async function postPublic(path, body) {
@@ -171,8 +187,7 @@ export function consumeDrop() { const d = dropped; dropped = false; return d; }
 window.addEventListener("popstate", (e) => { if (layers.length) { layers.pop()(); e.stopImmediatePropagation(); } });
 export function openModal() { const m = document.getElementById("modal"), b = document.getElementById("mbox"); m.classList.remove("hide"); pushLayer(() => m.classList.add("hide"));
   const x = document.getElementById("mx"); if (x) x.onclick = () => closeLayer(); m.onclick = (e) => { if (e.target === m) closeLayer(); }; hydrate(b); }
-export function hideSplash() { const s = document.getElementById("splash"); if (!s) return; const app = document.documentElement.classList.contains("app"), wait = app ? Math.max(0, 1200 - performance.now()) : 0;
-  setTimeout(() => { s.classList.add("off"); setTimeout(() => s.remove(), 450); }, wait); }
+export function hideSplash() { if (window.__ghostOff) window.__ghostOff(); const s = document.getElementById("splash"); if (!s) return; s.classList.add("off"); setTimeout(() => s.remove(), 160); }
 export const ICON = Object.fromEntries(Object.entries(P).map(([k, v]) => [k, svg(v)]));
 export const ic = (n, cls) => (ICON[n] || "").replace('class="i"', 'class="i' + (cls ? " " + cls : "") + '"');
 export const LOGO = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="var(--btn)"/><path d="M24 12l14 7-14 7-14-7z" fill="#fff"/><path d="M17 24v6c0 2 3.500 4 7 4s7-2 7-4v-6" fill="none" stroke="#fff" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 19v9" stroke="#fff" stroke-width="2.400" stroke-linecap="round"/></svg>';
@@ -233,11 +248,42 @@ export const fmtDate = (ts) => (ts && ts.toDate ? ts.toDate().toLocaleDateString
 // Profile pictures: Google photo links need no-referrer to load, a failed load is retried once, and your own picture is
 // shown even in low-data mode (only other people's pictures are hidden there).
 window.__avErr = (el) => {
+  const o = el.dataset.o;
+  if (o && el.getAttribute("src") !== o) { el.src = o; return; }   // the small version is not available: try the original picture
   if (!el.dataset.t) { el.dataset.t = "1"; setTimeout(() => { try { el.src = el.getAttribute("src"); } catch (e) {} }, 1200); return; }
-  const s = document.createElement("span"); s.className = el.className; s.textContent = el.dataset.i || "?"; el.replaceWith(s);
+  const s = document.createElement("span"); s.className = el.className; s.textContent = el.dataset.i || "?"; if (el.dataset.pu) s.dataset.pu = el.dataset.pu; el.replaceWith(s);
 };
-export const avatar = (url, name, cls = "av", own = false) => { const ini = esc(initials(name)), low = document.documentElement.classList.contains("low") && !own;
-  return url && !low ? `<img class="${cls}" src="${esc(url)}" alt="" data-i="${ini}" referrerpolicy="no-referrer" decoding="async"${own ? "" : ' loading="lazy"'} onerror="window.__avErr(this)">` : `<span class="${cls}">${ini}</span>`; };
+/* Other students' pictures. The public profile (profiles/{uid}) always has the newest picture, but ranks, chat and the like carry a copy made when the
+   row was written, which can be old or empty. So every picture of another student is checked against the profile (one batched read per 30 students,
+   kept on the phone for 6 hours) and fixed on screen as soon as the real one arrives. Pictures are shown at the size they are needed (smaller, faster). */
+const PHK = "jp_ph", PH_TTL = 6 * 36e5, PH = new Map(), PH_MISS = new Set(); let phQ = new Set(), phT = 0, phS = 0;
+try { const o = JSON.parse(localStorage.getItem(PHK) || "{}"); Object.keys(o).forEach((k) => PH.set(k, { u: o[k][0], t: o[k][1] })); } catch (e) {}
+const thumb = (u, cls) => { u = String(u || ""); if (u.indexOf("res.cloudinary.com") < 0 || u.indexOf("/image/upload/") < 0 || /\/upload\/[a-z]{1,3}_/.test(u)) return u;
+  const w = /\bxl\b|pf-img|pf-i\b/.test(cls || "") ? 320 : document.documentElement.classList.contains("low") ? 96 : 160;   // Low-data mode: pictures still show, just smaller
+  return u.replace("/image/upload/", "/image/upload/w_" + w + ",h_" + w + ",c_fill,g_face,f_auto,q_auto/"); };
+const imgHTML = (url, ini, cls, pu) => `<img class="${cls}" src="${esc(thumb(url, cls))}" data-o="${esc(url)}" alt="" data-i="${ini}"${pu ? ` data-pu="${esc(pu)}"` : ""} referrerpolicy="no-referrer" decoding="async" onerror="window.__avErr(this)">`;
+function phPaint(uid) {
+  const x = PH.get(uid); if (!x || !x.u) return;   // a profile with no picture never blanks one we already have
+  document.querySelectorAll('[data-pu="' + String(uid).replace(/["\\]/g, "") + '"]').forEach((el) => {
+    const now = el.tagName === "IMG" ? el.dataset.o || "" : ""; if ((x.u || "") === now) return;
+    if (el.tagName === "IMG") { delete el.dataset.t; el.dataset.o = x.u; el.src = thumb(x.u, el.className); return; }
+    const t = document.createElement("template"); t.innerHTML = imgHTML(x.u, esc(el.textContent), el.className, uid); el.replaceWith(t.content.firstChild);
+  });
+}
+function phQueue(uid) { if (!uid || PH_MISS.has(uid) || phQ.has(uid)) return; const x = PH.get(uid); if (x && Date.now() - x.t < PH_TTL) return; phQ.add(uid); clearTimeout(phT); phT = setTimeout(phRun, 60); }
+async function phRun() {
+  const ids = [...phQ]; phQ = new Set();
+  for (let i = 0; i < ids.length; i += 30) { const part = ids.slice(i, i + 30);
+    try { const s = await getDocs(query(collection(db, "profiles"), where(documentId(), "in", part))), got = new Set();
+      s.docs.forEach((d) => { got.add(d.id); PH.set(d.id, { u: d.data().photoURL || "", t: Date.now() }); phPaint(d.id); });
+      part.forEach((id) => { if (!got.has(id)) PH_MISS.add(id); });
+    } catch (e) {} }
+  clearTimeout(phS); phS = setTimeout(() => { try { const o = {}; [...PH.entries()].slice(-400).forEach(([k, v]) => (o[k] = [v.u, v.t])); localStorage.setItem(PHK, JSON.stringify(o)); } catch (e) {} }, 300);
+}
+export const avatar = (url, name, cls = "av", own = false, uid = "") => {
+  const ini = esc(initials(name)), other = !!uid && !own;
+  if (other) { const x = PH.get(uid); if (x && x.u) url = x.u; phQueue(uid); }
+  return url ? imgHTML(url, ini, cls, other ? uid : "") : `<span class="${cls}"${other ? ` data-pu="${esc(uid)}"` : ""}>${ini}</span>`; };
 
 export function buildNav(el, items, onPick) {
   el.innerHTML = items.map((i) => i.label ? `<div class="nav-label">${i.label}</div>` : `<div class="nav-item" data-k="${i.k}">${ICON[i.icon]}<span>${i.t}</span></div>`).join("");
@@ -264,7 +310,7 @@ export async function getBoard(scope, f) {
 }
 export function boardHTML(list, myUid, max = 20) {
   if (!list.length) return '<p class="empty">No scores yet.</p>';
-    return list.slice(0, max).map((e, i) => `<div class="lb ${e.uid === myUid ? "me" : ""}" data-uid="${esc(e.uid)}" data-name="${esc(e.name || "")}" data-photo="${esc(e.photoURL || "")}"><div class="rk">${rankSVG(e._r != null ? e._r : i)}</div>${avatar(e.photoURL, e.name)}
+    return list.slice(0, max).map((e, i) => `<div class="lb ${e.uid === myUid ? "me" : ""}" data-uid="${esc(e.uid)}" data-name="${esc(e.name || "")}" data-photo="${esc(e.photoURL || "")}"><div class="rk">${rankSVG(e._r != null ? e._r : i)}</div>${avatar(e.photoURL, e.name, "av", false, e.uid)}
     <div class="grow"><b>${esc(e.name || "Student")}${e.uid === myUid ? " (you)" : ""}</b><br><small style="color:var(--muted)">${esc(e.className || (TRACKS[e.track] ? TRACKS[e.track].label : ""))} · ${e.exams} exam${e.exams === 1 ? "" : "s"}</small></div><div class="pt">${e.points}</div></div>`).join("");
 }
 

@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0f5fe"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="theme.js"></script>
 <script>window.signingIn=function(){var e=document.getElementById("signing");if(e)e.classList.add("on")};try{if(localStorage.getItem("jp_in")==="1")location.replace("home.html")}catch(e){}</script>
-<title>Sign in</title><link rel="stylesheet" href="portal.css"></head><body>
+<title>Sign in</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Math&family=Noto+Sans+Symbols+2&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Math&family=Noto+Sans+Symbols+2&display=swap"></noscript><link rel="modulepreload" href="app.js"><link rel="modulepreload" href="select.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js"><link rel="modulepreload" href="firebase-config.js"><link rel="modulepreload" href="richtext.js"><link rel="modulepreload" href="engage.js"><link rel="modulepreload" href="emoji.js"><link rel="stylesheet" href="portal.css"></head><body>
 <div id="signing" role="status" aria-live="polite"><div class="sp-stage"><i class="sp-ring"></i><i class="sp-dot"></i><i class="sp-dot"></i><i class="sp-dot"></i><div class="sp-core"><svg viewBox="0 0 48 48"><path d="M24 12l14 7-14 7-14-7z" fill="#fff"/><path d="M17 24v6c0 2 3.5 4 7 4s7-2 7-4v-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 19v9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></div></div><div><div class="sg-t">Signing you in…</div><div class="sg-s">Just a moment, setting up your PrepHub</div></div></div>
 <div class="auth" id="lw" style="visibility:hidden">
 <aside class="auth-side"><div class="brand"><span class="m" data-logo></span>PrepHub</div>
@@ -55,11 +55,11 @@ $("tIn").onclick=()=>setMode("in"); $("tUp").onclick=()=>setMode("up");
 if (new URLSearchParams(location.search).get("mode") === "signup") setMode("up");
 const keep = () => setPersistence(auth, $("rem").checked ? browserLocalPersistence : browserSessionPersistence).catch(() => {});
 
-const nice = (e) => ({ "auth/invalid-credential":"Wrong email or password","auth/email-already-in-use":"That email already has an account","auth/weak-password":"Password must be at least 6 characters","auth/invalid-email":"That email doesn't look right","auth/popup-closed-by-user":"Google sign-in was closed","auth/unauthorized-domain":"Add this site in Firebase > Authentication > Authorized domains" }[e.code] || e.message);
+const nice = (e) => ({ "auth/invalid-credential":"Wrong email or password","auth/email-already-in-use":"That email already has an account","auth/weak-password":"Password must be at least 6 characters","auth/invalid-email":"That email doesn't look right","auth/popup-closed-by-user":"Google sign-in was closed","auth/unauthorized-domain":"Sign-in is not available on this address. Please use the official PrepHub link.","auth/network-request-failed":"We can't connect. Check your internet and try again.","auth/too-many-requests":"Too many attempts. Please wait a few minutes and try again.","auth/user-not-found":"Wrong email or password","auth/wrong-password":"Wrong email or password" }[e.code] || window.friendly(e));
 
 $("frm").onsubmit = async (ev) => {
   ev.preventDefault(); if ($("go").disabled) return;
-  if (!configured) return toast("Finish firebase-config.js first", true);
+  if (!configured) return toast("Sign-in is not available right now. Please try again later.", true);
   const email=$("email").value.trim(), pw=$("pw").value, name=$("name").value.trim(); let bad = false;
   if (mode==="up" && !name) { fieldErr("name", "Enter your full name"); bad = true; }
   if (!email) { fieldErr("email", "Enter your email"); bad = true; } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { fieldErr("email", "That email doesn't look right"); bad = true; }
@@ -108,7 +108,7 @@ $("vfrm").onsubmit = async (ev) => {
   }
 };
 $("google").onclick = async () => {
-  if (!configured) return toast("Finish firebase-config.js first", true);
+  if (!configured) return toast("Sign-in is not available right now. Please try again later.", true);
   await keep();
   busy = true;
   try { await signInWithPopup(auth, new GoogleAuthProvider()); signingIn(); location.replace("home.html"); }

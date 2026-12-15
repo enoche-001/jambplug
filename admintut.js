@@ -16,7 +16,7 @@ const reachLabel = (t) => (t.track === "all" ? "All classes" : reachKeys(t).map(
 const byName = (a, b) => String(a.subject).localeCompare(String(b.subject)) || String(a.title).localeCompare(String(b.title));
 const statusTag = (t) => `<span class="tag ${t.published ? "ok" : "gray"}">${t.published ? "Published" : "Draft"}</span>`;
 const empty = (t) => `<p class="empty">${t}</p>`;
-const safe = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { console.warn(e); toast(e && e.code === "permission-denied" ? "Not allowed. Publish the new firestore.rules first." : (e && e.message) || "Something went wrong", true); } };
+const safe = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { console.warn(e); toast(e || "Something went wrong", true); } };
 const copyText = async (t) => { try { await navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (_) {} ta.remove(); } toast("Copied"); };
 const chunks = (arr, n = 400) => { const o = []; for (let i = 0; i < arr.length; i += n) o.push(arr.slice(i, i + n)); return o; };
 
@@ -55,7 +55,7 @@ const allSubjects = () => { const m = new Map(); [...pool(), ...tuts.map((t) => 
 async function callAI(payload) {
   const r = await fetch(API_URL + "/api/ai-generate", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (await auth.currentUser.getIdToken()) }, body: JSON.stringify(payload) });
   let j; try { j = await r.json(); } catch (e) { throw new Error(r.status === 413 ? "Files are too big. Send fewer pages at a time." : "The server did not answer. Check the deployment and OPENROUTER_API_KEY."); }
-  if (!j.ok && payload.mode && /^Subject is required/i.test(j.message || "")) throw new Error("The server on Vercel is still the old version. Upload the new api folder, wait for Vercel to redeploy, then try again.");
+  if (!j.ok && payload.mode && /^Subject is required/i.test(j.message || "")) throw new Error("This feature is not ready yet. Please try again in a few minutes.");
   if (!j.ok) throw new Error(j.message || "AI failed"); return j;
 }
 async function createDrafts(rows) {
@@ -113,7 +113,7 @@ function mountIdeas(box) {
       for (let i = 0; i < subs.length; i += 8) {
         const part = subs.slice(i, i + 8);
         try { const j = await callAI({ mode: "topics", count, level: "SS1 to SS3 and UTME candidates", subjects: part.map((x) => ({ name: x, have: tuts.filter((t) => subjKey(t.subject) === subjKey(x)).map((t) => t.title), syllabus: (sylOf(x) || {}).topics || [] })) }); got.push(...j.subjects); }
-        catch (e) { errs.push(e.message); }
+        catch (e) { errs.push(window.friendly(e)); }
         L.pct(Math.round(((i + part.length) / subs.length) * 85));
       }
       if (!got.length) throw new Error(errs[0] || "The AI gave nothing. Try again.");
@@ -190,7 +190,7 @@ function mountSyllabus(box) {
       L.step(0); L.step(1, "This can take up to a minute");
       const jobs = makeBatches(pfiles).map((b) => ({ files: b.map((f) => ({ mime: f.mime, data: f.b64 })) })); if (text) jobs.push({ text });
       for (let i = 0; i < jobs.length; i++) { if (jobs.length > 1) L.msg("Part " + (i + 1) + " of " + jobs.length);
-        try { add((await callAI({ mode: "syllabus", subject, ...jobs[i] })).subjects); } catch (e) { errs.push((jobs.length > 1 ? "Part " + (i + 1) + ": " : "") + e.message); }
+        try { add((await callAI({ mode: "syllabus", subject, ...jobs[i] })).subjects); } catch (e) { errs.push((jobs.length > 1 ? "Part " + (i + 1) + ": " : "") + window.friendly(e)); }
         L.pct(Math.round(((i + 1) / jobs.length) * 85)); }
       if (!by.size) throw new Error(errs[0] || "No topics found. Try a clearer picture or paste the text.");
       L.step(2); L.done();
