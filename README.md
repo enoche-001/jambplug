@@ -1,3 +1,10 @@
+# v22.13: landing page
+**Upload everything new or changed:** `index.html` (now the landing page), `login.html` (the old `index.html`, unchanged), `landing-bg.webp`, `privacy.html`, `terms.html`, `sw.js`, `learn.js`, `exam.html`, `verify.html`, `home.html`. Cache `jp-v60`. No `firestore.rules` change.
+- **Landing page:** `index.html` is now the public front page (what PrepHub does, Tutorials, how it works, contact, hamburger menu on phones). Sign up opens `login.html?mode=signup`; Login opens `login.html`. Signed-in visitors still go straight to Home (add `?stay` to the address to view the landing page while signed in).
+- **Login page moved to `login.html`.** Every place that sent signed-out people to `index.html` (`learn.js`, `exam.html`, `verify.html`, `home.html`) now sends them to `login.html`.
+- **Privacy and Terms:** now mention Tutorials (lesson notes, flashcards) and the AI progress overview; effective date 15 December 2026.
+- **Footers:** "© PrepHub · © Hilltop Visuals" with the year updating by itself, and "Built by Hilltop Visuals" linking to hilltopvisuals.name.ng.
+
 # v22.12: no blank screens anywhere
 **Upload everything.** Cache `jp-v58`. No `firestore.rules` change.
 - **Home opens instantly, even from a cold start:** the last copy of each screen is kept on the phone and painted the moment the page opens (the splash is skipped when it is there), then the live app takes over. Cleared on sign-out.

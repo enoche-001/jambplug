@@ -135,7 +135,7 @@ function showIntro() {
 const optP = (async () => { try { const uid = localStorage.getItem("jp_uid"); if (!uid || localStorage.getItem("jp_in") !== "1" || !id || CH || SAVED || MOCK) return false;
   if (!(await tryFast({ uid }))) return false; user = { uid }; showIntro(); return true; } catch (e) { return false; } })();
 onAuthStateChanged(auth, async (u) => {
-  if (!u) { try { if (CH) localStorage.setItem("jp_next", "exam.html?ch=" + CH); } catch (e) {} return (location.href = "index.html"); }
+  if (!u) { try { if (CH) localStorage.setItem("jp_next", "exam.html?ch=" + CH); } catch (e) {} return (location.href = "login.html"); }
   try { localStorage.setItem("jp_uid", u.uid); } catch (e) {}
   if (await optP) { if (user && user.uid !== u.uid) return location.reload(); user = u; return; }
   user = u; if (!id) return stop("No exam selected.");

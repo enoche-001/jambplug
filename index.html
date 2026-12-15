@@ -1,122 +1,277 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0f5fe"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="theme.js"></script>
-<script>window.signingIn=function(){var e=document.getElementById("signing");if(e)e.classList.add("on")};try{if(localStorage.getItem("jp_in")==="1")location.replace("home.html")}catch(e){}</script>
-<title>Sign in</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Math&family=Noto+Sans+Symbols+2&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Math&family=Noto+Sans+Symbols+2&display=swap"></noscript><link rel="modulepreload" href="app.js"><link rel="modulepreload" href="select.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js"><link rel="modulepreload" href="firebase-config.js"><link rel="modulepreload" href="richtext.js"><link rel="modulepreload" href="engage.js"><link rel="modulepreload" href="emoji.js"><link rel="stylesheet" href="portal.css"></head><body>
-<div id="signing" role="status" aria-live="polite"><div class="sp-stage"><i class="sp-ring"></i><i class="sp-dot"></i><i class="sp-dot"></i><i class="sp-dot"></i><div class="sp-core"><svg viewBox="0 0 48 48"><path d="M24 12l14 7-14 7-14-7z" fill="#fff"/><path d="M17 24v6c0 2 3.5 4 7 4s7-2 7-4v-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 19v9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></div></div><div><div class="sg-t">Signing you in…</div><div class="sg-s">Just a moment, setting up your PrepHub</div></div></div>
-<div class="auth" id="lw" style="visibility:hidden">
-<aside class="auth-side"><div class="brand"><span class="m" data-logo></span>PrepHub</div>
-  <div><h2>Practise. Compete. Grow.</h2><ul><li><span data-i="target"></span>Timed practice exams</li><li><span data-i="flame"></span>Daily streaks and badges</li><li><span data-i="trophy"></span>Class leaderboard</li></ul></div><small></small></aside>
-<main class="auth-main"><div class="auth-deco"><span class="d1"></span><span class="d2"></span><span class="d3"></span><span class="d4"></span></div><button class="tbtn auth-theme" data-theme-toggle></button>
-<div class="auth-card">
-  <div class="auth-logo" data-logo></div>
-  <h1 id="ttl">Welcome Back</h1><div class="sub" id="sub">Sign in</div>
-  <div id="cfgwarn" class="warn hide"><span data-i="info"></span><span>Add your Firebase details in <b>firebase-config.js</b>.</span></div>
-  <div id="mainv">
-  <div class="seg2"><button id="tIn" class="on">Sign in</button><button id="tUp">Create account</button></div>
-  <div class="socials top"><button class="social wide" id="google" type="button" aria-label="Continue with Google" data-google></button></div>
-  <div class="or" style="margin:16px 0">or use email</div>
-  <form id="frm" novalidate>
-  <div class="field hide" id="f_name"><span data-i="user"></span><input id="name" type="text" placeholder="Full name" autocomplete="name" aria-label="Full name"></div><div class="ferr" id="e_name" role="alert"></div>
-  <div class="field" id="f_email"><span data-i="mail"></span><input id="email" type="email" placeholder="Email" autocomplete="email" inputmode="email" aria-label="Email"></div><div class="ferr" id="e_email" role="alert"></div>
-  <div class="field" id="f_pw"><span data-i="lock"></span><input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password"><button type="button" class="eye" data-eye="pw" aria-label="Show or hide password"></button></div><div class="ferr" id="e_pw" role="alert"></div>
-  <div class="hint hide" id="pwhint">At least 6 characters</div>
-  <div class="auth-row" id="inrow"><label class="chk"><input type="checkbox" id="rem" checked><i data-i="check"></i>Remember me</label><a href="#" id="forgot">Forgot password?</a></div>
-  <button id="go" class="btn-login" type="submit"><span id="gol" class="inlsp">Login</span><span class="go" data-i="arrow"></span></button></form>
-  <p class="legal-note" id="legal">By continuing, you agree to our <a href="terms.html">Terms and Conditions</a> and confirm you have read our <a href="privacy.html">Privacy Policy</a>.</p>
-  </div>
-  <div id="vv" class="hide">
-    <p class="sub" id="vsub" style="margin:0 0 14px"></p>
-    <form id="vfrm" novalidate>
-      <div class="field" id="f_code"><span data-i="lock"></span><input id="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code" aria-label="6-digit code"></div><div class="ferr" id="e_code" role="alert"></div>
-      <button id="vgo" class="btn-login" type="submit"><span id="vgol" class="inlsp">Verify and create account</span><span class="go" data-i="arrow"></span></button>
-    </form>
-    <div class="auth-row" style="margin-top:14px;justify-content:space-between"><a href="#" id="resend">Resend code</a><a href="#" id="vback">Change email</a></div>
-  </div>
-</div></main></div>
-<script type="module">
-import { auth, configured, APP_NAME, toast, GOOGLE, SPINNER, postPublic } from "./app.js";
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, updateProfile, onAuthStateChanged, sendPasswordResetEmail, setPersistence, browserLocalPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-const $ = (i) => document.getElementById(i);
-let mode = "in", busy = false, pend = null, token = "", cool = 0, timer;
-document.title = APP_NAME; $("google").innerHTML = GOOGLE + "<span>Continue with Google</span>";
-if (!configured) $("cfgwarn").classList.remove("hide");
-const errs = {};
-function fieldErr(k, msg) { const e = $("e_" + k), f = $("f_" + k); e.textContent = msg || ""; e.classList.toggle("on", !!msg); f.classList.toggle("bad", !!msg); }
-["name", "email", "pw"].forEach((k) => $(k).addEventListener("input", () => fieldErr(k, "")));
-function setMode(m){ mode=m; $("tIn").classList.toggle("on",m==="in"); $("tUp").classList.toggle("on",m==="up");
-  $("tIn").setAttribute("aria-pressed", m==="in"); $("tUp").setAttribute("aria-pressed", m==="up");
-  $("f_name").classList.toggle("hide",m==="in"); $("gol").textContent = m==="in"?"Login":"Create account";
-  $("ttl").textContent = m==="in"?"Welcome Back":"Join "+APP_NAME; $("sub").textContent = m==="in"?"Sign in":"Create your account";
-  $("pw").autocomplete = m==="in"?"current-password":"new-password";
-  $("legal").innerHTML = (m==="in"?"By continuing, you agree to our ":"By signing up, you agree to our ")+'<a href="terms.html">Terms and Conditions</a> and confirm you have read our <a href="privacy.html">Privacy Policy</a>.';
-  $("inrow").classList.toggle("hide", m==="up"); $("pwhint").classList.toggle("hide", m==="in");
-  fieldErr("name"); fieldErr("pw"); $("pw").value = ""; }
-$("tIn").onclick=()=>setMode("in"); $("tUp").onclick=()=>setMode("up");
-if (new URLSearchParams(location.search).get("mode") === "signup") setMode("up");
-const keep = () => setPersistence(auth, $("rem").checked ? browserLocalPersistence : browserSessionPersistence).catch(() => {});
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f0f5fe">
+<meta name="color-scheme" content="light">
+<title>PrepHub | JAMB practice exams, tutorials and rankings</title>
+<meta name="description" content="PrepHub helps students prepare for JAMB/UTME with timed practice exams, step-by-step tutorials, flashcards, daily streaks and class leaderboards. Works on slow networks.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>try{if(localStorage.getItem("jp_in")==="1"&&!/[?&]stay/.test(location.search))location.replace("home.html")}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap"></noscript>
+<style>
+:root{color-scheme:light;--bg:#f0f5fe;--surface:#fff;--s2:#f5f8fe;--border:#e1e9f7;--bd2:#cddaf1;--text:#0f1b33;--muted:#58698a;--faint:#8b9ab4;--primary:#2f6bed;--btn-h:#2459d4;--pl:#eaf1ff;--pm:#c6d8fb;--ok:#12805c;--ok-bg:#e8f7f1;--shadow:0 8px 28px rgba(40,80,170,.09);--shadow-s:0 2px 8px rgba(40,80,170,.07);--r:18px;--nav:64px}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:calc(var(--nav) + 12px);-webkit-text-size-adjust:100%}
+body{font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;line-height:1.5;overflow-x:hidden}
+a{color:var(--primary)}img,svg{display:block;max-width:100%}
+.wrap{width:100%;max-width:1120px;margin:0 auto;padding:0 20px}
+.ic{width:1.2em;height:1.2em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
 
-const nice = (e) => ({ "auth/invalid-credential":"Wrong email or password","auth/email-already-in-use":"That email already has an account","auth/weak-password":"Password must be at least 6 characters","auth/invalid-email":"That email doesn't look right","auth/popup-closed-by-user":"Google sign-in was closed","auth/unauthorized-domain":"Sign-in is not available on this address. Please use the official PrepHub link.","auth/network-request-failed":"We can't connect. Check your internet and try again.","auth/too-many-requests":"Too many attempts. Please wait a few minutes and try again.","auth/user-not-found":"Wrong email or password","auth/wrong-password":"Wrong email or password" }[e.code] || window.friendly(e));
+/* buttons: one standard everywhere */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 24px;border-radius:99px;font:700 .95rem 'DM Sans',sans-serif;text-decoration:none;cursor:pointer;border:1.5px solid transparent;white-space:nowrap;-webkit-tap-highlight-color:transparent;transition:background .15s,border-color .15s,color .15s}
+.btn-fill{background:var(--primary);color:#fff;box-shadow:0 8px 20px rgba(47,107,237,.26)}.btn-fill:hover{background:var(--btn-h)}
+.btn-line{background:var(--surface);color:var(--primary);border-color:var(--pm)}.btn-line:hover{border-color:var(--primary);background:var(--pl)}
+.btn.sm{height:40px;padding:0 18px;font-size:.86rem}
+.btn:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 
-$("frm").onsubmit = async (ev) => {
-  ev.preventDefault(); if ($("go").disabled) return;
-  if (!configured) return toast("Sign-in is not available right now. Please try again later.", true);
-  const email=$("email").value.trim(), pw=$("pw").value, name=$("name").value.trim(); let bad = false;
-  if (mode==="up" && !name) { fieldErr("name", "Enter your full name"); bad = true; }
-  if (!email) { fieldErr("email", "Enter your email"); bad = true; } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { fieldErr("email", "That email doesn't look right"); bad = true; }
-  if (!pw) { fieldErr("pw", "Enter your password"); bad = true; } else if (mode==="up" && pw.length < 6) { fieldErr("pw", "Password must be at least 6 characters"); bad = true; }
-  if (bad) return;
-  const label = $("gol").textContent; $("go").disabled = true; $("gol").innerHTML = SPINNER + "Please wait..."; await keep();
-  try {
-    if (mode==="up") {
-      // The account is NOT created yet: first we email a code to this address. The login is created only after the code is confirmed.
-      pend = { name, email, pw };
-      const r = await sendCode();
-      if (!r.ok) { toast(r.message || "Could not send the code", true); $("go").disabled = false; $("gol").textContent = label; return; }
-      showVerify(); $("go").disabled = false; $("gol").textContent = label;
-    } else { await signInWithEmailAndPassword(auth, email, pw); }
-  } catch (e) { busy = false; toast(nice(e), true); $("go").disabled = false; $("gol").textContent = label; }
-};
-/* ---- email sign-up: verify the code first, create the login after ---- */
-const verr = (m) => { $("e_code").textContent = m || ""; $("e_code").classList.toggle("on", !!m); $("f_code").classList.toggle("bad", !!m); };
-$("code").addEventListener("input", () => { $("code").value = $("code").value.replace(/\D/g, "").slice(0, 6); verr(""); });
-function tick() { clearInterval(timer); const r = $("resend");
-  const draw = () => { const left = Math.ceil((cool - Date.now()) / 1000); if (left > 0) { r.textContent = "Resend code in " + left + "s"; r.style.pointerEvents = "none"; r.style.opacity = ".6"; } else { r.textContent = "Resend code"; r.style.pointerEvents = ""; r.style.opacity = ""; clearInterval(timer); } };
-  draw(); timer = setInterval(draw, 1000); }
-async function sendCode() { const r = await postPublic("/api/send-code", { email: pend.email, name: pend.name }); if (r.ok) { token = r.token; cool = Date.now() + 30000; } return r; }
-function showVerify() {
-  $("mainv").classList.add("hide"); $("vv").classList.remove("hide"); $("ttl").textContent = "Verify your email"; $("sub").textContent = "One quick step"; $("code").value = ""; verr("");
-  $("vsub").textContent = "We sent a 6-digit code to " + pend.email + ". It expires in 10 minutes. Your account is created after you enter it."; tick(); $("code").focus();
+/* nav */
+.nav{position:fixed;top:0;left:0;right:0;z-index:50;padding-top:env(safe-area-inset-top);background:rgba(240,245,254,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(205,218,241,.7)}
+.nav-in{height:var(--nav);display:flex;align-items:center;gap:20px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.08rem;color:var(--text);text-decoration:none;letter-spacing:-.01em}
+.brand svg{width:36px;height:36px}
+.links{display:flex;gap:4px;margin-left:12px}
+.links a{padding:8px 13px;border-radius:99px;color:var(--muted);font-weight:600;font-size:.9rem;text-decoration:none}.links a:hover{background:var(--pl);color:var(--primary)}
+.nav-cta{margin-left:auto;display:flex;gap:10px;align-items:center}
+.burger{display:none;margin-left:auto;width:44px;height:44px;border-radius:14px;border:1px solid var(--border);background:var(--surface);box-shadow:var(--shadow-s);cursor:pointer;align-items:center;justify-content:center;flex-direction:column;gap:5px;-webkit-tap-highlight-color:transparent}
+.burger span{width:20px;height:2px;border-radius:2px;background:var(--text);transition:transform .2s,opacity .2s}
+.burger[aria-expanded=true] span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+.burger[aria-expanded=true] span:nth-child(2){opacity:0}
+.burger[aria-expanded=true] span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+.panel{display:none;position:fixed;left:0;right:0;top:calc(var(--nav) + env(safe-area-inset-top));bottom:0;z-index:49;background:rgba(15,27,51,.35);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.panel.open{display:block}
+.panel-card{margin:10px 14px;padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:20px;box-shadow:var(--shadow);max-height:calc(100% - 20px);overflow:auto}
+.panel-card>a.pl{display:block;padding:14px 14px;border-radius:12px;color:var(--text);font-weight:600;text-decoration:none}.panel-card>a.pl:hover{background:var(--pl);color:var(--primary)}
+.panel-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 2px 6px;border-top:1px solid var(--border);margin-top:6px}
+.panel-sub{display:flex;gap:16px;justify-content:center;padding:10px 0 4px;font-size:.82rem}.panel-sub a{color:var(--muted);font-weight:600;text-decoration:none}
+
+/* hero */
+.hero{position:relative;padding:calc(var(--nav) + 64px) 0 90px;background:#e6efff url(landing-bg.webp) center/cover no-repeat;overflow:hidden;isolation:isolate}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(to bottom,rgba(240,245,254,0),var(--bg));z-index:-1}
+.hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:44px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:99px;background:rgba(255,255,255,.7);border:1px solid rgba(198,216,251,.9);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-weight:600;font-size:.82rem;color:var(--primary)}
+.hero h1{font-size:clamp(2.1rem,5.2vw,3.5rem);line-height:1.08;letter-spacing:-.03em;font-weight:800;margin:18px 0 16px;max-width:15em}
+.hero p.lead{font-size:1.08rem;color:#3f5175;max-width:34em}
+.hero-cta{display:flex;gap:12px;flex-wrap:wrap;margin:28px 0 14px}
+.hero-cta .btn{height:54px;padding:0 30px;font-size:1rem}
+.hero small{display:block;color:var(--muted);font-size:.84rem}
+.glass{background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.85);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);box-shadow:0 18px 50px rgba(40,80,170,.16);border-radius:24px}
+.demo{padding:20px;max-width:400px;margin-left:auto;width:100%}
+.demo-top{display:flex;justify-content:space-between;align-items:center;font-size:.8rem;font-weight:700;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;background:var(--surface);border:1px solid var(--border);color:var(--text)}
+.bar{height:6px;border-radius:9px;background:rgba(47,107,237,.15);margin:14px 0 18px;overflow:hidden}.bar i{display:block;height:100%;width:40%;background:var(--primary);border-radius:9px}
+.demo h3{font-size:1.02rem;line-height:1.35;margin-bottom:14px}
+.opt{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.85);border:1px solid var(--border);margin-bottom:9px;font-size:.92rem;font-weight:500}
+.opt b{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--s2);border:1px solid var(--border);font-size:.78rem;color:var(--muted)}
+.opt.on{border-color:var(--primary);background:var(--pl)}.opt.on b{background:var(--primary);border-color:var(--primary);color:#fff}
+.demo-note{font-size:.74rem;color:var(--faint);text-align:center;margin-top:8px}
+
+/* sections */
+section.s{padding:72px 0}
+.head{max-width:640px;margin:0 auto 38px;text-align:center}
+.head h2{font-size:clamp(1.55rem,3.6vw,2.2rem);letter-spacing:-.02em;line-height:1.15;font-weight:800;margin-bottom:10px}
+.head p{color:var(--muted);font-size:1rem}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:22px;box-shadow:var(--shadow-s)}
+.card .ico{width:44px;height:44px;border-radius:13px;background:var(--pl);color:var(--primary);display:grid;place-items:center;margin-bottom:14px}.card .ico svg{width:22px;height:22px}
+.card h3{font-size:1.02rem;margin-bottom:6px}.card p{color:var(--muted);font-size:.92rem}
+
+/* tutorials band */
+.tut{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center;padding:34px;border-radius:26px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow)}
+.tut h2{font-size:clamp(1.45rem,3.2vw,2rem);letter-spacing:-.02em;line-height:1.15;margin-bottom:12px}
+.tut p{color:var(--muted);margin-bottom:16px}
+.ticks{list-style:none;display:grid;gap:10px}.ticks li{display:flex;gap:10px;align-items:flex-start;font-weight:500;font-size:.94rem}
+.ticks svg{width:20px;height:20px;color:var(--ok);margin-top:2px}
+.fc{position:relative;height:250px}
+.fc .c{position:absolute;inset:0;margin:auto;width:min(100%,330px);height:200px;border-radius:20px;padding:22px;display:flex;flex-direction:column;justify-content:center}
+.fc .c1{background:var(--pl);border:1px solid var(--pm);transform:rotate(-6deg) translate(-18px,12px)}
+.fc .c2{background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow)}
+.fc .c2 small{color:var(--faint);font-weight:600;font-size:.78rem}.fc .c2 h4{font-size:1.1rem;margin:6px 0 10px;line-height:1.3}.fc .c2 span{color:var(--muted);font-size:.88rem}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;counter-reset:st}
+.step{padding:22px;border-radius:var(--r);background:var(--s2);border:1px solid var(--border);position:relative}
+.step::before{counter-increment:st;content:counter(st);width:34px;height:34px;border-radius:50%;background:var(--primary);color:#fff;display:grid;place-items:center;font-weight:800;margin-bottom:12px}
+.step h3{font-size:1rem;margin-bottom:5px}.step p{color:var(--muted);font-size:.92rem}
+
+/* closing cta */
+.cta{text-align:center;padding:44px 22px;border-radius:28px;color:#fff;background:linear-gradient(135deg,#1c46b8,#3a78f0);position:relative;overflow:hidden}
+.cta::after{content:"";position:absolute;right:-70px;top:-70px;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.1)}
+.cta h2{font-size:clamp(1.5rem,3.4vw,2.1rem);letter-spacing:-.02em;margin-bottom:8px;position:relative}.cta p{color:rgba(255,255,255,.85);margin-bottom:22px;position:relative}
+.cta .row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;position:relative}
+.cta .btn-fill{background:#fff;color:#1c46b8;box-shadow:none}.cta .btn-fill:hover{background:var(--pl)}
+.cta .btn-line{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}.cta .btn-line:hover{background:rgba(255,255,255,.14);border-color:#fff}
+.contact{text-align:center;margin-top:34px;color:var(--muted);font-size:.94rem}.contact a{font-weight:700}
+
+/* footer */
+footer{padding:26px 0 calc(34px + env(safe-area-inset-bottom));text-align:center;border-top:1px solid var(--border);margin-top:64px;background:var(--s2)}
+.f-links{display:flex;gap:6px 18px;justify-content:center;flex-wrap:wrap;margin-bottom:14px}.f-links a{color:var(--muted);font-weight:600;font-size:.88rem;text-decoration:none}.f-links a:hover{color:var(--primary)}
+.copy{font-size:.82rem;color:var(--faint)}
+.built{font-size:.74rem;color:var(--faint);margin-top:6px}.built a{color:var(--muted);font-weight:700}
+
+@media(max-width:860px){
+  .links,.nav-cta{display:none}.burger{display:flex}
+  .hero{padding:calc(var(--nav) + 40px) 0 70px}
+  .hero-grid{grid-template-columns:1fr;gap:34px}.demo{margin:0 auto}
+  .grid3,.steps{grid-template-columns:1fr 1fr}
+  .tut{grid-template-columns:1fr;padding:24px}.fc{height:230px}
 }
-$("vback").onclick = (e) => { e.preventDefault(); pend = null; token = ""; clearInterval(timer); $("vv").classList.add("hide"); $("mainv").classList.remove("hide"); setMode("up"); };
-$("resend").onclick = async (e) => { e.preventDefault(); const r = await sendCode(); if (r.ok) { toast("New code sent"); tick(); } else toast(r.message || "Could not send the code", true); };
-$("vfrm").onsubmit = async (ev) => {
-  ev.preventDefault(); if ($("vgo").disabled || !pend) return;
-  const code = $("code").value; if (code.length !== 6) return verr("Enter the 6-digit code from your email");
-  $("vgo").disabled = true; $("vgol").innerHTML = SPINNER + "Checking...";
-  const r = await postPublic("/api/verify-code", { email: pend.email, code, token });
-  if (!r.ok) { verr(r.message || "Could not check the code."); $("vgo").disabled = false; $("vgol").textContent = "Verify and create account"; return; }
-  try {
-    busy = true; await keep();
-    const c = await createUserWithEmailAndPassword(auth, pend.email, pend.pw);
-    await updateProfile(c.user, { displayName: pend.name });
-    try { localStorage.setItem("jp_in", "1"); } catch (e) {}
-    signingIn(); location.replace("home.html");   // nothing is written to the database until username + class are done
-  } catch (e) {
-    busy = false; $("vgo").disabled = false; $("vgol").textContent = "Verify and create account";
-    if (e.code === "auth/email-already-in-use") { toast(nice(e), true); pend = null; $("vv").classList.add("hide"); $("mainv").classList.remove("hide"); setMode("in"); }
-    else verr(nice(e));
-  }
-};
-$("google").onclick = async () => {
-  if (!configured) return toast("Sign-in is not available right now. Please try again later.", true);
-  await keep();
-  busy = true;
-  try { await signInWithPopup(auth, new GoogleAuthProvider()); signingIn(); location.replace("home.html"); }
-  catch (e) { busy = false; toast(nice(e), true); }
-};
-$("forgot").onclick = async (e) => { e.preventDefault(); const em=$("email").value.trim();
-  if(!em) return toast("Type your email first", true);
-  try{ await sendPasswordResetEmail(auth, em); toast("Reset link sent"); }catch(x){ toast(nice(x), true); } };
-onAuthStateChanged(auth, (u) => { if (u && busy) return; if (u) { try { localStorage.setItem("jp_in", "1"); } catch (e) {} signingIn(); location.replace("home.html"); } else { try { localStorage.removeItem("jp_in"); } catch (e) {} $("lw").style.visibility = "visible"; } });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-</script></body></html>
+@media(max-width:560px){
+  .wrap{padding:0 16px}
+  .hero-cta .btn{flex:1 1 100%}
+  .grid3,.steps{grid-template-columns:1fr}
+  section.s{padding:52px 0}
+  .brand span.t{font-size:1rem}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="index.html?stay" aria-label="PrepHub home">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#2f6bed"/><path d="M24 12l14 7-14 7-14-7z" fill="#fff"/><path d="M17 24v6c0 2 3.5 4 7 4s7-2 7-4v-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 19v9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <span class="t">PrepHub</span>
+    </a>
+    <nav class="links" aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#tutorials">Tutorials</a>
+      <a href="#how">How it works</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <div class="nav-cta">
+      <a class="btn btn-line sm" href="login.html">Login</a>
+      <a class="btn btn-fill sm" href="login.html?mode=signup">Sign up</a>
+    </div>
+    <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false" aria-controls="panel"><span></span><span></span><span></span></button>
+  </div>
+</header>
+
+<div class="panel" id="panel" aria-hidden="true">
+  <div class="panel-card">
+    <a class="pl" href="#features">Features</a>
+    <a class="pl" href="#tutorials">Tutorials</a>
+    <a class="pl" href="#how">How it works</a>
+    <a class="pl" href="#contact">Contact</a>
+    <div class="panel-btns">
+      <a class="btn btn-line" href="login.html">Login</a>
+      <a class="btn btn-fill" href="login.html?mode=signup">Sign up</a>
+    </div>
+    <div class="panel-sub"><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms and Conditions</a></div>
+  </div>
+</div>
+
+<main>
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="pill"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>JAMB / UTME practice platform</span>
+      <h1>Practise for JAMB the way the real exam feels.</h1>
+      <p class="lead">PrepHub gives you timed practice exams, step-by-step tutorials with flashcards, and a daily streak to keep you going, so you always know where you stand before exam day.</p>
+      <div class="hero-cta">
+        <a class="btn btn-fill" href="login.html?mode=signup">Sign up</a>
+        <a class="btn btn-line" href="login.html">Login</a>
+      </div>
+      <small>Sign up with your email or continue with Google.</small>
+    </div>
+    <div class="glass demo" aria-hidden="true">
+      <div class="demo-top"><span class="chip"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>24:36</span><span>Question 5 of 20</span></div>
+      <div class="bar"><i></i></div>
+      <h3>Which of these numbers is a prime number?</h3>
+      <div class="opt"><b>A</b>21</div>
+      <div class="opt on"><b>B</b>29</div>
+      <div class="opt"><b>C</b>33</div>
+      <div class="opt"><b>D</b>39</div>
+      <div class="demo-note">Sample screen for illustration</div>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="features">
+  <div class="wrap">
+    <div class="head"><h2>What PrepHub does</h2><p>One place to practise, learn and track your progress for JAMB and other school exams.</p></div>
+    <div class="grid3">
+      <article class="card"><div class="ico"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></div><h3>Timed practice exams</h3><p>Answer questions against the clock, see your score straight away and review every answer afterwards.</p></article>
+      <article class="card"><div class="ico"><svg class="ic" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 8h6M9 12h4"/></svg></div><h3>Tutorials and flashcards</h3><p>Read clear lesson notes topic by topic, then test yourself with flashcards to make it stick.</p></article>
+      <article class="card"><div class="ico"><svg class="ic" viewBox="0 0 24 24"><path d="M3 20h18M6 20V10M12 20V4M18 20v-7"/></svg></div><h3>Results and progress</h3><p>Your scores are saved so you can see which subjects are strong and which need more work.</p></article>
+      <article class="card"><div class="ico"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/></svg></div><h3>Daily streaks and badges</h3><p>Practise a little every day, build your streak and earn badges as you improve.</p></article>
+      <article class="card"><div class="ico"><svg class="ic" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg></div><h3>Leaderboards and challenges</h3><p>Compare with your classmates, join challenges and competitions, and chat with your class.</p></article>
+      <article class="card"><div class="ico"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12.5l4 4L19 7"/></svg></div><h3>AI progress overview</h3><p>Tap one button and get a short, plain summary of your progress and what to focus on next.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="tutorials" style="padding-top:8px">
+  <div class="wrap">
+    <div class="tut">
+      <div>
+        <h2>Learn first, then practise</h2>
+        <p>Tutorials sit right next to the exams, so when a question is hard you can go and learn the topic, then come back and try again.</p>
+        <ul class="ticks">
+          <li><svg class="ic" viewBox="0 0 24 24"><path d="M5 12.5l4 4L19 7"/></svg>Lesson notes written topic by topic</li>
+          <li><svg class="ic" viewBox="0 0 24 24"><path d="M5 12.5l4 4L19 7"/></svg>Flashcards for quick revision</li>
+          <li><svg class="ic" viewBox="0 0 24 24"><path d="M5 12.5l4 4L19 7"/></svg>Saved on your phone, so they open fast even on a slow network</li>
+        </ul>
+      </div>
+      <div class="fc" aria-hidden="true">
+        <div class="c c1"></div>
+        <div class="c c2"><small>Flashcard</small><h4>What is the SI unit of force?</h4><span>Tap to reveal the answer</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="how" style="padding-top:24px">
+  <div class="wrap">
+    <div class="head"><h2>How it works</h2><p>Three simple steps and you are practising.</p></div>
+    <div class="steps">
+      <div class="step"><h3>Create your account</h3><p>Sign up with your email (we send a quick code to confirm it) or continue with Google.</p></div>
+      <div class="step"><h3>Pick an exam or a tutorial</h3><p>Choose a practice exam to test yourself, or open a tutorial to learn a topic first.</p></div>
+      <div class="step"><h3>Track and improve</h3><p>Check your results, keep your streak going and climb the class leaderboard.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="contact" style="padding-top:24px">
+  <div class="wrap">
+    <div class="cta">
+      <h2>Ready to start practising?</h2>
+      <p>Create your PrepHub account in a minute, or log in to carry on where you stopped.</p>
+      <div class="row">
+        <a class="btn btn-fill" href="login.html?mode=signup">Sign up</a>
+        <a class="btn btn-line" href="login.html">Login</a>
+      </div>
+    </div>
+    <p class="contact">Questions? Email us at <a href="mailto:support@prephub.com.ng">support@prephub.com.ng</a></p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="f-links"><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms and Conditions</a><a href="login.html">Login</a><a href="login.html?mode=signup">Sign up</a></div>
+    <div class="copy">© <span class="yr">2026</span> PrepHub · © <span class="yr">2026</span> Hilltop Visuals</div>
+    <div class="built">Built by <a href="https://hilltopvisuals.name.ng" target="_blank" rel="noopener">Hilltop Visuals</a></div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var y=new Date().getFullYear();document.querySelectorAll(".yr").forEach(function(e){e.textContent=y});
+  var b=document.getElementById("burger"),p=document.getElementById("panel");
+  function set(o){p.classList.toggle("open",o);b.setAttribute("aria-expanded",o);b.setAttribute("aria-label",o?"Close menu":"Open menu");p.setAttribute("aria-hidden",!o);document.body.style.overflow=o?"hidden":""}
+  b.addEventListener("click",function(){set(!p.classList.contains("open"))});
+  p.addEventListener("click",function(e){if(e.target===p||e.target.closest("a"))set(false)});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape")set(false)});
+  window.addEventListener("resize",function(){if(innerWidth>860)set(false)});
+})();
+</script>
+</body>
+</html>

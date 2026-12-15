@@ -55,7 +55,7 @@ const optP = (async () => { try { const uid = lsGet("jp_uid"); if (!uid || lsGet
   prog = loadLocalProg() || { known: [], read: false }; known = prog.known.filter((k) => cards.some((c) => c.id === k));
   start(); freshen(uid, sv); return true; } catch (e) { return false; } })();
 onAuthStateChanged(auth, async (u) => {
-  if (!u) { lsSet("jp_next", "learn.html?id=" + id); return (location.href = "index.html"); }
+  if (!u) { lsSet("jp_next", "learn.html?id=" + id); return (location.href = "login.html"); }
   lsSet("jp_uid", u.uid);
   if (await optP) { if (user && user.uid !== u.uid) return location.reload(); user = u; return; }
   user = u; if (!id) return stop("No tutorial selected.");

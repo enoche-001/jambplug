@@ -78,7 +78,7 @@ const TITLES = { dash: ["Home"], learn: ["Learn"], exams: ["Exams"], ch: ["Chall
 // (never in the database), so abandoned sign-ups leave nothing behind.
 let isNew = false;
 onAuthStateChanged(auth, async (u) => {
-  if (!u) { try { localStorage.removeItem("jp_in"); localStorage.removeItem("jp_uid"); Object.keys(localStorage).filter((k) => k.indexOf("jp_g_") === 0).forEach((k) => localStorage.removeItem(k)); } catch (e) {} return location.replace("index.html"); }
+  if (!u) { try { localStorage.removeItem("jp_in"); localStorage.removeItem("jp_uid"); Object.keys(localStorage).filter((k) => k.indexOf("jp_g_") === 0).forEach((k) => localStorage.removeItem(k)); } catch (e) {} return location.replace("login.html"); }
   try { localStorage.setItem("jp_in", "1"); localStorage.setItem("jp_uid", u.uid); } catch (e) {}
   user = u; let s;
   { const cm = cLoad("me"); if (cm && cm.username && cm.classId) { me = { ...cm, welcomePending: false }; isNew = false; next(); refreshMe(); return; } }   // saved profile: open at once, check it quietly after

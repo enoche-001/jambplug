@@ -35,7 +35,7 @@ async function send(manual) {
   else { $("sub").textContent = "We could not send the code to " + user.email + "."; if (r.status === 429) { toast(r.message, true); } else { err(r.message || "Could not send the code. Tap Resend code."); cool = Date.now() + 5000; tick(); } }
 }
 $("resend").onclick = (e) => { e.preventDefault(); send(true); };
-$("out").onclick = async (e) => { e.preventDefault(); try { localStorage.removeItem("jp_in"); } catch (x) {} await signOut(auth); location.replace("index.html"); };
+$("out").onclick = async (e) => { e.preventDefault(); try { localStorage.removeItem("jp_in"); } catch (x) {} await signOut(auth); location.replace("login.html"); };
 $("frm").onsubmit = async (ev) => {
   ev.preventDefault(); if ($("go").disabled) return;
   const code = $("code").value; if (code.length !== 6) return err("Enter the 6-digit code from your email");
@@ -50,7 +50,7 @@ $("frm").onsubmit = async (ev) => {
   $("go").disabled = false; $("gol").textContent = "Verify";
 };
 onAuthStateChanged(auth, async (u) => {
-  if (!u) { try { localStorage.removeItem("jp_in"); } catch (e) {} return location.replace("index.html"); }
+  if (!u) { try { localStorage.removeItem("jp_in"); } catch (e) {} return location.replace("login.html"); }
   user = u;
   if (!u.providerData.some((p) => p.providerId === "password")) return location.replace("home.html");   // Google accounts need no code
   try { if (localStorage.getItem("jp_vok_" + u.uid) === "1") return location.replace("home.html"); } catch (e) {}
