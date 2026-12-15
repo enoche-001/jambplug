@@ -1,7 +1,7 @@
 # v22.14: modern landing page + SEO (JAMB, WAEC, NECO)
 **Upload:** `index.html`, the new `assets/` folder, `sitemap.html`, `sitemap.xml`, `robots.txt`, `login.html`, `privacy.html`, `terms.html`, `home.html`, `exam.html`, `verify.html`, `sw.js`. Cache `jp-v61`. No `firestore.rules` change.
 - **Landing page redesigned** in the app's blue (no colour change): hero with student picture and floating cards, exam band (JAMB / UTME, WAEC, NECO, Post-UTME), subject search, picture collage, exam cards, tutorials, how it works, FAQ, closing call to action.
-- **Pictures:** illustrated SVGs in `assets/` (hero-student, student-1..4, exam-jamb/waec/neco, tutorials). To use real photos, save them in `assets/` and change the `src` in `index.html`.
+- **Pictures:** real photos of Nigerian students, laptops and a classroom from Unsplash (free under the Unsplash License), linked from `index.html`. To use your own photos, save them in `assets/` and change the `src`. The three exam cards use the drawn screens in `assets/`.
 - **SEO:** new title, description, keywords, canonical, Open Graph and Twitter tags; JSON-LD (Organization, WebSite, WebApplication, FAQPage). Every heading and FAQ names JAMB, WAEC and NECO.
 - **Sitemap:** `sitemap.html` (for people), `sitemap.xml` and `robots.txt` (for Google). Submit `https://prephub.com.ng/sitemap.xml` in Google Search Console.
 - `home.html`, `exam.html`, `verify.html` are marked `noindex` (private app pages). `login.html`, `privacy.html`, `terms.html` got titles and canonical links.
