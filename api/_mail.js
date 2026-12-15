@@ -1,5 +1,5 @@
 // Shared helpers for the email endpoints: who is calling (Firebase ID token), and the Gmail sender.
-// Vercel env vars: GMAIL_USER, GMAIL_APP_PASSWORD, FIREBASE_API_KEY. Optional: CODE_SECRET, APP_NAME, PORTAL_URL.
+// Vercel env vars: GMAIL_USER, GMAIL_APP_PASSWORD, FIREBASE_API_KEY. Optional: CODE_SECRET, PORTAL_URL.
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // Returns { uid, email, name, verified } for the signed-in user, or null when the token is missing/invalid.
@@ -22,15 +22,15 @@ function transport() {
   return nodemailer.createTransport({ service: 'gmail', auth: { user: String(process.env.GMAIL_USER || '').trim(), pass } });
 }
 
-const appName = () => process.env.APP_NAME || 'PrepHub';
+// The brand in every email is fixed to PrepHub (the APP_NAME env var on Vercel is deliberately ignored,
+// so an old value there can never show another name in welcome / result / code emails).
+const appName = () => 'PrepHub';
 const siteUrl = () => String(process.env.PORTAL_URL || '').replace(/\/$/, '');
 
 // Turns a nodemailer/Gmail failure into something you can act on.
 function mailHint(e) {
-  const m = String((e && e.message) || e);
-  if (/Invalid login|535|Username and Password not accepted/i.test(m)) return 'Gmail refused the login. GMAIL_USER must be the full Gmail address and GMAIL_APP_PASSWORD must be a 16-letter Google App Password (2-Step Verification must be on), not your normal password.';
-  if (/Missing credentials|No auth|EAUTH/i.test(m)) return 'GMAIL_USER or GMAIL_APP_PASSWORD is missing in Vercel. Add them, then redeploy.';
-  return m;
+  console.error('[mail]', String((e && e.message) || e));   // the real reason stays in the server logs
+  return 'We could not send the email right now. Please try again in a few minutes.';
 }
 
 module.exports = { esc, whoIs, transport, appName, siteUrl, mailHint };

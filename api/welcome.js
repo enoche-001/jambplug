@@ -1,7 +1,7 @@
 // POST /api/welcome   Header: Authorization: Bearer <Firebase ID token of the new user>
 // Emails a welcome message to the email of that signed-in user only.
 // GET shows setup status. GET /api/welcome?check=1 also tests the Gmail login (no email is sent).
-// Vercel env vars: GMAIL_USER, GMAIL_APP_PASSWORD, FIREBASE_API_KEY, optional APP_NAME, PORTAL_URL.
+// Vercel env vars: GMAIL_USER, GMAIL_APP_PASSWORD, FIREBASE_API_KEY, optional PORTAL_URL.
 const cors = require('./_cors');
 const { esc, whoIs, transport, appName, siteUrl, mailHint } = require('./_mail');
 module.exports = async (req, res) => {
@@ -17,7 +17,7 @@ module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ ok: false, message: 'Method not allowed' });
   try {
     const u = await whoIs(req);
-    if (!u) return res.status(401).json({ ok: false, message: 'Invalid or missing token (is FIREBASE_API_KEY set in Vercel?)' });
+    if (!u) return res.status(401).json({ ok: false, message: 'Please sign in again.' });
     const app = appName(), site = siteUrl(), name = u.name || 'there';
     await transport().sendMail({
       from: `"${app}" <${process.env.GMAIL_USER}>`, to: u.email, subject: `Welcome to ${app}`,
