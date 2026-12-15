@@ -1,5 +1,5 @@
 {
-  "functions": { "api/ai-generate.js": { "maxDuration": 60 } },
+  "functions": { "api/ai-generate.js": { "maxDuration": 60 }, "api/ai-overview.js": { "maxDuration": 30 } },
   "headers": [
     { "source": "/(.*)\\.(svg|png|webmanifest)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800, stale-while-revalidate=2592000" }] }
   ]
