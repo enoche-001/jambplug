@@ -4,6 +4,7 @@
 // Vercel env vars: GMAIL_USER, GMAIL_APP_PASSWORD, FIREBASE_API_KEY, optional PORTAL_URL.
 const cors = require('./_cors');
 const { esc, whoIs, transport, appName, siteUrl, mailHint } = require('./_mail');
+const { layout, para } = require('./_template');
 module.exports = async (req, res) => {
   cors(req, res);
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -21,11 +22,13 @@ module.exports = async (req, res) => {
     const app = appName(), site = siteUrl(), name = u.name || 'there';
     await transport().sendMail({
       from: `"${app}" <${process.env.GMAIL_USER}>`, to: u.email, subject: `Welcome to ${app}`,
-      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#1a3a6b">
-        <h2>Welcome to ${esc(app)}, ${esc(name)} 🎉</h2>
-        <p>Your account is ready. Sign in, choose your class and start practising.</p>
-        ${site ? `<p><a href="${esc(site)}" style="background:#1a3a6b;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block">Open ${esc(app)}</a></p>` : ''}
-        <p style="color:#6b7fa3;font-size:13px">If you didn't create this account, you can ignore this email.</p></div>`
+      html: layout({
+        preheader: 'Your account is ready. Sign in and start practising.',
+        title: `Welcome to ${esc(app)}, ${esc(name)} 🎉`,
+        html: para('Your account is ready. Sign in, choose your class and start practising JAMB and WAEC questions.') + para('Take quick tests, track your progress and climb the leaderboard. Every attempt makes you better.'),
+        cta: { label: `Open ${app}`, url: site || 'https://prephub.com.ng' },
+        note: "If you didn't create this account, you can ignore this email."
+      })
     });
     return res.status(200).json({ ok: true });
   } catch (e) {

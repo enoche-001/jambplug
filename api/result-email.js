@@ -3,6 +3,7 @@
 // Emails the result to the verified email of that signed-in student only.
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cors = require('./_cors');
+const { layout, para, rows, scoreBadge } = require('./_template');
 module.exports = async (req, res) => {
   cors(req, res);
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -25,16 +26,15 @@ module.exports = async (req, res) => {
     const tx = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD } });
     await tx.sendMail({
       from: `"${app}" <${process.env.GMAIL_USER}>`, to: u.email, subject: `Your result: ${title} (${pct}%)`,
-      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#1a3a6b">
-        <h2>Hi ${esc(u.displayName || 'there')}, here is your result</h2>
-        <p><b>${esc(title)}</b>${b.subject ? ' — ' + esc(b.subject) : ''}</p>
-        <table style="border-collapse:collapse;font-size:15px">
-          <tr><td style="padding:6px 16px 6px 0">Score</td><td><b>${num(b.score)} / ${num(b.total)}</b></td></tr>
-          <tr><td style="padding:6px 16px 6px 0">Percentage</td><td><b>${pct}%</b></td></tr>
-          <tr><td style="padding:6px 16px 6px 0">Grade</td><td><b>${esc(String(b.grade || '').slice(0, 4))}</b> ${esc(String(b.remark || '').slice(0, 30))}</td></tr>
-          <tr><td style="padding:6px 16px 6px 0">Time</td><td>${Math.floor(secs / 60)}m ${secs % 60}s</td></tr></table>
-        ${site ? `<p><a href="${esc(site)}/home.html" style="background:#1a3a6b;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block">Practise again</a></p>` : ''}
-        <p style="color:#6b7fa3;font-size:13px">Keep practising, every attempt makes you better.</p></div>`
+      html: layout({
+        preheader: `${title}: ${num(b.score)}/${num(b.total)} (${pct}%)`,
+        title: `Hi ${esc(u.displayName || 'there')}, here is your result`,
+        html: para(`<b>${esc(title)}</b>${b.subject ? ' &mdash; ' + esc(b.subject) : ''}`) + scoreBadge(pct) + rows([
+          ['Score', `${num(b.score)} / ${num(b.total)}`], ['Percentage', `${pct}%`],
+          ['Grade', `${esc(String(b.grade || '').slice(0, 4))} ${esc(String(b.remark || '').slice(0, 30))}`], ['Time', `${Math.floor(secs / 60)}m ${secs % 60}s`]]),
+        cta: { label: 'Practise again', url: (site || 'https://prephub.com.ng') + '/home.html' },
+        note: 'Keep practising, every attempt makes you better.'
+      })
     });
     return res.status(200).json({ ok: true });
   } catch (e) { console.error('[result-email]', e && e.message); return res.status(500).json({ ok: false, message: 'Something went wrong. Please try again.' }); }

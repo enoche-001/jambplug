@@ -4,6 +4,7 @@
 const crypto = require('crypto');
 const cors = require('./_cors');
 const { esc, transport, appName, mailHint } = require('./_mail');
+const { layout, para, codeBox } = require('./_template');
 const TTL = 10 * 60 * 1000;
 const secret = () => process.env.CODE_SECRET || ('jp|' + (process.env.GMAIL_APP_PASSWORD || '') + '|' + (process.env.FIREBASE_API_KEY || ''));
 const sign = (email, exp, code) => crypto.createHmac('sha256', secret()).update(email + '|' + exp + '|' + code).digest('hex');
@@ -24,12 +25,12 @@ module.exports = async (req, res) => {
     const code = String(crypto.randomInt(100000, 1000000)), exp = now + TTL, app = appName();
     await transport().sendMail({
       from: `"${app}" <${process.env.GMAIL_USER}>`, to: email, subject: `${code} is your ${app} verification code`,
-      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#1a3a6b">
-        <h2>Verify your email</h2>
-        <p>Hi ${esc(name || 'there')}, enter this code in ${esc(app)} to finish creating your account:</p>
-        <p style="font-size:34px;font-weight:700;letter-spacing:8px;background:#eef3fc;border-radius:10px;padding:14px 18px;display:inline-block;margin:6px 0">${code}</p>
-        <p>It expires in 10 minutes.</p>
-        <p style="color:#6b7fa3;font-size:13px">If you didn't ask for this, you can ignore this email.</p></div>`
+      html: layout({
+        preheader: `${code} is your ${app} verification code`,
+        title: 'Verify your email',
+        html: para(`Hi ${esc(name || 'there')}, enter this code in ${esc(app)} to finish creating your account:`) + codeBox(code) + para('This code expires in 10 minutes.'),
+        note: "If you didn't ask for this, you can ignore this email. Never share this code with anyone."
+      })
     });
     return res.status(200).json({ ok: true, token: exp + '.' + sign(email, exp, code) });
   } catch (e) {
