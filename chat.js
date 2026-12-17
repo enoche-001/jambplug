@@ -1,5 +1,6 @@
 import { collection, query, orderBy, limit, onSnapshot, getDocs, addDoc, deleteDoc, updateDoc, deleteField, doc, serverTimestamp, Timestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { esc, ic, avatar, toast, confirmBox } from "./app.js";
+import { OFFICIAL_UID, TICK, officialAvatar } from "./official.js";
 import { emojify, emojiOnly, emojiSVG, QUICK, mountPicker } from "./emoji.js";
 const WEEK = 7 * 86400000, GAP = 5 * 60000;
 const hue = (s) => { let h = 0; for (const c of String(s || "")) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
@@ -11,12 +12,13 @@ const grouped = (m) => { const r = m.reactions || {}, by = new Map(); Object.key
 
 // Class chat, WhatsApp style: profile pictures, grouped bubbles, swipe (or tap, then Reply) to answer a message, tap a message to react.
 // Messages vanish after 7 days (hidden here at once, deleted for good by the Firestore TTL policy on "expireAt").
-export function mountChat(el, { db, classId, className, uid, username, role, canMod, photoURL, full, onBack, base, seed, onSent, delMsg, onHead, moderate, kind, peer }) {
-  const dm = kind === "dm";
+export function mountChat(el, { db, classId, className, uid, username, role, canMod, photoURL, full, onBack, base, seed, onSent, delMsg, onHead, moderate, kind, peer, keep }) {
+  const dm = kind === "dm", off = dm && !!peer && peer.uid === OFFICIAL_UID, KEEP = keep || WEEK;   // the official PrepHub account: blue tick, messages kept longer
+  const nameTick = (n, u) => esc(n) + (u === OFFICIAL_UID ? TICK : "");
   const path = base || ["classes", classId, "messages"];   // class chat by default; direct messages pass their own path
-  const sub = dm ? "Private chat · clears after 7 days" : "Class chat · clears after 7 days";
-  const lead = dm ? `<span class="chh-av">${avatar((peer && peer.photoURL) || "", className, "av", false, peer && peer.uid)}</span>` : `<span class="chh-av grp">${ic("users")}</span>`;
-  el.innerHTML = `<div class="chat ${dm ? "dm" : "grp"}${full ? " full" : ""}"><div class="chat-h">${full ? `<button class="tbtn sm" id="cbk" aria-label="Back">${ic("back")}</button>` : ""}<b class="chh">${lead}<span class="chh-t"><span class="chh-n">${esc(className || "Class chat")}</span><small>${sub}</small></span></b><span class="kpill ${dm ? "dm" : "grp"}">${ic(dm ? "lock" : "users")}${dm ? "Private" : "Class"}</span></div>
+  const sub = off ? "Official account · kept 30 days" : dm ? "Private chat · clears after " + Math.round(KEEP / 86400000) + " days" : "Class chat · clears after 7 days";
+  const lead = off ? `<span class="chh-av">${officialAvatar("av")}</span>` : dm ? `<span class="chh-av">${avatar((peer && peer.photoURL) || "", className, "av", false, peer && peer.uid)}</span>` : `<span class="chh-av grp">${ic("users")}</span>`;
+  el.innerHTML = `<div class="chat ${dm ? "dm" : "grp"}${full ? " full" : ""}"><div class="chat-h">${full ? `<button class="tbtn sm" id="cbk" aria-label="Back">${ic("back")}</button>` : ""}<b class="chh">${lead}<span class="chh-t"><span class="chh-n">${off ? esc(className) + TICK : esc(className || "Class chat")}</span><small>${sub}</small></span></b><span class="kpill ${off ? "off" : dm ? "dm" : "grp"}">${off ? TICK : ic(dm ? "lock" : "users")}${off ? "Official" : dm ? "Private" : "Class"}</span></div>
     <div class="chat-body" id="cb"><p class="empty">Loading…</p></div><div class="rbar hide" id="rb"></div><div class="epanel hide" id="ep"></div>
     <div class="chat-in"><button class="tbtn emo-btn" id="eb" type="button" aria-label="Emoji">${ic("smile")}</button><input id="ci" maxlength="500" placeholder="Message" autocomplete="off" enterkeyhint="send"><button class="btn" id="cs" aria-label="Send">${ic("send")}</button></div>
     <div class="rxsheet hide" id="rs"></div></div>`;
@@ -33,9 +35,9 @@ export function mountChat(el, { db, classId, className, uid, username, role, can
       const sameP = p && p.uid === m.uid && new Date(ms(p)).toDateString() === dk && ms(m) - ms(p) < GAP, sameN = n && n.uid === m.uid && new Date(ms(n)).toDateString() === dk && ms(n) - ms(m) < GAP;
       const t = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       const q = m.reply ? `<div class="quote" data-q="${esc(m.reply.id)}" style="--h:${hue(m.reply.username)}"><b>${m.reply.uid === uid ? "You" : esc(m.reply.username || "student")}</b><span>${eh(m.reply.text)}</span></div>` : "";
-      const who = !mine && !sameP ? `<div class="who" data-uid="${esc(m.uid)}" data-name="${esc(m.username || "")}" data-photo="${esc(photos[m.uid] || m.photoURL || "")}" style="--h:${hue(m.username)}">${esc(m.username || "student")}</div>` : "";
+      const who = !mine && !sameP ? `<div class="who" data-uid="${esc(m.uid)}" data-name="${esc(m.username || "")}" data-photo="${esc(photos[m.uid] || m.photoURL || "")}" style="--h:${hue(m.username)}">${nameTick(m.username || "student", m.uid)}</div>` : "";
       const acts = sel === m.id ? `<div class="acts"><button data-a="reply">${ic("reply")}Reply</button>${mine || canMod ? `<button class="d" data-a="del">${ic("trash")}Delete</button>` : ""}</div>` : "";
-      const av = mine ? "" : `<div class="mav"${sameN ? "" : ` data-uid="${esc(m.uid)}" data-name="${esc(m.username || "")}" data-photo="${esc(photos[m.uid] || m.photoURL || "")}"`}>${sameN ? "" : avatar(photos[m.uid] || m.photoURL, m.username, "av", false, m.uid)}</div>`;
+      const av = mine ? "" : `<div class="mav"${sameN ? "" : ` data-uid="${esc(m.uid)}" data-name="${esc(m.username || "")}" data-photo="${esc(photos[m.uid] || m.photoURL || "")}"`}>${sameN ? "" : m.uid === OFFICIAL_UID ? officialAvatar("av") : avatar(photos[m.uid] || m.photoURL, m.username, "av", false, m.uid)}</div>`;
       const my = (m.reactions || {})[uid], g = grouped(m), total = g.reduce((a, x) => a + x[1].length, 0);
       const pick = sel === m.id ? `<div class="rxpick" role="group" aria-label="React">${QUICK.map((e) => `<button type="button" class="${my === e ? "on" : ""}" data-em="${esc(e)}" aria-label="React ${esc(e)}">${pic(e)}</button>`).join("")}<button type="button" class="more" data-more aria-label="More emoji">${ic("plus")}</button></div>` : "";
       const chips = g.length ? `<div class="rxs">${g.map(([e, us]) => `<button type="button" class="rx ${us.includes(uid) ? "me" : ""}" data-rx aria-label="${esc(e)} ${us.length}">${pic(e)}${us.length > 1 ? `<i>${us.length}</i>` : ""}</button>`).join("")}${g.length > 1 ? `<span class="rxn">${total}</span>` : ""}</div>` : "";
@@ -46,7 +48,7 @@ export function mountChat(el, { db, classId, className, uid, username, role, can
     if (firstLoad || atEnd || pending) { body.scrollTop = body.scrollHeight; firstLoad = false; pending = false; }
   }
   const unsub = onSnapshot(query(collection(db, ...path), orderBy("createdAt", "desc"), limit(100)), (snap) => {
-    const cut = Date.now() - WEEK; msgs = snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })).filter((m) => !m.createdAt || m.createdAt.toMillis() > cut).reverse();
+    const cut = Date.now() - KEEP; msgs = snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })).filter((m) => !m.createdAt || m.createdAt.toMillis() > cut).reverse();
     if (snap.metadata.hasPendingWrites) pending = true; render();
   }, () => { body.innerHTML = '<p class="empty">Could not load the chat.</p>'; });
 
@@ -132,7 +134,7 @@ export function mountChat(el, { db, classId, className, uid, username, role, can
 
   async function send() {
     const text = inp.value.trim(); if (!text || Date.now() - last < 800) return; last = Date.now(); inp.value = ""; const r = replyTo; clearReply();
-    const data = { uid, username, role, text, photoURL: photoURL || "", createdAt: serverTimestamp(), expireAt: Timestamp.fromMillis(Date.now() + WEEK) }; if (r) data.reply = r;
+    const data = { uid, username, role, text, photoURL: photoURL || "", createdAt: serverTimestamp(), expireAt: Timestamp.fromMillis(Date.now() + KEEP) }; if (r) data.reply = r;
     try { if (moderate && !(await moderate(text))) { inp.value = text; return; } pending = true; await addDoc(collection(db, ...path), data); if (onSent) onSent(text); }
     catch (e) { inp.value = text; toast("Could not send: " + e.message, true); }
   }

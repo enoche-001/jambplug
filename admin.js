@@ -1,5 +1,7 @@
 import { auth, db, API_URL, TRACKS, toast, confirmBox, esc, APP_NAME, ic, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, consumeDrop, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, loadSubjects, subjectsFor, askSignOut, fold, loader, saveXLSX, loadXLSX, fmtMarks, liveStreak, badgeSVG, BADGES, skel, examFits, hit, searchBar, rich, dirAttr, isMathSubject, norm, decodeText, parseCSV, canonSubject, sameSubject } from "./app.js";
 import { renderReports, openReportCount } from "./modtab.js";
+import { renderOfficial, compose, stopOfficial, watchOfficialUnread } from "./adminofficial.js";
+import { winnerFormHTML, wireWinnerForm, winnerBody, winnerTemplate, winnerListHTML } from "./adminwinners.js";
 import { renderTutorials } from "./admintut.js";
 import { subjKey } from "./app.js";
 import { takeFor, examQCount, poolShort, SEPS, buildTitles, parseExamLines, buildPrompts, continuePrompt, suggestCount, stripFences, parseMulti } from "./examtools.js";
@@ -16,8 +18,8 @@ const GROUP_OPTS = (all) => [["", all], ...Object.entries(TRACKS).map(([k, t]) =
 document.title = "Admin · " + APP_NAME; $("bn").textContent = APP_NAME;
 
 const ITEMS = [{ label: "Overview" }, { k: "dash", t: "Overview", icon: "home" }, { label: "Manage" }, { k: "exams", t: "Exams", icon: "exam" }, { k: "tutorials", t: "Tutorials", icon: "gradcap" }, { k: "questions", t: "Questions", icon: "help" }, { k: "students", t: "Students", icon: "users" },
-  { k: "classes", t: "Classes", icon: "school" }, { k: "subjects", t: "Subjects", icon: "book" }, { k: "ann", t: "Announcements", icon: "bell" }, { k: "reports", t: "Reports", icon: "flag" }, { label: "Insights" }, { k: "results", t: "Results", icon: "chart" }, { k: "lb", t: "Leaderboard", icon: "trophy" }, { label: "Account" }, { k: "settings", t: "Settings", icon: "gear" }];
-const TITLES = { dash: "Overview", exams: "Exams", tutorials: "Tutorials", questions: "Questions", students: "Students", classes: "Classes", subjects: "Subjects", ann: "Announcements", reports: "Reports", results: "Results", lb: "Leaderboard", settings: "Settings" };
+  { k: "classes", t: "Classes", icon: "school" }, { k: "subjects", t: "Subjects", icon: "book" }, { k: "ann", t: "Announcements", icon: "bell" }, { k: "official", t: "PrepHub official", icon: "chat" }, { k: "reports", t: "Reports", icon: "flag" }, { label: "Insights" }, { k: "results", t: "Results", icon: "chart" }, { k: "lb", t: "Leaderboard", icon: "trophy" }, { label: "Account" }, { k: "settings", t: "Settings", icon: "gear" }];
+const TITLES = { dash: "Overview", exams: "Exams", tutorials: "Tutorials", questions: "Questions", students: "Students", classes: "Classes", subjects: "Subjects", ann: "Announcements", official: "PrepHub official", reports: "Reports", results: "Results", lb: "Leaderboard", settings: "Settings" };
 
 /* ---------- helpers ---------- */
 const trackName = (t) => (!t || t === "all" ? "All classes" : t === "auto" ? "By subject" : TRACKS[t] ? TRACKS[t].label : t);
@@ -47,7 +49,7 @@ onAuthStateChanged(auth, async (u) => {
   if (!ok) { ready(); $("deny").classList.remove("hide"); $("uid").value = u.uid; return; }
   try { localStorage.setItem("jp_admin_in", "1"); } catch (e) {}
   $("shell").classList.remove("hide"); $("un").textContent = u.email; closeSb = wireSidebar(); buildNav($("nav"), ITEMS, (k) => go(k)); ready();
-  await loadAll(true); reportBadge(); const p = new URLSearchParams(location.search); go(p.get("tab") || "dash", "init");
+  await loadAll(true); reportBadge(); officialBadge(); const p = new URLSearchParams(location.search); go(p.get("tab") || "dash", "init");
 });
 $("back").onclick = $("out").onclick = () => askSignOut(() => signOut(auth));
 $("reload").onclick = safe(async () => { await loadAll(true); go(curTab, "pop", cur && cur.id); toast("Reloaded"); });
@@ -57,15 +59,16 @@ function go(k, mode, ex) {
   if (!TITLES[k]) k = "dash"; const prev = curTab, prevEx = prev === "questions" && cur ? cur.id : null; curTab = k;
   if (k === "questions") { cur = ex ? exams.find((e) => e.id === ex) || null : null; if (!cur || cur.id !== prevEx) { pv = null; pfiles = []; qs = []; tgt = ""; } }
   document.querySelectorAll(".section").forEach((s) => s.classList.toggle("active", s.id === "s-" + k));
-  $("tt").textContent = TITLES[k]; $("ts").textContent = ""; markActive($("nav"), k); closeSb && closeSb();
+  stopOfficial(); $("tt").textContent = TITLES[k]; $("ts").textContent = ""; markActive($("nav"), k); closeSb && closeSb();
   const st = { tab: k, ex: k === "questions" && cur ? cur.id : null };
   if (mode === "init") history.replaceState(st, "", "?tab=" + k);
   else if (!mode) { const rep = consumeDrop(); if (k !== prev || rep || st.ex !== prevEx) history[rep ? "replaceState" : "pushState"](st, "", "?tab=" + k); }
-  ({ dash: renderDash, exams: renderExams, tutorials: () => renderTutorials($("s-tutorials"), { subj: () => subj }), questions: renderQuestions, students: renderStudents, classes: renderClasses, subjects: renderSubjects, ann: renderAnns, reports: () => renderReports($("s-reports"), { db, onChange: reportBadge }), results: renderResults, lb: renderLb, settings: renderSettings })[k]();
+  ({ dash: renderDash, exams: renderExams, tutorials: () => renderTutorials($("s-tutorials"), { subj: () => subj }), questions: renderQuestions, students: renderStudents, classes: renderClasses, subjects: renderSubjects, ann: renderAnns, official: () => renderOfficial($("s-official"), { db, users }), reports: () => renderReports($("s-reports"), { db, onChange: reportBadge }), results: renderResults, lb: renderLb, settings: renderSettings })[k]();
   $("content").scrollTop = 0;
 }
 const openQuestions = (id) => { F.wq = ""; go("questions", null, id); };
 
+function officialBadge() { watchOfficialUnread(db, (n) => { const el = $("nav").querySelector('[data-k="official"]'); if (!el) return; let b = el.querySelector(".dm-n"); if (!b) { el.insertAdjacentHTML("beforeend", '<i class="dm-n hide"></i>'); b = el.querySelector(".dm-n"); } b.textContent = n > 99 ? "99+" : String(n); b.classList.toggle("hide", !n); }); }
 async function reportBadge() { const n = await openReportCount(db), el = $("nav").querySelector('[data-k="reports"]'); if (!el) return; let b = el.querySelector(".dm-n"); if (!b) { el.insertAdjacentHTML("beforeend", '<i class="dm-n hide"></i>'); b = el.querySelector(".dm-n"); } b.textContent = n > 99 ? "99+" : String(n); b.classList.toggle("hide", !n); }
 async function loadAll(show) {
   const L = show ? loader("Loading", ["Students and classes", "Exams", "Results and settings"]) : null; let n = 0;
@@ -766,9 +769,11 @@ function openStudent(id) {
     <div class="chipsrow"><span class="tag">${esc(u.className || "No class")}</span>${u.track ? `<span class="tag gray">${esc(trackName(u.track))}</span>` : ""}${ts(u.createdAt) ? `<span class="tag gray">Joined ${fmtDate(u.createdAt)}</span>` : ""}</div>
     <div class="kv"><div><b>${u.totalExams || 0}</b><small>Exams</small></div><div><b>${u.totalExams ? avgOf(u) + "%" : "–"}</b><small>Average</small></div><div><b>${liveStreak(u)}</b><small>Streak</small></div><div><b>${u.bestStreak || 0}</b><small>Best streak</small></div></div>
     ${have.size ? `<div class="scrollrow" style="margin-bottom:12px">${[...have].filter((k) => BADGES[k]).map((k) => `<span class="mb" title="${esc(BADGES[k][1])}">${badgeSVG(k, "mini")}</span>`).join("")}</div>` : ""}
+    <button class="btn full" id="pcm" style="margin-bottom:12px">${ic("chat")}Message as PrepHub</button>
     <label class="l">Class</label><div class="row" style="gap:8px"><select id="pcl" style="margin:0"><option value="">No class</option>${classes.map((c) => `<option value="${c.id}" ${u.classId === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select><button class="btn sm" id="pcs">Save</button></div>
     <div class="panel-h" style="margin:16px 0 8px"><h3>Results</h3><button class="btn ghost sm" id="pcx">${ic("sheet")}XLSX</button></div><div id="pcr">${skel(2)}</div>`;
   openModal();
+  $("pcm").onclick = () => compose($("mbox"), { db, users }, u, () => openStudent(id));
   $("pcs").onclick = safe(async () => { const L = loader("Saving"); try { await moveStudent(u, $("pcl").value); L.done(); } catch (e) { L.fail(); throw e; } toast("Class updated"); if (curTab === "students") paintStudents(); else if (curTab === "classes") renderClasses(); });
   getDocs(query(collection(db, "results"), where("uid", "==", id))).then((s) => { rs = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
     if ($("pcr")) $("pcr").innerHTML = rs.length ? rs.slice(0, 6).map(ra).join("") + (rs.length > 6 ? `<p class="empty">+ ${rs.length - 6} more in the export</p>` : "") : empty("No exams taken yet."); })
@@ -817,18 +822,31 @@ function paintChips(k) {
 
 /* ---------- announcements ---------- */
 function renderAnns() {
-  $("s-ann").innerHTML = fold("New announcement", `<input id="at" placeholder="Title" maxlength="80"><textarea id="ab" rows="3" placeholder="Message"></textarea>
+  $("s-ann").innerHTML = fold("New announcement", `<select id="atype"><option value="">Normal announcement</option><option value="winner">Winner announcement</option></select>
+    <input id="at" placeholder="Title" maxlength="80">${winnerFormHTML()}<textarea id="ab" rows="3" placeholder="Message"></textarea>
     <select id="aa"><option value="all">Everyone</option>${Object.entries(TRACKS).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join("")}</select><button class="btn full" id="post">Post</button>`, { icon: "megaphone", open: !anns.length })
     + (anns.length > 1 ? searchBar("anq", "Search announcements", F.an.q, [{ id: "anu", value: F.an.au, options: [["", "All audiences"], ["all", "Everyone"], ...Object.entries(TRACKS).map(([k, t]) => [k, t.label])] }]) : "")
     + `<div class="panel-h" style="margin:4px 2px 10px"><h3>Posted</h3><span class="tag gray" id="ancnt">${anns.length}</span></div><div id="alist"></div>`;
   const paintAn = () => {
   const list = anns.filter((a) => hit(F.an.q, a.title, a.body) && (!F.an.au || a.audience === F.an.au)); $("ancnt").textContent = list.length === anns.length ? anns.length : list.length + " of " + anns.length;
-  $("alist").innerHTML = list.length ? list.map((a) => `<div class="item gold"><div class="row sp"><b>${esc(a.title)}</b><span class="tag">${a.audience === "all" ? "Everyone" : trackName(a.audience)}</span></div><p style="margin:4px 0;color:var(--text);font-size:.88rem">${esc(a.body)}</p>
+  $("alist").innerHTML = list.length ? list.map((a) => `<div class="item gold"><div class="row sp"><b>${esc(a.title)}</b><span class="tag">${a.audience === "all" ? "Everyone" : trackName(a.audience)}</span></div><p style="margin:4px 0;color:var(--text);font-size:.88rem">${esc(a.body)}</p>${a.type === "winner" ? winnerListHTML(a) : ""}
     <div class="row sp"><small>${fmtDate(a.createdAt)}</small><button class="btn red sm" data-d="${a.id}">${ic("trash")}</button></div></div>`).join("") : empty(anns.length ? "No announcements match." : "None yet.");
-  $("alist").querySelectorAll("[data-d]").forEach((b) => (b.onclick = safe(async () => { if (!(await confirmBox({ title: "Delete announcement?", confirmText: "Delete", danger: true }))) return; await deleteDoc(doc(db, "announcements", b.dataset.d)); anns = anns.filter((a) => a.id !== b.dataset.d); renderAnns(); })));
+  $("alist").querySelectorAll("[data-d]").forEach((b) => (b.onclick = safe(async () => { const an = anns.find((x) => x.id === b.dataset.d) || {}; if (!(await confirmBox({ title: "Delete announcement?", message: an.type === "winner" ? "The winners tagged here will also leave the Hall of Fame." : "", confirmText: "Delete", danger: true }))) return; await deleteDoc(doc(db, "announcements", b.dataset.d));
+    if (an.type === "winner") { const hs = await getDocs(query(collection(db, "hallWinners"), where("annId", "==", b.dataset.d))); await Promise.all(hs.docs.map((h) => deleteDoc(h.ref))); } anns = anns.filter((a) => a.id !== b.dataset.d); renderAnns(); })));
   };
+  $("alist").querySelectorAll("[data-wm]").forEach((b) => (b.onclick = () => { const [aid, wuid] = b.dataset.wm.split("|"), a = anns.find((x) => x.id === aid), w = (a.winners || []).find((x) => x.uid === wuid), u = users.find((x) => x.id === wuid) || { id: wuid, ...w };
+    $("mbox").innerHTML = ""; compose($("mbox"), { db, users }, u, null, { text: winnerTemplate(u, a), onSent: async () => { try { await updateDoc(doc(db, "announcements", aid), { ["messaged." + wuid]: true }); a.messaged = { ...(a.messaged || {}), [wuid]: true }; if (curTab === "ann") paintAn(); } catch (e) { console.warn(e); } } }); openModal(); }));
   if ($("anq")) { $("anq").oninput = () => { F.an.q = $("anq").value; paintAn(); }; $("anu").onchange = () => { F.an.au = $("anu").value; paintAn(); }; } paintAn();
-  $("post").onclick = safe(async () => { const title = $("at").value.trim(), body = $("ab").value.trim(); if (!title || !body) return toast("Add a title and message", true);
+  const WF = wireWinnerForm(users);
+  $("atype").onchange = () => { const w = $("atype").value === "winner"; $("wbox").classList.toggle("hide", !w); $("at").placeholder = w ? "Title (optional)" : "Title"; $("ab").placeholder = w ? "Extra note (optional)" : "Message"; };
+  $("post").onclick = safe(async () => {
+    if ($("atype").value === "winner") {   // winner announcement: also adds every tagged student to the Hall of Fame
+      const w = WF.get(); if (!w.comp || !w.prize || !w.winners.length) return toast("Add the competition, the prize and at least one winner", true);
+      const title = $("at").value.trim() || w.comp + (w.winners.length > 1 ? " winners" : " winner"), body = winnerBody(w, $("ab").value.trim());
+      const L = loader("Posting"); try { const ref = await addDoc(collection(db, "announcements"), { title, body, audience: $("aa").value, type: "winner", comp: w.comp, prize: w.prize, winners: w.winners, createdAt: serverTimestamp() });
+        const bt = writeBatch(db); w.winners.forEach((x) => bt.set(doc(db, "hallWinners", ref.id + "_" + x.uid), { ...x, comp: w.comp, prize: w.prize, annId: ref.id, createdAt: serverTimestamp() })); await bt.commit(); await loadAll(); L.done(); } catch (e) { L.fail(); throw e; }
+      toast("Posted. " + w.winners.length + " added to the Hall of Fame. Tap Message to send each winner their chat."); return renderAnns(); }
+    const title = $("at").value.trim(), body = $("ab").value.trim(); if (!title || !body) return toast("Add a title and message", true);
     const L = loader("Posting"); try { await addDoc(collection(db, "announcements"), { title, body, audience: $("aa").value, createdAt: serverTimestamp() }); await loadAll(); L.done(); } catch (e) { L.fail(); throw e; } toast("Posted"); renderAnns(); });
 }
 

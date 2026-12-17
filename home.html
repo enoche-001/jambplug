@@ -116,10 +116,11 @@ function showUsername() {
   $("setupCard").innerHTML = `${steps(1, "Username")}<div class="logo">${ic("idcard")}</div><h1>Pick a username</h1><p>Shown on the leaderboard and in chat. Can't be changed later.</p>
     <input id="un1" aria-label="Username" placeholder="username" maxlength="20" autocapitalize="off" autocomplete="off" spellcheck="false"><p id="unmsg" style="font-size:.8rem;min-height:1.3em;margin:-4px 0 10px">3 to 20 letters, numbers or _</p>
     <button id="unsave" class="btn gold full" disabled>Continue</button>`;
-  let t;
+  let t; const RESERVED = ["prephub", "prephub_official", "official", "admin", "support"];
   $("un1").oninput = () => {
     const v = $("un1").value.toLowerCase().replace(/[^a-z0-9_]/g, ""); $("un1").value = v; $("unsave").disabled = true; clearTimeout(t);
     if (v.length < 3) { $("unmsg").style.color = ""; $("unmsg").textContent = "3 to 20 letters, numbers or _"; return; }
+    if (RESERVED.includes(v)) { $("unmsg").style.color = "var(--err)"; $("unmsg").textContent = "@" + v + " is reserved. Try another."; return; }
     $("unmsg").style.color = ""; $("unmsg").textContent = "Checking…";
     t = setTimeout(async () => { try { const s = await getDoc(doc(db, "usernames", v)); if (v !== $("un1").value) return;
       if (s.exists()) { $("unmsg").style.color = "var(--err)"; $("unmsg").textContent = "@" + v + " is taken. Try another."; }
@@ -172,7 +173,7 @@ async function startShell() {
   if (sv.anns) { anns = sv.anns; H.anns = true; } if (sv.exams) { exams = sv.exams; H.exams = true; } if (sv.tuts) { tuts = sv.tuts; H.tuts = true; } if (sv.results) { results = sv.results; H.results = true; }
   if (RET) { try { const f = JSON.parse(sessionStorage.getItem("jp_exf")); if (f) { exView = f.v || exView; exSub = f.s || ""; exQ = f.q || ""; exYr = f.y || ""; lnSub = f.ls || ""; lnQ = f.lq || ""; document.querySelectorAll("#exView button").forEach((x) => x.classList.toggle("on", x.dataset.v === exView)); } } catch (e) {} }
   const first = new URLSearchParams(location.search).get("tab") || "dash"; go(first, "init"); ready();
-  const rs = await Promise.all([loadSubjects(), loadAnns(), loadExams(), loadResults(), loadSaved(user.uid), loadTuts()]); subj = rs[0]; paintBell();
+  const rs = await Promise.all([loadSubjects(), loadAnns(), loadExams(), loadResults(), loadSaved(user.uid), loadTuts()]); subj = rs[0]; paintBell(); annPopCheck();
   if (!["chat", "settings"].includes(cur) && (!hadAll || rs[1] || rs[2] || rs[3] || rs[5])) go(cur, "pop");
   initSocial({ db, user, getMe: () => me, openThread: (i) => openThread(i, false), goMe: () => go("profile"), onUnread: () => paintBadges(), chatUnread: () => NB.chat }); watchChat(); watchEmoji(); watchUpdates(); checkWins(); warmCache();
 }
@@ -184,7 +185,7 @@ const RET = (() => { try { return /\/(exam|learn)\.html/.test(document.referrer)
 addEventListener("pageshow", (ev) => { if (!ev.persisted || !user || !me) return; enableNetwork(db).catch(() => {}); Object.keys(T).forEach((k) => (T[k] = 0)); DV++; go(cur, "pop"); });   // came back from an exam or tutorial: same screen, same place, newest data
 const goTab = (k) => { if (k === cur && !(k === "dm" && dmWith)) { $("content").scrollTo({ top: 0, behavior: "smooth" }); closeSb && closeSb(); return; } keepSc = true; try { go(k); } finally { keepSc = false; } };
 function snapGhost() { try { const sh = $("shell"); if (!sh || sh.classList.contains("hide") || !cur || cur === "chat" || cur === "dm") return; if (document.querySelector(".modal:not(.hide),.dlg,.ssheet")) return;
-  const c = sh.cloneNode(true); c.querySelectorAll(".section").forEach((x) => { if (!x.classList.contains("active")) x.textContent = ""; });
+  const c = sh.cloneNode(true); c.querySelectorAll("#annPop").forEach((x) => x.remove()); c.querySelectorAll(".section").forEach((x) => { if (!x.classList.contains("active")) x.textContent = ""; });
   const h = c.outerHTML + $("bnav").outerHTML; if (h.length > 300000) return localStorage.removeItem("jp_g_" + cur);
   const v = JSON.stringify({ sc: $("content").scrollTop, h, at: Date.now() });
   try { localStorage.setItem("jp_g_" + cur, v); } catch (e) { Object.keys(localStorage).filter((k) => k.indexOf("jp_g_") === 0).forEach((k) => localStorage.removeItem(k)); try { localStorage.setItem("jp_g_" + cur, v); } catch (x) {} } } catch (e) {} }
@@ -195,7 +196,7 @@ window.addEventListener("popstate", (e) => { const k = e.state && e.state.tab; i
 function go(k, mode) {
   if (!TITLES[k] || (k === "comp" && !compId)) k = "dash"; const prev = cur; if (mode !== "init" && $("content")) SC[prev] = $("content").scrollTop; if (unChat) { unChat(); unChat = null; } cur = k; if (k !== "dm") dmWith = null;
   document.querySelectorAll(".section").forEach((s) => s.classList.toggle("active", s.id === "s-" + k));
-  $("tt").textContent = TITLES[k][0]; $("ah").classList.toggle("hide", k === "dash" || k === "chat" || k === "profile" || (k === "dm" && !!dmWith)); $("shell").dataset.k = k; if (k === "ann") markSeen(); if (k === "exams") markExamsSeen(); if (k === "learn") markTutsSeen(); if (k === "chat") markChatSeen(); markActive($("nav"), k === "chat" ? "dm" : k); closeSb && closeSb();
+  $("tt").textContent = TITLES[k][0]; $("ah").classList.toggle("hide", k === "dash" || k === "chat" || k === "profile" || (k === "dm" && !!dmWith)); $("shell").dataset.k = k; if (k === "ann") { annPopHide(); markSeen(); } if (k === "exams") markExamsSeen(); if (k === "learn") markTutsSeen(); if (k === "chat") markChatSeen(); markActive($("nav"), k === "chat" ? "dm" : k); closeSb && closeSb();
   if (mode === "init") history.replaceState({ tab: k }, "", "?tab=" + k); else if (!mode) { const rep = consumeDrop(); if (k !== prev || rep) history[rep ? "replaceState" : "pushState"]({ tab: k }, "", "?tab=" + k); if (!rep) depth++; }
   $("bnav").querySelectorAll("button[data-k]").forEach((b) => b.classList.toggle("on", b.dataset.k === k || (b.dataset.k === "profile" && k === "settings")));
   const run = { dash: renderDash, learn: renderLearn, exams: renderExams, ch: renderChallenges, comp: renderComp, saved: renderSaved, hall: renderHall, chat: renderChat, dm: renderDm, lb: renderLb, results: renderResults, ann: renderAnn, profile: renderProfile, settings: renderSettings }[k];
@@ -249,7 +250,7 @@ const same = (a, b) => { try { return JSON.stringify(a) === JSON.stringify(b); }
 const nameOf = (f) => (f === loadAnns ? "anns" : f === loadExams ? "exams" : f === loadTuts ? "tuts" : "results");
 // Each loader returns true only when the list really changed. On a failed fetch the saved copy stays on screen.
 async function loadAnns() { try { const s = await getDocs(query(collection(db, "announcements"), orderBy("createdAt", "desc")));
-  const n = s.docs.map((d) => d.data()).filter((a) => a.audience === "all" || a.audience === me.track); H.anns = true; T.anns = Date.now();
+  const n = s.docs.map((d) => d.data()).filter((a) => a.audience === "all" || a.audience === me.track || (Array.isArray(a.winners) && a.winners.some((w) => w.uid === user.uid))); H.anns = true; T.anns = Date.now();
   if (same(n, anns)) return false; anns = n; cSave("anns", n); DV++; return true; } catch (e) { return false; } }
 async function loadExams() { try { const [s, sj] = await Promise.all([getDocs(query(collection(db, "exams"), where("published", "==", true))), loadSubjects()]);
   const n = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => examFits(e, me.track, sj)); H.exams = true; T.exams = Date.now();
@@ -262,7 +263,38 @@ async function loadResults() { try { const s = await getDocs(query(collection(db
   if (same(n, results)) return false; results = n; cSave("results", n); DV++; return true; } catch (e) { return false; } }
 
 /* ---------- sections ---------- */
-const annItem = (a) => `<div class="item gold"><b>${esc(a.title)}</b><p style="margin:4px 0;color:var(--text);font-size:.88rem">${esc(a.body).replace(/\n/g, "<br>")}</p><small>${fmtDate(a.createdAt)}</small></div>`;
+const annWinners = (a) => (a.type === "winner" && Array.isArray(a.winners) ? a.winners : []);
+const annMine = (a) => annWinners(a).some((w) => w.uid === user.uid);
+const wName = (w) => w.name || (w.username ? "@" + w.username : "Student");
+const annCard = (a, rd) => { const nw = !annIsRead(a, rd), ws = annWinners(a), dot = nw ? '<i class="adot" role="img" aria-label="New"></i>' : "";
+  if (ws.length) { const mine = annMine(a), w0 = ws[0];   // winner announcement: trophy, winner's photo and name
+    return `<button type="button" class="acard win${nw ? " new" : ""}${mine ? " mine" : ""}" data-aid="${esc(annId(a))}">${dot}<span class="awav">${avatar(w0.photoURL, wName(w0), "av")}<i class="awt">${ic("trophy")}</i></span><span class="atx"><b>${esc(a.title)}</b><small class="awn">${mine ? '<em class="awyou">You won!</em>' + (ws.length > 1 ? " with " + (ws.length - 1) + " more" : "") : esc(ws.map(wName).join(", "))}</small><small>${fmtDate(a.createdAt)}</small></span><span class="ago">${ic("chev")}</span></button>`; }
+  return `<button type="button" class="acard${nw ? " new" : ""}" data-aid="${esc(annId(a))}">${dot}<span class="atx"><b>${esc(a.title)}</b><small>${fmtDate(a.createdAt)}</small></span><span class="ago">${ic("chev")}</span></button>`; };
+// The winner block of the detail view: "You won!" for the winner, the competition, the prize and who won.
+const annWinHTML = (a) => { const ws = annWinners(a); if (!ws.length) return ""; const mine = annMine(a);
+  return `<div class="adw${mine ? " mine" : ""}">${mine ? `<div class="adw-you"><span class="adw-ti">${ic("trophy")}</span><div><b>You won!</b><small>The official PrepHub account will send you a chat about your prize. Check your Chats.</small></div></div>` : `<div class="adw-top"><span class="adw-ti">${ic("trophy")}</span><b>${ws.length > 1 ? "Winners" : "Winner"}</b></div>`}
+    <div class="adw-meta">${a.comp ? `<span class="adw-c"><small>Competition</small><b>${esc(a.comp)}</b></span>` : ""}${a.prize ? `<span class="adw-c"><small>Prize</small><b>${esc(a.prize)}</b></span>` : ""}</div>
+    <div class="adw-list">${ws.map((w) => `<div class="adw-w${w.uid === user.uid ? " me" : ""}">${avatar(w.photoURL, wName(w), "av", w.uid === user.uid, w.uid)}<span class="grow"><b>${esc(wName(w))}${w.uid === user.uid ? " (you)" : ""}</b>${w.username ? `<small>@${esc(w.username)}</small>` : ""}</span></div>`).join("")}</div></div>`; };
+function openAnn(id) {
+  const a = anns.find((x) => annId(x) === id); if (!a) return; markRead(a);
+  $("mbox").innerHTML = `<div class="adt"><div class="adt-h"><button type="button" class="btn ghost sm" id="mx" aria-label="Back to announcements">${ic("back")}<span>Back</span></button><small>${fmtDate(a.createdAt)}</small></div><h3 class="adt-t">${esc(a.title)}</h3>${annWinHTML(a)}<div class="adt-b">${esc(a.body).replace(/\n/g, "<br>")}</div></div>`;
+  openModal(); if (cur === "ann") renderAnn(); }
+/* New-announcement banner: sits in the page flow above the content (never over the buttons), shows only the title, hides itself after 8 seconds. */
+let apTimer = 0;
+function annPopHide() { clearTimeout(apTimer); const el = $("annPop"); if (!el) return; el.classList.remove("on"); setTimeout(() => { if (!el.classList.contains("on")) el.remove(); }, 300); }
+function annPopCheck() {
+  if (!user || !H.anns || !anns.length || cur === "ann" || cur === "chat" || $("annPop")) return;
+  const rd = annSet("jp_annr_"), pp = annSet("jp_annp_"), lim = Date.now() / 1000 - 30 * 86400;
+  const fresh = anns.filter((a) => a.createdAt && a.createdAt.seconds > lim && !annIsRead(a, rd) && !pp.has(annId(a)));
+  if (!fresh.length) return;
+  fresh.forEach((a) => pp.add(annId(a))); annPut("jp_annp_", pp);
+  const one = fresh.length === 1, el = document.createElement("div"); el.id = "annPop";
+  el.innerHTML = `<div class="ap-in"><div class="ap-c" role="status"><button type="button" class="ap-go" id="apGo">${ic("bell")}<span>${one ? esc(fresh[0].title) : fresh.length + " new announcements"}</span></button><button type="button" class="ap-x" id="apX" aria-label="Close">${ic("x")}</button></div></div>`;
+  $("content").parentNode.insertBefore(el, $("content"));
+  $("apX").onclick = annPopHide;
+  $("apGo").onclick = () => { annPopHide(); go("ann"); if (one) openAnn(annId(fresh[0])); };
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
+  apTimer = setTimeout(annPopHide, 8000); }
 const resItem = (r) => `<div class="item"><div class="row sp"><b>${esc(r.title)}</b><span class="tag ${r.pct >= 50 ? "ok" : "err"}">${r.pct}%</span></div>
   <small>${fmtMarks(r.score)}/${fmtMarks(r.total)} marks · ${fmtDate(r.createdAt)}</small><div class="wrapb"><button class="btn ghost sm" data-rv="${r.id}">Review answers</button></div></div>`;
 let myRankTxt = "–", compOpen = false;
@@ -273,15 +305,23 @@ function paintMe() {
   if ($("navMeAv")) $("navMeAv").innerHTML = avatar(me.photoURL, nm, "av-img", true);
 }
 const annNewest = () => (anns[0] && anns[0].createdAt && anns[0].createdAt.seconds) || 0;
-const annSeen = () => { try { return +localStorage.getItem("jp_ann_" + user.uid) || 0; } catch (e) { return 0; } };
-function markSeen() { try { localStorage.setItem("jp_ann_" + user.uid, String(annNewest())); } catch (e) {} paintBell(); }
+/* Announcements: what this student has seen is kept on this phone, per student.
+   "read" = opened the full announcement (drives the New dot and the bell count).
+   "popped" = already shown in the top banner (so the banner never repeats). Older versions saved one time stamp (jp_ann_<uid>): everything up to it counts as read. */
+const annId = (a) => ((a.createdAt && a.createdAt.seconds) || 0) + "_" + String(a.title || "").slice(0, 30);
+const annLegacy = () => { try { return +localStorage.getItem("jp_ann_" + user.uid) || 0; } catch (e) { return 0; } };
+const annSet = (k) => { try { return new Set(JSON.parse(localStorage.getItem(k + user.uid)) || []); } catch (e) { return new Set(); } };
+const annPut = (k, st) => { try { localStorage.setItem(k + user.uid, JSON.stringify([...st].slice(-300))); } catch (e) {} };
+const annIsRead = (a, rd) => ((a.createdAt && a.createdAt.seconds) || 0) <= annLegacy() || (rd || annSet("jp_annr_")).has(annId(a));
+function markRead(a) { const rd = annSet("jp_annr_"); if (rd.has(annId(a))) return; rd.add(annId(a)); annPut("jp_annr_", rd); paintBell(); }
+function markSeen() { const pp = annSet("jp_annp_"); anns.forEach((a) => pp.add(annId(a))); annPut("jp_annp_", pp); paintBell(); }   // opening the Notices tab: the banner has nothing left to say about these
 function paintBell() { paintBadges(); }
 /* ---------- Facebook-style notification badges ----------
    Red pulsing counts on: Messages icon (private + class chat), Class chat, Exams, Notices.
    They clear when the person opens that tab. "Seen" is remembered on this phone, so nothing is flagged the very first time. */
 const NB = { chat: 0, chatNewest: 0, exams: 0, learn: 0 }; let lastChatN = -1, chatUn = null;
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-const annCount = () => { const s = annSeen(); return anns.filter((a) => a.createdAt && a.createdAt.seconds > s).length; };
+const annCount = () => { const rd = annSet("jp_annr_"); return anns.filter((a) => !annIsRead(a, rd)).length; };
 const exKey = () => "jp_exn_" + user.uid;
 function exSeen() { const v = lsGet(exKey()); if (v === null) return null; try { return new Set(JSON.parse(v)); } catch (e) { return null; } }
 function markExamsSeen() { if (!H.exams) return; lsSet(exKey(), JSON.stringify(exams.map((e) => e.id))); NB.exams = 0; paintBadges(); }
@@ -451,18 +491,21 @@ async function loadHall(force) {
   const lists = await Promise.all(ended.map(async (e) => { try { return { e, list: ranked((await getDocs(query(collection(db, "compEntries"), where("examId", "==", e.id)))).docs.map((d) => d.data())) }; } catch (x) { return { e, list: [] }; } }));
   hall = lists.filter((x) => x.list.length); return hall;
 }
+let hallW = [];
+async function loadHallWinners() { try { hallW = (await getDocs(query(collection(db, "hallWinners"), orderBy("createdAt", "desc"), limit(60)))).docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { hallW = []; } return hallW; }
+const hallWinHTML = () => hallW.length ? `<div class="panel"><div class="panel-h"><h3>${ic("trophy")}Competition winners</h3><span class="tag gray">${hallW.length}</span></div>${hallW.map((w) => `<div class="cb-row ${w.uid === user.uid ? "me" : ""}"><span class="cb-r">${ic("trophy")}</span>${avatar(w.photoURL, w.name || w.username, "av", w.uid === user.uid, w.uid)}<div class="grow"><b>${esc(w.name || (w.username ? "@" + w.username : "Student"))}${w.uid === user.uid ? " (you)" : ""}</b><small>${esc(w.comp || "Competition")}${w.prize ? " · " + esc(w.prize) : ""}</small></div><small class="cb-d">${fmtDate(w.createdAt)}</small></div>`).join("")}</div>` : "";
 async function renderHall() {
   const box = $("s-hall"); if (!box.querySelector(".panel,.cb-row")) box.innerHTML = skel(3);
-  try { await loadHall(); } catch (e) { if (cur === "hall") box.innerHTML = '<div class="panel"><p class="empty">Could not load. Check your internet and try again.</p></div>'; return; }
+  try { await Promise.all([loadHall(), loadHallWinners()]); } catch (e) { if (cur === "hall") box.innerHTML = '<div class="panel"><p class="empty">Could not load. Check your internet and try again.</p></div>'; return; }
   if (cur !== "hall") return;
-  if (!hall.length) { box.innerHTML = `<div class="panel"><div class="panel-h"><h3>${ic("crown")}Hall of Fame</h3></div><p class="empty">No competition has finished yet. When one closes, its winners appear here.</p></div>`; return; }
+  if (!hall.length) { box.innerHTML = hallW.length ? hallWinHTML() : `<div class="panel"><div class="panel-h"><h3>${ic("crown")}Hall of Fame</h3></div><p class="empty">No competition has finished yet. When one closes, its winners appear here.</p></div>`; return; }
   const wins = new Map(); hall.forEach(({ list }) => { const w = list[0], x = wins.get(w.uid) || { uid: w.uid, name: w.name, photoURL: w.photoURL, n: 0 }; x.n++; wins.set(w.uid, x); });
   const champs = [...wins.values()].sort((a, b) => b.n - a.n || String(a.name).localeCompare(String(b.name))).slice(0, 5);
   const row = (x, k) => `<div class="cb-row top${k + 1} ${x.uid === user.uid ? "me" : ""}"><span class="cb-r">${ic("trophy")}<b>${k + 1}</b></span>${avatar(x.photoURL, x.name, "av", false, x.uid)}<div class="grow"><b>${esc(x.name || "student")}${x.uid === user.uid ? " (you)" : ""}</b><small>${esc(x.className || "")}${x.seconds ? " · " + Math.floor(x.seconds / 60) + ":" + String(x.seconds % 60).padStart(2, "0") : ""}</small></div><span class="cb-p">${x.pct}%</span></div>`;
   const card = ({ e, list }) => { const at = list.findIndex((x) => x.uid === user.uid);
     return `<div class="hof"><div class="hof-t"><span class="comp-tag">${ic("trophy")}Winner</span><small>${new Date(e.comp.endsAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</small></div><b class="comp-t">${esc(e.title)}</b><small class="comp-s">${esc(e.subject || "")} · ${list.length} ${list.length === 1 ? "entry" : "entries"}</small>
       ${list.slice(0, 3).map(row).join("")}${at >= 3 ? `<div class="comp-me">You finished <b>#${at + 1}</b> of ${list.length} with ${list[at].pct}%</div>` : ""}<button class="btn ghost sm full" data-cview="${esc(e.id)}">Full scoreboard</button></div>`; };
-  box.innerHTML = `${champs.length ? `<div class="panel"><div class="panel-h"><h3>${ic("crown")}Most wins</h3></div>${champs.map((c, k) => `<div class="cb-row ${c.uid === user.uid ? "me" : ""}"><span class="cb-r"><b>${k + 1}</b></span>${avatar(c.photoURL, c.name, "av", false, c.uid)}<div class="grow"><b>${esc(c.name || "student")}${c.uid === user.uid ? " (you)" : ""}</b></div><span class="cb-p">${c.n} win${c.n === 1 ? "" : "s"}</span></div>`).join("")}</div>` : ""}
+  box.innerHTML = `${hallWinHTML()}${champs.length ? `<div class="panel"><div class="panel-h"><h3>${ic("crown")}Most wins</h3></div>${champs.map((c, k) => `<div class="cb-row ${c.uid === user.uid ? "me" : ""}"><span class="cb-r"><b>${k + 1}</b></span>${avatar(c.photoURL, c.name, "av", false, c.uid)}<div class="grow"><b>${esc(c.name || "student")}${c.uid === user.uid ? " (you)" : ""}</b></div><span class="cb-p">${c.n} win${c.n === 1 ? "" : "s"}</span></div>`).join("")}</div>` : ""}
     <div class="group-l">${ic("trophy")} Past competitions</div>${hall.map(card).join("")}`;
 }
 // A student who finished first in a closed competition gets the Competition winner badge (checked once per competition, on this phone).
@@ -590,8 +633,9 @@ function renderResults() {
   $("rslist").innerHTML = list.length ? list.map(resItem).join("") : `<div class="panel"><p class="empty">${results.length ? "No results match." : "No exams taken yet."}</p></div>`; bindReview($("rslist")); }
 function renderAnn() {
   if (!$("anq") && anns.length > 2) { $("ansearch").innerHTML = searchBar("anq", "Search announcements", anQ); $("anq").oninput = () => { anQ = $("anq").value; renderAnn(); }; }
-  const list = anns.filter((a) => hit(anQ, a.title, a.body));
-  $("anlist").innerHTML = list.length ? list.map(annItem).join("") : `<div class="panel"><p class="empty">${anns.length ? "No announcements match." : "Nothing yet."}</p></div>`; }
+  const list = anns.filter((a) => hit(anQ, a.title, a.body, a.comp, annWinners(a).map(wName).join(" "))), rd = annSet("jp_annr_");
+  $("anlist").innerHTML = list.length ? list.map((a) => annCard(a, rd)).join("") : `<div class="panel"><p class="empty">${anns.length ? "No announcements match." : "Nothing yet."}</p></div>`;
+  $("anlist").onclick = (e) => { const c = e.target.closest("[data-aid]"); if (c) openAnn(c.dataset.aid); }; }
 function bindReview(root) { root.querySelectorAll("[data-rv]").forEach((b) => (b.onclick = () => openReview(results.find((r) => r.id === b.dataset.rv)))); }
 function openReview(r) {
   const bk = (r.breakdown || []).length ? `<div class="bk">${r.breakdown.map((b) => `<div><span>${esc(b.subject)}</span><b>${fmtMarks(b.got)}/${fmtMarks(b.out)}</b></div>`).join("")}</div>` : "";

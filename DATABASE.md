@@ -23,7 +23,10 @@ Rule of the app: **a student's profile is saved only when they finish sign-up** 
 | `compEntries/{examId}_{uid}` | competition entry (once) | student | uid, examId, pct, seconds |
 | `challenges/{id}` and `challenges/{id}/scores/{uid}` | friend challenge and each player's score | student | qs (10 questions), uid / pct |
 | `reports/{key}_{uid}` | "report this question" | student; admin reads | reason, note, text, status |
-| `announcements/{id}` | notice | admin | title, body, createdAt |
+| `officialAccounts/prephub` | the official PrepHub account (makes the blue tick real) | **admin only** | name, handle, verified (true), createdAt |
+| `dms/{studentUid}_prephub` and its `messages` | one official conversation per student | admin sends as `prephub`; the student replies | users, names, lastText, lastAt, lastFrom, seen; messages: uid (`prephub` or the student), text, createdAt, expireAt (30 days) |
+| `announcements/{id}` | notice (or a winner announcement) | admin | title, body, audience, createdAt; winner type adds type="winner", comp, prize, winners[], messaged{} |
+| `hallWinners/{annId}_{uid}` | one tagged winner in the Hall of Fame | **admin only** | uid, name, username, photoURL, className, comp, prize, annId, createdAt |
 | `settings/subjects` | one document | admin | subject lists per track |
 | `admins/{uid}` | admin account | you, in the console | (any field, the id is what counts) |
 

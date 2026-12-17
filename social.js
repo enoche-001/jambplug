@@ -8,6 +8,7 @@ import { foul } from "./guard.js";
 import { esc, ic, avatar, toast, confirmBox, alertBox, openModal, closeLayer, badgeSVG, ACH_BADGES, STREAK_TIERS, liveStreak, TRACKS } from "./app.js";
 import { levelInfo } from "./engage.js";
 import { mountChat } from "./chat.js";
+import { OFFICIAL_UID, OFFICIAL_NAME, OFFICIAL_KEEP, TICK, officialAvatar } from "./official.js";
 
 let C = null, inbox = [], inboxUn = null; const subs = new Set();
 export const pidOf = (a, b) => (a < b ? a + "_" + b : b + "_" + a);
@@ -66,6 +67,11 @@ export async function unblock(uid) { await deleteDoc(blockRef(uid)); }
 /* ---------- profile sheet ---------- */
 export async function openProfile(uid, hint = {}) {
   if (uid === C.user.uid) return C.goMe();
+  if (uid === OFFICIAL_UID) {   // the official account has no student profile: show what it is, and how to spot a fake
+    $("mbox").innerHTML = `<div class="row sp" style="margin-bottom:6px"><h3>Official account</h3><button class="btn ghost sm" id="mx">Close</button></div>
+      <div class="pv"><div class="pv-top"><span class="pf-img offpf">${officialAvatar("av")}</span><h2>${OFFICIAL_NAME}${TICK}</h2><p>@prephub</p>
+      <p class="pf-bio">This is the official PrepHub account. Messages from it carry the blue tick. PrepHub will never ask for your password or login code.</p></div></div>`;
+    openModal(); $("mx").onclick = () => closeLayer(); return; }
   const box = $("mbox"); box.innerHTML = `<div class="row sp" style="margin-bottom:12px"><h3>Profile</h3><button class="btn ghost sm" id="mx">Close</button></div><div class="sk"></div><div class="sk"></div>`; openModal();
   let p = null, blocked = false;
   try { const [s, b] = await Promise.all([getDoc(doc(C.db, "profiles", uid)), isBlocked(uid)]); p = s.exists() ? s.data() : null; blocked = b; } catch (e) {}
@@ -122,13 +128,13 @@ function watchInbox() {
 }
 export function renderInbox(el, { onOpen, onClass }) {
   const draw = async () => { const blocked = new Set((await blockedList()).map((b) => b.uid));
-    const list = inbox.filter((d) => !blocked.has(otherOf(d)));
+    const list = inbox.filter((d) => otherOf(d) === OFFICIAL_UID || !blocked.has(otherOf(d))).sort((a, b) => (otherOf(b) === OFFICIAL_UID) - (otherOf(a) === OFFICIAL_UID));   // PrepHub official stays on top
     const cls = onClass && C.getMe().classId ? `<button type="button" class="dmrow grp" id="dmCls"><span class="grp-av">${ic("users")}</span><div class="grow"><b>${esc(C.getMe().className || "Class chat")}</b><small>Class chat · everyone in your class</small></div>${C.chatUnread && C.chatUnread() ? `<i class="nb in">${C.chatUnread() > 9 ? "9+" : C.chatUnread()}</i>` : ""}<span class="kpill grp">${ic("users")}Class</span></button>` : "";
-    el.innerHTML = cls + (list.length ? `<div class="mg-t dm-lbl">Private messages</div><div class="dmlist">${list.map((d) => { const o = otherOf(d), nm = (d.names && d.names[o]) || {}, u = unread(d);
-      return `<button type="button" class="dmrow${u ? " un" : ""}" data-o="${esc(o)}">${avatar(nm.photoURL, nm.name || nm.username, "av", false, o)}<div class="grow"><b>${esc(nm.name || nm.username || "Student")}</b><small>${d.lastFrom === C.user.uid ? "You: " : ""}${esc(d.lastText || "")}</small></div><div class="dmr"><em>${ago(d.lastAt)}</em>${u ? "<i></i>" : ""}</div></button>`; }).join("")}</div>`
+    el.innerHTML = cls + (list.length ? `<div class="mg-t dm-lbl">Private messages</div><div class="dmlist">${list.map((d) => { const o = otherOf(d), nm = (d.names && d.names[o]) || {}, u = unread(d), of = o === OFFICIAL_UID;
+      return `<button type="button" class="dmrow${u ? " un" : ""}${of ? " off" : ""}" data-o="${esc(o)}">${of ? officialAvatar("av") : avatar(nm.photoURL, nm.name || nm.username, "av", false, o)}<div class="grow"><b>${of ? OFFICIAL_NAME + TICK : esc(nm.name || nm.username || "Student")}</b><small>${d.lastFrom === C.user.uid ? "You: " : ""}${esc(d.lastText || "")}</small></div><div class="dmr"><em>${ago(d.lastAt)}</em>${u ? "<i></i>" : ""}</div></button>`; }).join("")}</div>`
       : `<div class="rempty">${ic("chat")}<b>No messages yet</b><small>Tap a student's name or picture on Ranks or Class chat, then Message.</small></div>`);
     if ($("dmCls")) $("dmCls").onclick = onClass;
-    el.querySelectorAll(".dmrow[data-o]").forEach((b) => (b.onclick = () => { const d = list.find((x) => otherOf(x) === b.dataset.o), nm = (d.names && d.names[b.dataset.o]) || {}; onOpen({ uid: b.dataset.o, name: nm.name || nm.username || "Student", photoURL: nm.photoURL || "", username: nm.username || "" }); })); };
+    el.querySelectorAll(".dmrow[data-o]").forEach((b) => (b.onclick = () => { const d = list.find((x) => otherOf(x) === b.dataset.o), nm = (d.names && d.names[b.dataset.o]) || {}; onOpen({ uid: b.dataset.o, name: b.dataset.o === OFFICIAL_UID ? OFFICIAL_NAME : nm.name || nm.username || "Student", photoURL: nm.photoURL || "", username: nm.username || "" }); })); };
   draw(); subs.add(draw); return () => subs.delete(draw);
 }
 
@@ -137,7 +143,8 @@ export async function mountThread(el, { other, onBack, full }) {
   const me = C.getMe(), uid = C.user.uid, pid = pidOf(uid, other.uid), ref = doc(C.db, "dms", pid);
   const mine = { name: me.name || "", username: me.username || "", photoURL: me.photoURL || "" };
   const names = { [uid]: mine, [other.uid]: { name: other.name || "", username: other.username || "", photoURL: other.photoURL || "" } };
-  let blocked = false; try { blocked = (await isBlocked(other.uid)); } catch (e) {}
+  const of = other.uid === OFFICIAL_UID; if (of) { other.name = OFFICIAL_NAME; other.username = "prephub"; other.photoURL = ""; }
+  let blocked = false; if (!of) { try { blocked = (await isBlocked(other.uid)); } catch (e) {} }
   if (blocked) { el.innerHTML = `<div class="rempty">${ic("shield")}<b>You blocked ${esc(other.name)}</b><small>Unblock them from their profile to chat again.</small></div>`; return () => {}; }
   try { const s = await getDoc(ref); if (!s.exists()) await setDoc(ref, { users: [uid, other.uid].sort(), names, createdAt: serverTimestamp() }); }
   catch (e) { el.innerHTML = `<div class="rempty">${ic("chat")}<b>Can't message ${esc(other.name)}</b><small>They may have turned messages off, or blocked you.</small></div>`; return () => {}; }
@@ -145,7 +152,7 @@ export async function mountThread(el, { other, onBack, full }) {
   seen();
   const stop = mountChat(el, { db: C.db, className: other.name || other.username || "Student", uid, username: me.username, role: "student", canMod: false, photoURL: me.photoURL || "", full,
     base: ["dms", pid, "messages"], seed: { photos: { [other.uid]: other.photoURL || "", [uid]: me.photoURL || "" }, names: { [other.uid]: other.username || other.name, [uid]: me.username } },
-    delMsg: "This removes it for both of you.", moderate: (t) => moderate(t, "dm", other.uid), kind: "dm", peer: other, onBack, onHead: () => openProfile(other.uid, other),
+    delMsg: "This removes it for both of you.", moderate: (t) => moderate(t, "dm", other.uid), kind: "dm", peer: other, keep: of ? OFFICIAL_KEEP : 0, onBack, onHead: () => openProfile(other.uid, other),
     onSent: (text) => updateDoc(ref, { lastText: text.slice(0, 120), lastAt: serverTimestamp(), lastFrom: uid, names, ["seen." + uid]: serverTimestamp() }).catch(() => {}) });
   const t = setInterval(() => { if (document.visibilityState === "visible") seen(); }, 20000);
   return () => { stop(); clearInterval(t); seen(); };
