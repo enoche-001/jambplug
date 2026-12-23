@@ -228,7 +228,7 @@ function warmCache() {
     tuts.slice().forEach((t) => jobs.push(async () => { const k = "tut_" + t.id, c = await dget(k); if (c && Date.now() - (c.at || 0) < OLD) return;
       const [a, b] = await Promise.all([getDocs(collection(db, "tutorials", t.id, "sections")), getDocs(collection(db, "tutorials", t.id, "cards"))]);
       await dset(k, { at: Date.now(), tut: { title: t.title, subject: t.subject, track: t.track || "auto" }, secs: by(a), cards: by(b) }); }));
-    exams.slice().forEach((e) => jobs.push(async () => { const k = "exq_" + e.id, sig = (e.qCount || 0) + "|" + JSON.stringify(e.subjCounts || {}), c = await dget(k);
+    exams.filter((e) => !(e.comp && e.comp.on && !e.comp.verified)).forEach((e) => jobs.push(async () => { const k = "exq_" + e.id, sig = (e.qCount || 0) + "|" + JSON.stringify(e.subjCounts || {}), c = await dget(k);
       if (c && c.sig === sig && Date.now() - (c.at || 0) < OLD) return;
       const s = await getDocs(collection(db, "exams", e.id, "questions")), { id, ...ex } = e;
       await dset(k, { at: Date.now(), sig, exam: ex, qs: s.docs.map((d) => ({ id: d.id, ...d.data() })) }); }));

@@ -128,7 +128,7 @@ async function openReview(e) {
     try {
       const users = ctx.users(), comp = { ...c, verified: true, verifiedAt: Date.now(), winners: N, prizes: pz };
       const ws = wins.map((x, i) => { const u = users.find((q) => q.id === x.uid) || {}; return { rank: i + 1, uid: x.uid, name: u.name || x.name || "", username: u.username || "", photoURL: u.photoURL || x.photoURL || "", className: u.className || x.className || "", pct: x.pct, score: x.score || 0, total: x.total || 0, seconds: x.seconds || 0, prize: prizeOf({ prizes: pz }, i) }; });
-      const hall = { examId: e.id, title: e.title, subject: e.subject || "", endsAt: c.endsAt, entries: live().length, winners: ws, removed: all.filter((x) => dq.has(x.uid)).map((x) => ({ uid: x.uid, name: x.name || "" })), messaged: {}, annId: "", verifiedAt: serverTimestamp() };
+      const hall = { examId: e.id, title: e.title, subject: e.subject || "", endsAt: c.endsAt, entries: live().length, winners: ws, messaged: {}, annId: "", verifiedAt: serverTimestamp() };
       const ops = [(bt) => bt.set(doc(ctx.db, "hallOfFame", e.id), hall), (bt) => bt.update(doc(ctx.db, "exams", e.id), { comp })];
       all.forEach((x) => { if (dq.has(x.uid) !== orig.has(x.uid)) ops.push((bt) => bt.update(doc(ctx.db, "compEntries", e.id + "_" + x.uid), { dq: dq.has(x.uid) })); });
       ws.forEach((w) => { if (users.some((q) => q.id === w.uid)) ops.push((bt) => bt.update(doc(ctx.db, "users", w.uid), { compWon: arrayUnion(e.id), badges: arrayUnion("comp_winner") })); });

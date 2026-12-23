@@ -58,7 +58,7 @@ async function loadMock() {
   if (!cfg || !Array.isArray(cfg.subjects) || !cfg.subjects.length) throw new Error("Build the mock again from the Exams page.");
   quick = cfg.kind === "quick";
   const nz = (x) => String(x || "").trim().toLowerCase(), snap = await getDocs(query(collection(db, "exams"), where("published", "==", true)));
-  const sj = await loadSubjects(), pool = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => examFits(e, me.track, sj));
+  const sj = await loadSubjects(), pool = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => examFits(e, me.track, sj) && !(e.comp && e.comp.on && !e.comp.verified));
   const parts = await Promise.all(cfg.subjects.map(async (name) => {
     const want = (cfg.counts && cfg.counts[name]) || 40, have = [], seen = new Set();
     const src = shuffle(pool.filter((e) => (e.grouped ? (e.subjects || []).some((x) => nz(x.name) === nz(name)) : nz(e.subject) === nz(name))));
@@ -88,6 +88,13 @@ async function loadChallenge() {
   chData = s.data(); if ((await getDoc(doc(db, "challenges", CH, "scores", user.uid))).exists()) return "played";
   qs = (chData.qs || []).map((q, i) => ({ id: "c" + i, ...q })); if (!qs.length) throw new Error("This challenge has no questions.");
   id = "ch_" + CH; exam = { title: "Challenge · " + (chData.subject || "Quick 10"), subject: chData.subject || "Quick 10", grouped: false, totalMarks: qs.length, duration: Number(chData.duration) || 10, maxAttempts: 0, track: me.track || "all", published: true };
+}
+let compLeft = 0;
+async function compApi(body) {
+  const r = await fetch(API_URL + "/api/comp", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (await user.getIdToken()) }, body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(d.error || "Server error"), { final: r.status < 500 });
+  return d;
 }
 async function showChallengeOnly() {
   const list = await challengeScores(CH), v = $("chview"), mine = list.find((x) => x.uid === user.uid);
@@ -119,7 +126,7 @@ async function freshen() {
 }
 
 function showIntro() {
-    qs = qs.map((q) => shuffleOptions(q));   // every student sees the options in their own order; the answer key moves with them
+    if (!compInfo(exam)) qs = qs.map((q) => shuffleOptions(q));   // every student sees the options in their own order; the answer key moves with them
     if (exam.grouped && (exam.subjects || []).length) groups = exam.subjects.map((s) => ({ name: s.name, marks: Number(s.marks) || 0, list: shuffle(qs.filter((q) => q.subject === s.name)) })).filter((g) => g.list.length);
     if (!groups.length) groups = [{ name: exam.subject, marks: Number(exam.totalMarks) || qs.length, list: shuffle(qs.slice()) }];
     // "Questions per attempt": each student gets this many, picked at random from the pool (the lists are already shuffled)
@@ -156,10 +163,14 @@ onAuthStateChanged(auth, async (u) => {
       if (ci) { if (!ci.active) return stop("This competition has ended."); if ((await getDoc(doc(db, "compEntries", id + "_" + u.uid))).exists()) return stop("You have already written this competition. It can only be written once."); exam.maxAttempts = 1; }
       if (exam.maxAttempts > 0) { const r = await getDocs(query(collection(db, "results"), where("uid", "==", u.uid)));
         if (r.docs.filter((d) => d.data().examId === id).length >= exam.maxAttempts) return stop("No attempts left for this exam."); }
-      qs = (await getDocs(collection(db, "exams", id, "questions"))).docs.map((d) => ({ id: d.id, ...d.data() }));
+      if (ci) {
+        if (!(await confirmBox({ title: "Start competition?", message: "One attempt. The timer starts now and keeps running even if you leave.", confirmText: "Start", cancelText: "Not yet", icon: "exam" }))) return toHome("exams");
+        const d = await compApi({ action: "start", examId: id }); qs = d.questions; compLeft = d.left;
+      } else qs = (await getDocs(collection(db, "exams", id, "questions"))).docs.map((d) => ({ id: d.id, ...d.data() }));
       if (!qs.length) return stop("This exam has no questions yet.");
     }
     showIntro();
+    if (compLeft) $("start").click();
   } catch (err) { stop("We could not open this exam. " + window.friendly(err)); }
 });
 $("cancel").onclick = $("again").onclick = () => toHome(CH ? "ch" : SAVED ? "saved" : "exams"); $("lbb").onclick = () => (location.href = "home?tab=lb");
@@ -168,7 +179,7 @@ window.addEventListener("popstate", async () => { if (done || !startedAt) return
 $("start").onclick = () => {
   history.pushState({ exam: 1 }, "");
   $("intro").classList.add("hide"); $("run").classList.remove("hide"); $("timer").classList.remove("hide");
-  startedAt = Date.now(); endAt = startedAt + exam.duration * 60000;
+  startedAt = Date.now(); endAt = startedAt + (compLeft || exam.duration * 60000);
   window.onbeforeunload = () => (done ? undefined : "Your exam is still running.");
   tick = setInterval(() => { const left = endAt - Date.now(); if (left <= 0) return finish(true);
     const s = Math.ceil(left / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
@@ -215,10 +226,24 @@ function showXP(e, badges) {
 async function finish(auto) {
   if (done) return; done = true; clearInterval(tick); window.onbeforeunload = null; if (history.state && history.state.exam) history.back();
   // marks are set per exam: each subject's correct share is scaled to its marks, so the total always matches the exam's total marks
-  const breakdown = groups.map((g) => { const correct = g.list.filter((q) => ans[q.id] === q.correct).length; return { subject: g.name, correct, count: g.list.length, got: r2((correct / g.list.length) * g.marks), out: r2(g.marks) }; });
-  const score = r2(breakdown.reduce((a, b) => a + b.got, 0)), total = r2(breakdown.reduce((a, b) => a + b.out, 0)), correct = breakdown.reduce((a, b) => a + b.correct, 0);
-  const pct = total ? Math.min(100, Math.round((score / total) * 100)) : 0, grouped = groups.length > 1;
-  const seconds = Math.min(exam.duration * 60, Math.round((Date.now() - startedAt) / 1000));
+  const comp = !!compInfo(exam), grouped = groups.length > 1;
+  let graded = null;
+  if (comp) {   // the server grades and times competitions; keep trying until it answers
+    $("run").classList.add("hide"); $("timer").classList.add("hide"); $("msg").innerHTML = `<p style="color:var(--text)">Sending your answers…</p>`; $("msg").classList.remove("hide");
+    for (let n = 0; !graded; n++) {
+      try { graded = await compApi({ action: "submit", examId: id, answers: ans }); }
+      catch (e) {
+        if (e.final) return stop(e.message);
+        if (n < 2) await new Promise((r) => setTimeout(r, 3000));
+        else await confirmBox({ title: "Not sent yet", message: "Check your internet, then try again. Do not close this page.", confirmText: "Try again", cancelText: "Wait" });
+      }
+    }
+    $("msg").classList.add("hide");
+  }
+  const breakdown = graded ? graded.breakdown : groups.map((g) => { const correct = g.list.filter((q) => ans[q.id] === q.correct).length; return { subject: g.name, correct, count: g.list.length, got: r2((correct / g.list.length) * g.marks), out: r2(g.marks) }; });
+  const score = graded ? graded.score : r2(breakdown.reduce((a, b) => a + b.got, 0)), total = graded ? graded.total : r2(breakdown.reduce((a, b) => a + b.out, 0)), correct = graded ? graded.correct : breakdown.reduce((a, b) => a + b.correct, 0);
+  const pct = graded ? graded.pct : total ? Math.min(100, Math.round((score / total) * 100)) : 0;
+  const seconds = graded ? graded.seconds : Math.min(exam.duration * 60, Math.round((Date.now() - startedAt) / 1000));
   const log = flat.map((q) => ({ t: q.text, o: q.options, c: q.correct, a: ans[q.id] || "", e: q.explanation || "", s: grouped ? q.subject || "" : "", m: isMathSubject(q.subject || exam.subject) ? 1 : 0, q: String(q.id || ""), j: String(q.subject || exam.subject || ""), g: q.diagramSvg ? 1 : 0 }));
   $("run").classList.add("hide"); $("timer").classList.add("hide"); $("res").classList.remove("hide");
   $("rp").textContent = fmtMarks(score) + "/" + fmtMarks(total); $("rg").textContent = pct + "%"; $("rs").textContent = `${correct} of ${flat.length} correct` + (auto ? " · time up" : "");
@@ -228,13 +253,13 @@ async function finish(auto) {
   $("rev").innerHTML = reviewHTML(log, { act: true }); wireReview($("rev"));
   wireStudy($("rev"), log, { examId: id, examTitle: exam.title, subject: exam.subject, username: me.username || "", fig: (i) => (flat[i] && okSvg(flat[i].diagramSvg) ? flat[i].diagramSvg : "") });
   hydrate($("res"));
+  if (comp) { $("rstat").innerHTML = `<div class="ok"><b>${correct}</b><small>Correct</small></div>`; $("rev").innerHTML = ""; $("rvsum").textContent = "Answers are not shown for competitions"; }
   const name = me.name || user.displayName || "Student";
-  try { await addDoc(collection(db, "results"), { uid: user.uid, name, email: user.email, track: me.track || "", classId: me.classId || "", username: me.username || "", examId: id, title: exam.title, subject: exam.subject,
+  try { if (!comp) await addDoc(collection(db, "results"), { uid: user.uid, name, email: user.email, track: me.track || "", classId: me.classId || "", username: me.username || "", examId: id, title: exam.title, subject: exam.subject,
       score, total, pct, correct, questions: flat.length, breakdown: grouped ? breakdown : [], seconds, answers: log, createdAt: serverTimestamp() });
   } catch (e) { toast("Could not save your result: " + e.message, true); }
   const ci = compInfo(exam); let rankTxt = "";
-  if (ci) { try { await setDoc(doc(db, "compEntries", id + "_" + user.uid), { examId: id, uid: user.uid, name: me.username || name, className: me.className || "", photoURL: me.photoURL || "", track: me.track || "", score, total, pct, seconds, createdAt: serverTimestamp() });
-      const all = ranked((await getDocs(query(collection(db, "compEntries"), where("examId", "==", id)))).docs.map((d) => d.data())), at = all.findIndex((x) => x.uid === user.uid);
+  if (ci) { try { const all = ranked((await getDocs(query(collection(db, "compEntries"), where("examId", "==", id)))).docs.map((d) => d.data())), at = all.findIndex((x) => x.uid === user.uid);
       if (at >= 0) { $("rs").textContent += ` · Competition rank #${at + 1} of ${all.length}`; rankTxt = `Rank #${at + 1} of ${all.length}`; } } catch (e) { toast("Could not enter the scoreboard: " + e.message, true); } }
   if (CH && chData) {
     try { await setDoc(doc(db, "challenges", CH, "scores", user.uid), scoreDoc(user, me, { pct, score, total, seconds })); } catch (e) { console.warn("challenge score not saved", e); }

@@ -266,7 +266,13 @@ service cloud.firestore {
     match /exams/{examId} {
       allow read: if signedIn() && (resource.data.published == true || isAdmin());
       allow write: if isAdmin();
-      match /questions/{qid} { allow read: if signedIn(); allow write: if isAdmin(); }
+      // Competition questions (with answers) stay private until the winners are verified. Students get them from /api/comp.
+      match /questions/{qid} {
+        allow read: if isAdmin() || (signedIn()
+          && (get(/databases/$(database)/documents/exams/$(examId)).data.get('comp', {}).get('on', false) != true
+              || get(/databases/$(database)/documents/exams/$(examId)).data.comp.get('verified', false) == true));
+        allow write: if isAdmin();
+      }
     }
 
     match /results/{id} {
@@ -278,13 +284,9 @@ service cloud.firestore {
 
     // Competition scoreboard: one entry per student per competition, written once, only while it is open.
     match /compEntries/{eid} {
-      function ex(id) { return get(/databases/$(database)/documents/exams/$(id)).data; }
       allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
-        && eid == request.resource.data.examId + '_' + request.auth.uid
-        && request.resource.data.pct is number && request.resource.data.pct >= 0 && request.resource.data.pct <= 100
-        && ex(request.resource.data.examId).get('comp', {}).get('on', false) == true
-        && request.time.toMillis() <= ex(request.resource.data.examId).comp.endsAt + ex(request.resource.data.examId).duration * 60000 + 180000;
+      // Only the server (api/comp.js) writes entries.
+      allow create: if false;
       // Nobody can change a score. Only the admin, while reviewing a closed competition, can mark an entry dq (disqualified) or restore it.
       allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dq']);
       allow delete: if isAdmin();
