@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0f5fe">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script>(function(){var p=location.pathname;if(/\.html$/.test(p)&&!/\/404\.html$/.test(p))try{history.replaceState(history.state,"",p.replace(/\/index\.html$/,"/").replace(/\.html$/,"")+location.search+location.hash)}catch(e){}})()</script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0f5fe">
 <script src="theme.js"></script><script>window.__APP="teacher"</script>
 <title>Teacher portal</title><link rel="stylesheet" href="portal.css">
 <style>.hd{background:var(--surface);border-bottom:1px solid var(--border);color:var(--text);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10;gap:10px}
@@ -28,7 +28,7 @@ import { doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, serverT
 const $ = (i) => document.getElementById(i); let user, t, tMem = [], tQ = "", classes = [], subj = {}, unChat = null;
 const ready = hideSplash; watchEmoji(); watchUpdates();
 onAuthStateChanged(auth, async (u) => {
-  if (!u) { try { localStorage.removeItem("jp_teacher_in"); } catch (e) {} return location.replace("teacher-login.html"); }
+  if (!u) { try { localStorage.removeItem("jp_teacher_in"); } catch (e) {} return location.replace("teacher-login"); }
   try { localStorage.setItem("jp_teacher_in", "1"); } catch (e) {}
   user = u; const ref = doc(db, "teachers", u.uid);
   try { let s = await getDoc(ref); if (!s.exists()) { await setDoc(ref, { name: u.displayName || u.email, email: u.email, approved: false, createdAt: serverTimestamp() }); s = await getDoc(ref); } t = s.data(); }

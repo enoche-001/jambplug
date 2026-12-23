@@ -1,10 +1,17 @@
 /* Competitions: an admin marks an exam as a competition (end time, one attempt).
-   Every finished attempt writes one entry to compEntries/{examId}_{uid}; this file only draws them. */
+   Every finished attempt writes one entry to compEntries/{examId}_{uid}; this file only draws them.
+   An entry the admin disqualified carries dq:true and never counts in any ranking. */
 import { esc, ic, avatar } from "./app.js";
 export const compInfo = (e) => { const c = e && e.comp; if (!c || !c.on || !c.endsAt) return null; const now = Date.now(); return { end: c.endsAt, active: now < c.endsAt, recent: now < c.endsAt + 3 * 864e5 }; };
 /* true once nobody can enter any more (closing time + exam length + the 3 minutes the rules allow) */
 export const compOver = (e) => { const c = e && e.comp; return !!(c && c.on && c.endsAt && Date.now() > c.endsAt + (Number(e.duration) || 0) * 60000 + 180000); };
-export const ranked = (list) => [...(list || [])].sort((a, b) => (b.pct || 0) - (a.pct || 0) || (b.score || 0) - (a.score || 0) || (a.seconds || 0) - (b.seconds || 0));
+export const ranked = (list) => [...(list || [])].filter((x) => !x.dq).sort((a, b) => (b.pct || 0) - (a.pct || 0) || (b.score || 0) - (a.score || 0) || (a.seconds || 0) - (b.seconds || 0));
+/* Where a competition is in its life: "live" (open) > "closing" (closed, last attempts finishing) > "review" (closed, waiting for the admin to verify)
+   > "published" (verified: winners are in the Hall of Fame). Set up in Admin > Exams, finished in Admin > Hall of Fame. */
+export const compStage = (e) => { const c = e && e.comp; if (!c || !c.on || !c.endsAt) return ""; if (c.verified) return "published"; if (Date.now() < c.endsAt) return "live"; return compOver(e) ? "review" : "closing"; };
+/* Prize for place i (0 = 1st). One prize line is shared by every winner; otherwise one line per place. */
+export const prizeOf = (c, i) => { const p = (c && Array.isArray(c.prizes) ? c.prizes : []).filter(Boolean); return p.length === 1 ? p[0] : p[i] || ""; };
+export const placeText = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10 > 3 ? 0 : n % 10]);
 const t12 = (d) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 export function closesText(ms) {
   const d = new Date(ms), t = new Date(), tm = new Date(); tm.setDate(t.getDate() + 1);

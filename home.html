@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script>(function(){var p=location.pathname;if(/\.html$/.test(p)&&!/\/404\.html$/.test(p))try{history.replaceState(history.state,"",p.replace(/\/index\.html$/,"/").replace(/\.html$/,"")+location.search+location.hash)}catch(e){}})()</script>
 <meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#f0f5fe"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -44,7 +44,7 @@
 
 <script>/* Instant open: paint the last copy of this screen (and scroll spot when coming back) at once, while the app wakes up behind it. */
 (function(){try{if(localStorage.getItem("jp_in")!=="1")return;var t=new URLSearchParams(location.search).get("tab")||"dash",g=JSON.parse(localStorage.getItem("jp_g_"+t));if(!g||Date.now()-g.at>2592e5)return;
-var r=/\/(exam|learn)\.html/.test(document.referrer)||((performance.getEntriesByType("navigation")[0]||{}).type==="back_forward");
+var r=/\/(exam|learn)(\.html|\?|$)/.test(document.referrer)||((performance.getEntriesByType("navigation")[0]||{}).type==="back_forward");
 var d=document.createElement("div");d.id="jpghost";d.setAttribute("aria-hidden","true");d.setAttribute("inert","");d.style.cssText="position:fixed;inset:0;z-index:150;pointer-events:none;background:var(--bg)";d.innerHTML=g.h;document.body.appendChild(d);document.documentElement.classList.add("nosp");var c=d.querySelector(".content");if(c&&r)c.scrollTop=g.sc;
 var off=function(){var e=document.getElementById("jpghost");if(e)e.remove();window.__ghostOff=null};window.__ghostOff=function(){requestAnimationFrame(function(){requestAnimationFrame(off)})};setTimeout(off,6000)}catch(e){}})();</script>
 <script type="module">
@@ -79,7 +79,7 @@ const TITLES = { dash: ["Home"], learn: ["Learn"], exams: ["Exams"], ch: ["Chall
 // (never in the database), so abandoned sign-ups leave nothing behind.
 let isNew = false;
 onAuthStateChanged(auth, async (u) => {
-  if (!u) { try { localStorage.removeItem("jp_in"); localStorage.removeItem("jp_uid"); Object.keys(localStorage).filter((k) => k.indexOf("jp_g_") === 0).forEach((k) => localStorage.removeItem(k)); } catch (e) {} return location.replace("login.html"); }
+  if (!u) { try { localStorage.removeItem("jp_in"); localStorage.removeItem("jp_uid"); Object.keys(localStorage).filter((k) => k.indexOf("jp_g_") === 0).forEach((k) => localStorage.removeItem(k)); } catch (e) {} return location.replace("login"); }
   try { localStorage.setItem("jp_in", "1"); localStorage.setItem("jp_uid", u.uid); } catch (e) {}
   user = u; let s;
   { const cm = cLoad("me"); if (cm && cm.username && cm.classId) { me = { ...cm, welcomePending: false }; isNew = false; next(); refreshMe(); return; } }   // saved profile: open at once, check it quietly after
@@ -105,9 +105,9 @@ async function refreshMe() {
   try { const s = await getDoc(doc(db, "users", user.uid)); if (!s.exists()) return; const d = s.data();
     if (!d.classId || !d.username) { try { localStorage.removeItem(CK("me")); } catch (e) {} return location.reload(); }   // the account was reset: start the sign-up steps again
     if (d.welcomePending === true) sendWelcome(user).then((ok) => { if (ok) updateDoc(doc(db, "users", user.uid), { welcomePending: false }).catch(() => {}); });
-    const n = { ...d, welcomePending: false }; if (!same(n, me)) { me = n; cSave("me", n); paintUser(); paintBadges(); } } catch (e) {} }
+    const n = { ...d, welcomePending: false }; if (!same(n, me)) { me = n; cSave("me", n); paintUser(); paintBadges(); checkWins(); } } catch (e) {} }
 function next() { if (!me.username) showUsername(); else if (!me.classId) showClassPick(); else { $("setup").classList.add("hide"); if (goNext()) return; startShell(); } }
-function goNext() { let n = null; try { n = localStorage.getItem("jp_next"); localStorage.removeItem("jp_next"); } catch (e) {} if (n && /^exam\.html\?ch=[a-z0-9]{6,20}$/.test(n)) { location.replace(n); return true; } return false; }
+function goNext() { let n = null; try { n = localStorage.getItem("jp_next"); localStorage.removeItem("jp_next"); } catch (e) {} if (n && /^exam(\.html)?\?ch=[a-z0-9]{6,20}$/.test(n)) { location.replace(n); return true; } return false; }
 
 /* ---------- setup: username, then class ---------- */
 const steps = (n, label) => `<div class="steps" aria-hidden="true"><span class="${n >= 1 ? "on" : ""}">${n > 1 ? ic("check") : 1}</span><i class="${n > 1 ? "on" : ""}"></i><span class="${n >= 2 ? "on" : ""}">2</span></div><div class="step-l">Step ${n} of 2 · ${label}</div>`;
@@ -170,7 +170,7 @@ async function startShell() {
   $("bnav").querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => goTab(b.dataset.k))); $("fab").onclick = openQuick;
   $("ahAv").onclick = () => go("profile"); $("ahBell").innerHTML = ic("bell") + '<i class="bell-dot hide"></i>'; $("ahBell").onclick = () => go("ann"); paintMe();
   const sv = { anns: cLoad("anns"), exams: cLoad("exams"), results: cLoad("results"), tuts: cLoad("tuts") }, hadAll = !!(sv.anns && sv.exams && sv.results);
-  if (sv.anns) { anns = sv.anns; H.anns = true; } if (sv.exams) { exams = sv.exams; H.exams = true; } if (sv.tuts) { tuts = sv.tuts; H.tuts = true; } if (sv.results) { results = sv.results; H.results = true; }
+  if (sv.anns) { anns = sv.anns.filter(annFresh); H.anns = true; } if (sv.exams) { exams = sv.exams; H.exams = true; } if (sv.tuts) { tuts = sv.tuts; H.tuts = true; } if (sv.results) { results = sv.results; H.results = true; }
   if (RET) { try { const f = JSON.parse(sessionStorage.getItem("jp_exf")); if (f) { exView = f.v || exView; exSub = f.s || ""; exQ = f.q || ""; exYr = f.y || ""; lnSub = f.ls || ""; lnQ = f.lq || ""; document.querySelectorAll("#exView button").forEach((x) => x.classList.toggle("on", x.dataset.v === exView)); } } catch (e) {} }
   const first = new URLSearchParams(location.search).get("tab") || "dash"; go(first, "init"); ready();
   const rs = await Promise.all([loadSubjects(), loadAnns(), loadExams(), loadResults(), loadSaved(user.uid), loadTuts()]); subj = rs[0]; paintBell(); annPopCheck();
@@ -181,7 +181,7 @@ let cur = "dash", depth = 0;
 /* Scroll memory: every tab remembers where you were. Going back (or switching tabs, or closing an exam / tutorial) puts you right there, never at the top. */
 let keepSc = false;
 const SC = (() => { try { return JSON.parse(sessionStorage.getItem("jp_sc") || "{}"); } catch (e) { return {}; } })();
-const RET = (() => { try { return /\/(exam|learn)\.html/.test(document.referrer) || ((performance.getEntriesByType("navigation")[0] || {}).type === "back_forward"); } catch (e) { return false; } })();
+const RET = (() => { try { return /\/(exam|learn)(\.html|\?|$)/.test(document.referrer) || ((performance.getEntriesByType("navigation")[0] || {}).type === "back_forward"); } catch (e) { return false; } })();
 addEventListener("pageshow", (ev) => { if (!ev.persisted || !user || !me) return; enableNetwork(db).catch(() => {}); Object.keys(T).forEach((k) => (T[k] = 0)); DV++; go(cur, "pop"); });   // came back from an exam or tutorial: same screen, same place, newest data
 const goTab = (k) => { if (k === cur && !(k === "dm" && dmWith)) { $("content").scrollTo({ top: 0, behavior: "smooth" }); closeSb && closeSb(); return; } keepSc = true; try { go(k); } finally { keepSc = false; } };
 function snapGhost() { try { const sh = $("shell"); if (!sh || sh.classList.contains("hide") || !cur || cur === "chat" || cur === "dm") return; if (document.querySelector(".modal:not(.hide),.dlg,.ssheet")) return;
@@ -249,7 +249,9 @@ const cLoad = (n) => { try { const t = localStorage.getItem(CK(n)); return t ? J
 const same = (a, b) => { try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return false; } };
 const nameOf = (f) => (f === loadAnns ? "anns" : f === loadExams ? "exams" : f === loadTuts ? "tuts" : "results");
 // Each loader returns true only when the list really changed. On a failed fetch the saved copy stays on screen.
-async function loadAnns() { try { const s = await getDocs(query(collection(db, "announcements"), orderBy("createdAt", "desc")));
+/* Announcements live 30 days: only those are ever read (keeps the database light); the admin panel and a TTL policy delete the old ones. */
+const ANN_DAYS = 30, annFresh = (a) => !a.createdAt || !a.createdAt.seconds || a.createdAt.seconds > Date.now() / 1000 - ANN_DAYS * 86400;
+async function loadAnns() { try { const s = await getDocs(query(collection(db, "announcements"), where("createdAt", ">", Timestamp.fromMillis(Date.now() - ANN_DAYS * 864e5)), orderBy("createdAt", "desc")));
   const n = s.docs.map((d) => d.data()).filter((a) => a.audience === "all" || a.audience === me.track || (Array.isArray(a.winners) && a.winners.some((w) => w.uid === user.uid))); H.anns = true; T.anns = Date.now();
   if (same(n, anns)) return false; anns = n; cSave("anns", n); DV++; return true; } catch (e) { return false; } }
 async function loadExams() { try { const [s, sj] = await Promise.all([getDocs(query(collection(db, "exams"), where("published", "==", true))), loadSubjects()]);
@@ -274,7 +276,7 @@ const annCard = (a, rd) => { const nw = !annIsRead(a, rd), ws = annWinners(a), d
 const annWinHTML = (a) => { const ws = annWinners(a); if (!ws.length) return ""; const mine = annMine(a);
   return `<div class="adw${mine ? " mine" : ""}">${mine ? `<div class="adw-you"><span class="adw-ti">${ic("trophy")}</span><div><b>You won!</b><small>The official PrepHub account will send you a chat about your prize. Check your Chats.</small></div></div>` : `<div class="adw-top"><span class="adw-ti">${ic("trophy")}</span><b>${ws.length > 1 ? "Winners" : "Winner"}</b></div>`}
     <div class="adw-meta">${a.comp ? `<span class="adw-c"><small>Competition</small><b>${esc(a.comp)}</b></span>` : ""}${a.prize ? `<span class="adw-c"><small>Prize</small><b>${esc(a.prize)}</b></span>` : ""}</div>
-    <div class="adw-list">${ws.map((w) => `<div class="adw-w${w.uid === user.uid ? " me" : ""}">${avatar(w.photoURL, wName(w), "av", w.uid === user.uid, w.uid)}<span class="grow"><b>${esc(wName(w))}${w.uid === user.uid ? " (you)" : ""}</b>${w.username ? `<small>@${esc(w.username)}</small>` : ""}</span></div>`).join("")}</div></div>`; };
+    <div class="adw-list">${ws.map((w) => `<div class="adw-w${w.uid === user.uid ? " me" : ""}">${avatar(w.photoURL, wName(w), "av", w.uid === user.uid, w.uid)}<span class="grow"><b>${esc(wName(w))}${w.uid === user.uid ? " (you)" : ""}</b>${w.username || w.prize ? `<small>${w.username ? "@" + esc(w.username) : ""}${w.username && w.prize ? " · " : ""}${w.prize ? esc(w.prize) : ""}</small>` : ""}</span></div>`).join("")}</div></div>`; };
 function openAnn(id) {
   const a = anns.find((x) => annId(x) === id); if (!a) return; markRead(a);
   $("mbox").innerHTML = `<div class="adt"><div class="adt-h"><button type="button" class="btn ghost sm" id="mx" aria-label="Back to announcements">${ic("back")}<span>Back</span></button><small>${fmtDate(a.createdAt)}</small></div><h3 class="adt-t">${esc(a.title)}</h3>${annWinHTML(a)}<div class="adt-b">${esc(a.body).replace(/\n/g, "<br>")}</div></div>`;
@@ -428,10 +430,10 @@ function watchComps() {
 }
 $("content").addEventListener("click", (ev) => {
   const st = ev.target.closest("[data-cstart]"), vw = ev.target.closest("[data-cview]"), tg = ev.target.closest("[data-ctog]");
-  if (tg) { compOpen = !compOpen; paintComps(); } else if (st) location.href = "exam.html?id=" + st.dataset.cstart; else if (vw) { compId = vw.dataset.cview; go("comp"); }
+  if (tg) { compOpen = !compOpen; paintComps(); } else if (st) location.href = "exam?id=" + st.dataset.cstart; else if (vw) { compId = vw.dataset.cview; go("comp"); }
 });
 function renderComp() {
-  const e = exams.find((x) => x.id === compId) || (hall || []).map((h) => h.e).find((x) => x.id === compId), box = $("s-comp");
+  const e = exams.find((x) => x.id === compId) || (hall || []).map(hallExam).find((x) => x.id === compId), box = $("s-comp");
   if (!e) { box.innerHTML = '<div class="panel"><p class="empty">This competition is not available.</p></div>'; return; }
   const draw = (list) => { box.innerHTML = scoreboardHTML(e, list, user.uid); };
   draw(compData[e.id] || []);
@@ -442,7 +444,7 @@ function quickSubs() { const offered = new Set(); exams.forEach((e) => (e.groupe
   return subjectsFor(subj, me.track).filter((x) => offered.has(nzs(x))); }
 function startQuick(sub) {
   try { sessionStorage.setItem("jp_mock", JSON.stringify({ title: "Quick 10 · " + sub, subjects: [sub], counts: { [sub]: 10 }, duration: 10, kind: "quick" })); } catch (e) { return toast("Could not start on this browser", true); }
-  location.href = "exam.html?mock=1";
+  location.href = "exam?mock=1";
 }
 function bindEngage(root, subs) {
   root.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go)));
@@ -458,7 +460,7 @@ function renderChallenges() {
 async function friendPanel() {
   const list = await myChallenges(user.uid); if (cur !== "ch" || !$("chfr")) return;
   $("chfr").innerHTML = `<div class="panel"><div class="panel-h"><h3>${ic("users")}Friend challenges</h3><span class="tag gray">${list.length}</span></div>${list.length ? list.map((c) => `<div class="item"><div class="row sp"><b>${esc(c.subject || "Quick 10")}</b><small>${fmtDate(c.createdAt)}</small></div><div class="wrapb"><button class="btn ghost sm" data-chv="${esc(c.id)}">Scoreboard</button><button class="btn ghost sm" data-chs="${esc(c.id)}" data-sub="${esc(c.subject || "")}">Share link</button></div></div>`).join("") : '<p class="empty">Finish a Quick 10, then tap Challenge a friend. Your friend answers the same questions and you compare scores.</p>'}</div>`;
-  $("chfr").querySelectorAll("[data-chv]").forEach((b) => (b.onclick = () => (location.href = "exam.html?ch=" + b.dataset.chv)));
+  $("chfr").querySelectorAll("[data-chv]").forEach((b) => (b.onclick = () => (location.href = "exam?ch=" + b.dataset.chv)));
   $("chfr").querySelectorAll("[data-chs]").forEach((b) => (b.onclick = async () => { const r = await shareChallenge(b.dataset.chs, { pct: null, subject: b.dataset.sub }); if (r === "copied") toast("Link copied. Send it to your friend."); }));
 }
 /* ---------- my saved questions ---------- */
@@ -479,47 +481,45 @@ async function renderSaved() {
       <button class="btn gold full" id="svGo">Practise ${Math.min(20, shown.length)} question${Math.min(20, shown.length) === 1 ? "" : "s"}</button></div>
     <div class="rvlist">${shown.map(card).join("")}</div>`;
   if ($("svSub")) $("svSub").onchange = () => { svSub = $("svSub").value; renderSaved(); };
-  $("svGo").onclick = () => { try { sessionStorage.setItem("jp_saved", JSON.stringify({ subject: svSub, count: 20 })); } catch (e) { return toast("Could not start on this browser", true); } location.href = "exam.html?saved=1"; };
+  $("svGo").onclick = () => { try { sessionStorage.setItem("jp_saved", JSON.stringify({ subject: svSub, count: 20 })); } catch (e) { return toast("Could not start on this browser", true); } location.href = "exam?saved=1"; };
   box.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = async () => { b.disabled = true; try { await unsaveQuestion(user.uid, b.dataset.rm); toast("Removed from My saved", "info"); renderSaved(); } catch (e) { b.disabled = false; toast("Could not remove: " + e.message, true); } }));
 }
-/* ---------- hall of fame: winners of finished competitions ---------- */
-let hall = null;
+/* ---------- hall of fame ---------- */
+/* One small record per competition (hallOfFame/{examId}), written by the admin when the closed competition is verified and published.
+   Nothing here is worked out on the phone any more, and an announcement never changes it. */
+let hall = null, hallW = [];
+const hallExam = (h) => ({ id: h.examId || h.id, title: h.title, subject: h.subject || "", comp: { on: true, endsAt: h.endsAt } });
 async function loadHall(force) {
   if (hall && !force) return hall;
-  const s = await getDocs(query(collection(db, "exams"), where("published", "==", true)));
-  const ended = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter(compOver).sort((a, b) => b.comp.endsAt - a.comp.endsAt).slice(0, 30);
-  const lists = await Promise.all(ended.map(async (e) => { try { return { e, list: ranked((await getDocs(query(collection(db, "compEntries"), where("examId", "==", e.id)))).docs.map((d) => d.data())) }; } catch (x) { return { e, list: [] }; } }));
-  hall = lists.filter((x) => x.list.length); return hall;
+  hall = (await getDocs(query(collection(db, "hallOfFame"), orderBy("endsAt", "desc"), limit(30)))).docs.map((d) => ({ id: d.id, ...d.data() })); return hall;
 }
-let hallW = [];
+// Special awards the admin added by hand (not from a competition). Older winner announcements also live here.
 async function loadHallWinners() { try { hallW = (await getDocs(query(collection(db, "hallWinners"), orderBy("createdAt", "desc"), limit(60)))).docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { hallW = []; } return hallW; }
-const hallWinHTML = () => hallW.length ? `<div class="panel"><div class="panel-h"><h3>${ic("trophy")}Competition winners</h3><span class="tag gray">${hallW.length}</span></div>${hallW.map((w) => `<div class="cb-row ${w.uid === user.uid ? "me" : ""}"><span class="cb-r">${ic("trophy")}</span>${avatar(w.photoURL, w.name || w.username, "av", w.uid === user.uid, w.uid)}<div class="grow"><b>${esc(w.name || (w.username ? "@" + w.username : "Student"))}${w.uid === user.uid ? " (you)" : ""}</b><small>${esc(w.comp || "Competition")}${w.prize ? " · " + esc(w.prize) : ""}</small></div><small class="cb-d">${fmtDate(w.createdAt)}</small></div>`).join("")}</div>` : "";
+const hallWinHTML = () => hallW.length ? `<div class="panel"><div class="panel-h"><h3>${ic("award")}Special awards</h3><span class="tag gray">${hallW.length}</span></div>${hallW.map((w) => `<div class="cb-row ${w.uid === user.uid ? "me" : ""}"><span class="cb-r">${ic("trophy")}</span>${avatar(w.photoURL, w.name || w.username, "av", w.uid === user.uid, w.uid)}<div class="grow"><b>${esc(w.name || (w.username ? "@" + w.username : "Student"))}${w.uid === user.uid ? " (you)" : ""}</b><small>${esc(w.comp || "Competition")}${w.prize ? " · " + esc(w.prize) : ""}</small></div><small class="cb-d">${fmtDate(w.createdAt)}</small></div>`).join("")}</div>` : "";
 async function renderHall() {
   const box = $("s-hall"); if (!box.querySelector(".panel,.cb-row")) box.innerHTML = skel(3);
   try { await Promise.all([loadHall(), loadHallWinners()]); } catch (e) { if (cur === "hall") box.innerHTML = '<div class="panel"><p class="empty">Could not load. Check your internet and try again.</p></div>'; return; }
   if (cur !== "hall") return;
-  if (!hall.length) { box.innerHTML = hallW.length ? hallWinHTML() : `<div class="panel"><div class="panel-h"><h3>${ic("crown")}Hall of Fame</h3></div><p class="empty">No competition has finished yet. When one closes, its winners appear here.</p></div>`; return; }
-  const wins = new Map(); hall.forEach(({ list }) => { const w = list[0], x = wins.get(w.uid) || { uid: w.uid, name: w.name, photoURL: w.photoURL, n: 0 }; x.n++; wins.set(w.uid, x); });
+  if (!hall.length) { box.innerHTML = hallW.length ? hallWinHTML() : `<div class="panel"><div class="panel-h"><h3>${ic("crown")}Hall of Fame</h3></div><p class="empty">No winners yet. When a competition closes and the PrepHub team has checked the results, the winners appear here.</p></div>`; return; }
+  const wins = new Map(); hall.forEach((h) => { const w = (h.winners || [])[0]; if (!w) return; const x = wins.get(w.uid) || { uid: w.uid, name: w.name, photoURL: w.photoURL, n: 0 }; x.n++; wins.set(w.uid, x); });
   const champs = [...wins.values()].sort((a, b) => b.n - a.n || String(a.name).localeCompare(String(b.name))).slice(0, 5);
-  const row = (x, k) => `<div class="cb-row top${k + 1} ${x.uid === user.uid ? "me" : ""}"><span class="cb-r">${ic("trophy")}<b>${k + 1}</b></span>${avatar(x.photoURL, x.name, "av", false, x.uid)}<div class="grow"><b>${esc(x.name || "student")}${x.uid === user.uid ? " (you)" : ""}</b><small>${esc(x.className || "")}${x.seconds ? " · " + Math.floor(x.seconds / 60) + ":" + String(x.seconds % 60).padStart(2, "0") : ""}</small></div><span class="cb-p">${x.pct}%</span></div>`;
-  const card = ({ e, list }) => { const at = list.findIndex((x) => x.uid === user.uid);
-    return `<div class="hof"><div class="hof-t"><span class="comp-tag">${ic("trophy")}Winner</span><small>${new Date(e.comp.endsAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</small></div><b class="comp-t">${esc(e.title)}</b><small class="comp-s">${esc(e.subject || "")} · ${list.length} ${list.length === 1 ? "entry" : "entries"}</small>
-      ${list.slice(0, 3).map(row).join("")}${at >= 3 ? `<div class="comp-me">You finished <b>#${at + 1}</b> of ${list.length} with ${list[at].pct}%</div>` : ""}<button class="btn ghost sm full" data-cview="${esc(e.id)}">Full scoreboard</button></div>`; };
-  box.innerHTML = `${hallWinHTML()}${champs.length ? `<div class="panel"><div class="panel-h"><h3>${ic("crown")}Most wins</h3></div>${champs.map((c, k) => `<div class="cb-row ${c.uid === user.uid ? "me" : ""}"><span class="cb-r"><b>${k + 1}</b></span>${avatar(c.photoURL, c.name, "av", false, c.uid)}<div class="grow"><b>${esc(c.name || "student")}${c.uid === user.uid ? " (you)" : ""}</b></div><span class="cb-p">${c.n} win${c.n === 1 ? "" : "s"}</span></div>`).join("")}</div>` : ""}
-    <div class="group-l">${ic("trophy")} Past competitions</div>${hall.map(card).join("")}`;
+  const row = (w, k) => `<div class="cb-row top${k + 1} ${w.uid === user.uid ? "me" : ""}"><span class="cb-r">${ic("trophy")}<b>${k + 1}</b></span>${avatar(w.photoURL, w.name || w.username, "av", false, w.uid)}<div class="grow"><b>${esc(w.name || (w.username ? "@" + w.username : "student"))}${w.uid === user.uid ? " (you)" : ""}</b><small>${esc(w.className || "")}${w.seconds ? (w.className ? " · " : "") + Math.floor(w.seconds / 60) + ":" + String(w.seconds % 60).padStart(2, "0") : ""}${w.prize ? " · " + esc(w.prize) : ""}</small></div><span class="cb-p">${w.pct}%</span></div>`;
+  const card = (h) => { const ws = h.winners || [], n = h.entries || 0;
+    return `<div class="hof"><div class="hof-t"><span class="comp-tag">${ic("trophy")}${ws.length > 1 ? "Winners" : "Winner"}</span><small>${new Date(h.endsAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</small></div><b class="comp-t">${esc(h.title)}</b><small class="comp-s">${esc(h.subject || "")}${h.subject ? " · " : ""}${n} ${n === 1 ? "entry" : "entries"}</small>
+      ${ws.map(row).join("")}<button class="btn ghost sm full" data-cview="${esc(h.examId || h.id)}">Full scoreboard</button></div>`; };
+  box.innerHTML = `${champs.length ? `<div class="panel"><div class="panel-h"><h3>${ic("crown")}Most wins</h3></div>${champs.map((c, k) => `<div class="cb-row ${c.uid === user.uid ? "me" : ""}"><span class="cb-r"><b>${k + 1}</b></span>${avatar(c.photoURL, c.name, "av", false, c.uid)}<div class="grow"><b>${esc(c.name || "student")}${c.uid === user.uid ? " (you)" : ""}</b></div><span class="cb-p">${c.n} win${c.n === 1 ? "" : "s"}</span></div>`).join("")}</div>` : ""}
+    <div class="group-l">${ic("trophy")} Competition winners</div>${hall.map(card).join("")}${hallWinHTML()}`;
 }
-// A student who finished first in a closed competition gets the Competition winner badge (checked once per competition, on this phone).
-async function checkWins() {
+// The admin puts a winner in the Hall of Fame (and writes compWon + the winner badge) when the closed competition is verified.
+// Here the student just gets a "You won!" note once on this phone. Nothing is read or worked out: it only compares me.compWon with what this phone has already shown.
+function checkWins() {
   try {
-    const mine = new Set(results.map((r) => r.examId)), won = new Set(me.compWon || []), SK = "jp_cw_" + user.uid; let seen = []; try { seen = JSON.parse(localStorage.getItem(SK)) || []; } catch (e) {}
-    const cand = exams.filter((e) => compOver(e) && mine.has(e.id) && !won.has(e.id) && !seen.includes(e.id)); if (!cand.length) return;
-    const wins = [], lost = [];
-    for (const e of cand) { const r = ranked((await getDocs(query(collection(db, "compEntries"), where("examId", "==", e.id)))).docs.map((d) => d.data())); (r[0] && r[0].uid === user.uid ? wins : lost).push(e); }
-    if (lost.length) { try { localStorage.setItem(SK, JSON.stringify([...seen, ...lost.map((e) => e.id)].slice(-100))); } catch (e) {} }
-    if (!wins.length) return;
-    await updateDoc(doc(db, "users", user.uid), { compWon: arrayUnion(...wins.map((e) => e.id)), badges: arrayUnion("comp_winner") });
-    me.compWon = [...(me.compWon || []), ...wins.map((e) => e.id)]; me.badges = [...new Set([...(me.badges || []), "comp_winner"])];
-    toast(wins.length > 1 ? `You won ${wins.length} competitions! Winner badge added.` : `You won ${wins[0].title}! Winner badge added.`); if (cur === "profile") renderProfile();
+    const SK = "jp_cw2_" + user.uid, won = (me && me.compWon) || []; let seen = null; try { seen = JSON.parse(localStorage.getItem(SK)); } catch (e) {}
+    if (!Array.isArray(seen)) { localStorage.setItem(SK, JSON.stringify(won)); return; }   // first time on this phone: old wins are not announced again
+    const fresh = won.filter((id) => !seen.includes(id)); if (!fresh.length) return;
+    localStorage.setItem(SK, JSON.stringify(won));
+    const t = (exams.find((e) => e.id === fresh[0]) || {}).title;
+    toast(fresh.length > 1 ? `You won ${fresh.length} competitions! Winner badge added.` : `You won${t ? " " + t : ""}! Winner badge added.`); if (cur === "profile") renderProfile();
   } catch (e) { console.warn("win check", e); }
 }
 const subLabel = (e) => (e.grouped ? "Grouped" : e.subject);
@@ -550,10 +550,10 @@ function openMock() {
     if (subs.some((x) => !x)) return toast("Choose all 3 subjects", true); if (new Set(subs).size < 3) return toast("Subjects must be different", true);
     const z = MOCK_SIZES.find((x) => x[0] === $("msz").value), counts = {}; common.forEach((x) => (counts[x] = z[2])); subs.forEach((x) => (counts[x] = z[3]));
     try { sessionStorage.setItem("jp_mock", JSON.stringify({ title: "JAMB Mock · " + subs.join(", "), subjects: [...common, ...subs], counts, duration: z[4] })); localStorage.setItem("jp_mock_last", JSON.stringify({ subs, size: z[0] })); } catch (e) { return toast("Could not start the mock on this browser", true); }
-    location.href = "exam.html?mock=1"; };
+    location.href = "exam?mock=1"; };
 }
 /* ---------- learn: tutorials (lesson notes + flashcards) for this student's class ---------- */
-const openTut = (tid) => (location.href = "learn.html?id=" + tid);
+const openTut = (tid) => (location.href = "learn?id=" + tid);
 const tutProg = (t) => { try { return JSON.parse(lsGet("jp_tps_" + user.uid + "_" + t.id)) || null; } catch (e) { return null; } };
 const tutLine = (t) => { const p = tutProg(t), bits = [];
   if (t.sectionCount) bits.push(`${ic("book")} ${t.sectionCount} section${t.sectionCount === 1 ? "" : "s"}`); if (t.cardCount) bits.push(`${ic("layers")} ${t.cardCount} card${t.cardCount === 1 ? "" : "s"}`); return { meta: bits.join(' <span class="sep">|</span> '), prog: p ? [p.r ? "Read" : "", p.n ? p.k + "/" + p.n + " cards known" : ""].filter(Boolean).join(" · ") : "" }; };
@@ -598,7 +598,7 @@ function renderExams() {
   const names = [...groups.keys()].sort((x, y) => (x === "Grouped") - (y === "Grouped") || x.localeCompare(y)), searching = !!exQ.trim() || !!exSub || !!exYr || names.length === 1;
   $("exlist").innerHTML = names.map((n) => fold(esc(n === "Grouped" ? "Grouped exams" : n), `<div class="grid2">${groups.get(n).map(card).join("")}</div>`, { icon: n === "Grouped" ? "layers" : "book", badge: groups.get(n).length + (exView === "pq" ? (groups.get(n).length === 1 ? " paper" : " papers") : groups.get(n).length === 1 ? " exam" : " exams"), open: searching || exOpen.has(n) })).join("");
   $("exlist").querySelectorAll(".fold").forEach((f, i) => { f.querySelector(".fold-h").addEventListener("click", () => { const n = names[i]; if (f.classList.contains("open")) exOpen.add(n); else exOpen.delete(n); }); });
-  $("exlist").querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => (location.href = "exam.html?id=" + b.dataset.s)));
+  $("exlist").querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => (location.href = "exam?id=" + b.dataset.s)));
 }
 function renderChat() { unChat = mountChat($("chatbox"), { db, classId: me.classId, className: me.className, uid: user.uid, username: me.username, role: "student", canMod: false, photoURL: me.photoURL || "", full: matchMedia("(max-width:768px)").matches, onBack: () => (depth > 0 ? history.back() : go("dash", "init")), moderate: (t) => moderate(t, "class"), kind: "class" }); }
 let dmWith = null, dmStop = null, dmFromInbox = false;
@@ -656,7 +656,7 @@ function renderSettings() {
       <label class="l">Email</label><input value="${esc(user.email)}" disabled>
       <label class="l">Class</label><input value="${esc(me.className || "")}" disabled>
       <button class="btn full" id="saveProf">Save changes</button></div>` + `<div class="panel" id="dmPref"><div class="panel-h"><h3>${ic("chat")}Messages</h3></div><div class="skel sk"></div></div>` + installCardHTML() + waCardHTML() + appearanceHTML() + lowPanel() + '<p class="credit">Emoji artwork: Twemoji by Twitter, Inc. and contributors, CC-BY 4.0.</p>' +
-    `<div class="panel"><div class="panel-h"><h3>${ic("shield")}Legal</h3></div><a class="srow" href="privacy.html"><span class="ic">${ic("shield")}</span><div class="grow"><b>Privacy Policy</b></div><span class="chev2">${ic("arrow")}</span></a><a class="srow" href="terms.html"><span class="ic">${ic("file")}</span><div class="grow"><b>Terms and Conditions</b></div><span class="chev2">${ic("arrow")}</span></a></div>` +
+    `<div class="panel"><div class="panel-h"><h3>${ic("shield")}Legal</h3></div><a class="srow" href="privacy"><span class="ic">${ic("shield")}</span><div class="grow"><b>Privacy Policy</b></div><span class="chev2">${ic("arrow")}</span></a><a class="srow" href="terms"><span class="ic">${ic("file")}</span><div class="grow"><b>Terms and Conditions</b></div><span class="chev2">${ic("arrow")}</span></a></div>` +
      `<button class="btn ghost full" id="out3">${ic("logout")}Sign out</button>`;
   hydrate($("s-settings")); bindInstall($("s-settings")); paintDmPref();
   $("lowT").onchange = () => { const on = $("lowT").checked; window.JPLow.set(on); toast(on ? "Low-data mode is on" : "Low-data mode is off", "info"); setTimeout(() => location.reload(), 700); };
@@ -694,7 +694,7 @@ function renderProfile() {
     <div class="pf-card"><div class="gstats"><div><b>${L.level}</b><small>Level</small></div><div><b>${me.totalExams || 0}</b><small>Exams</small></div><div><b>${best}</b><small>Best streak</small></div></div>
       <div class="pf-xp"><div class="row"><span>${L.title}</span><span>${L.into} / ${L.need} XP</span></div><div class="xpbar"><i style="width:${Math.max(3, L.pct)}%"></i></div></div></div></div>
     <div class="hm-body pf-body"><div class="mg-t">Activity</div><div class="mgroup">${row("results", "chart", "Results")}${row("saved", "bookmark", "Saved questions", savedCount() ? `<em>${savedCount()}</em>` : "")}${row("ch", "target", "Challenges")}${row("ann", "bell", "Notices")}</div>
-      <div class="mg-t">Account</div><div class="mgroup">${row("settings", "edit", "Edit profile")}${row("settings", "sun", "Appearance")}<a class="srow" href="privacy.html"><span class="ic">${ic("shield")}</span><div class="grow"><b>Privacy Policy</b></div><span class="chev2">${ic("arrow")}</span></a><a class="srow" href="terms.html"><span class="ic">${ic("file")}</span><div class="grow"><b>Terms and Conditions</b></div><span class="chev2">${ic("arrow")}</span></a><button type="button" class="srow danger" data-out><span class="ic">${ic("logout")}</span><div class="grow"><b>Sign out</b></div></button></div>
+      <div class="mg-t">Account</div><div class="mgroup">${row("settings", "edit", "Edit profile")}${row("settings", "sun", "Appearance")}<a class="srow" href="privacy"><span class="ic">${ic("shield")}</span><div class="grow"><b>Privacy Policy</b></div><span class="chev2">${ic("arrow")}</span></a><a class="srow" href="terms"><span class="ic">${ic("file")}</span><div class="grow"><b>Terms and Conditions</b></div><span class="chev2">${ic("arrow")}</span></a><button type="button" class="srow danger" data-out><span class="ic">${ic("logout")}</span><div class="grow"><b>Sign out</b></div></button></div>
       <div class="mg-t">Badges</div>
       <details class="panel pdd bdd"><summary><span class="pdd-t"><b>Streak badges</b><small>${sN} of ${STREAK_TIERS.length} earned</small></span><i class="pdd-c"></i></summary><div class="badges">${STREAK_TIERS.map((t) => bdg(t[3], t[2])).join("")}</div></details>
       <details class="panel pdd bdd"><summary><span class="pdd-t"><b>Achievements</b><small>${aN} of ${Object.keys(ACH_BADGES).length} earned</small></span><i class="pdd-c"></i></summary><div class="badges">${Object.entries(ACH_BADGES).map(([k, [e, t]]) => bdg(k, t)).join("")}</div></details>

@@ -1,8 +1,16 @@
 User-agent: *
 Allow: /
+Disallow: /home$
+Disallow: /home?
 Disallow: /home.html
+Disallow: /exam$
+Disallow: /exam?
 Disallow: /exam.html
+Disallow: /learn$
+Disallow: /learn?
 Disallow: /learn.html
+Disallow: /verify$
+Disallow: /verify?
 Disallow: /verify.html
 Disallow: /api/
 

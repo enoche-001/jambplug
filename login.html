@@ -1,9 +1,9 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0f5fe"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script>(function(){var p=location.pathname;if(/\.html$/.test(p)&&!/\/404\.html$/.test(p))try{history.replaceState(history.state,"",p.replace(/\/index\.html$/,"/").replace(/\.html$/,"")+location.search+location.hash)}catch(e){}})()</script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0f5fe"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="theme.js"></script>
-<script>window.signingIn=function(){var e=document.getElementById("signing");if(e)e.classList.add("on")};try{if(localStorage.getItem("jp_in")==="1")location.replace("home.html")}catch(e){}</script>
+<script>window.signingIn=function(){var e=document.getElementById("signing");if(e)e.classList.add("on")};try{if(localStorage.getItem("jp_in")==="1")location.replace("home")}catch(e){}</script>
 <title>Sign in or create an account | PrepHub JAMB, WAEC and NECO practice</title>
 <meta name="description" content="Log in or sign up to PrepHub to practise JAMB, WAEC and NECO exams, past questions and tutorials.">
-<link rel="canonical" href="https://prephub.com.ng/login.html"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Math&family=Noto+Sans+Symbols+2&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Math&family=Noto+Sans+Symbols+2&display=swap"></noscript><link rel="modulepreload" href="app.js"><link rel="modulepreload" href="select.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js"><link rel="modulepreload" href="firebase-config.js"><link rel="modulepreload" href="richtext.js"><link rel="modulepreload" href="engage.js"><link rel="modulepreload" href="emoji.js"><link rel="stylesheet" href="portal.css"></head><body>
+<link rel="canonical" href="https://prephub.com.ng/login"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Math&family=Noto+Sans+Symbols+2&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Math&family=Noto+Sans+Symbols+2&display=swap"></noscript><link rel="modulepreload" href="app.js"><link rel="modulepreload" href="select.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js"><link rel="modulepreload" href="firebase-config.js"><link rel="modulepreload" href="richtext.js"><link rel="modulepreload" href="engage.js"><link rel="modulepreload" href="emoji.js"><link rel="stylesheet" href="portal.css"></head><body>
 <div id="signing" role="status" aria-live="polite"><div class="sp-stage"><i class="sp-ring"></i><i class="sp-dot"></i><i class="sp-dot"></i><i class="sp-dot"></i><div class="sp-core"><svg viewBox="0 0 48 48"><path d="M24 12l14 7-14 7-14-7z" fill="#fff"/><path d="M17 24v6c0 2 3.5 4 7 4s7-2 7-4v-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 19v9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></div></div><div><div class="sg-t">Signing you in…</div><div class="sg-s">Just a moment, setting up your PrepHub</div></div></div>
 <div class="auth" id="lw" style="visibility:hidden">
 <aside class="auth-side"><div class="brand"><span class="m" data-logo></span>PrepHub</div>
@@ -24,7 +24,7 @@
   <div class="hint hide" id="pwhint">At least 6 characters</div>
   <div class="auth-row" id="inrow"><label class="chk"><input type="checkbox" id="rem" checked><i data-i="check"></i>Remember me</label><a href="#" id="forgot">Forgot password?</a></div>
   <button id="go" class="btn-login" type="submit"><span id="gol" class="inlsp">Login</span><span class="go" data-i="arrow"></span></button></form>
-  <p class="legal-note" id="legal">By continuing, you agree to our <a href="terms.html">Terms and Conditions</a> and confirm you have read our <a href="privacy.html">Privacy Policy</a>.</p>
+  <p class="legal-note" id="legal">By continuing, you agree to our <a href="terms">Terms and Conditions</a> and confirm you have read our <a href="privacy">Privacy Policy</a>.</p>
   </div>
   <div id="vv" class="hide">
     <p class="sub" id="vsub" style="margin:0 0 14px"></p>
@@ -50,7 +50,7 @@ function setMode(m){ mode=m; $("tIn").classList.toggle("on",m==="in"); $("tUp").
   $("f_name").classList.toggle("hide",m==="in"); $("gol").textContent = m==="in"?"Login":"Create account";
   $("ttl").textContent = m==="in"?"Welcome Back":"Join "+APP_NAME; $("sub").textContent = m==="in"?"Sign in":"Create your account";
   $("pw").autocomplete = m==="in"?"current-password":"new-password";
-  $("legal").innerHTML = (m==="in"?"By continuing, you agree to our ":"By signing up, you agree to our ")+'<a href="terms.html">Terms and Conditions</a> and confirm you have read our <a href="privacy.html">Privacy Policy</a>.';
+  $("legal").innerHTML = (m==="in"?"By continuing, you agree to our ":"By signing up, you agree to our ")+'<a href="terms">Terms and Conditions</a> and confirm you have read our <a href="privacy">Privacy Policy</a>.';
   $("inrow").classList.toggle("hide", m==="up"); $("pwhint").classList.toggle("hide", m==="in");
   fieldErr("name"); fieldErr("pw"); $("pw").value = ""; }
 $("tIn").onclick=()=>setMode("in"); $("tUp").onclick=()=>setMode("up");
@@ -102,7 +102,7 @@ $("vfrm").onsubmit = async (ev) => {
     const c = await createUserWithEmailAndPassword(auth, pend.email, pend.pw);
     await updateProfile(c.user, { displayName: pend.name });
     try { localStorage.setItem("jp_in", "1"); } catch (e) {}
-    signingIn(); location.replace("home.html");   // nothing is written to the database until username + class are done
+    signingIn(); location.replace("home");   // nothing is written to the database until username + class are done
   } catch (e) {
     busy = false; $("vgo").disabled = false; $("vgol").textContent = "Verify and create account";
     if (e.code === "auth/email-already-in-use") { toast(nice(e), true); pend = null; $("vv").classList.add("hide"); $("mainv").classList.remove("hide"); setMode("in"); }
@@ -113,12 +113,12 @@ $("google").onclick = async () => {
   if (!configured) return toast("Sign-in is not available right now. Please try again later.", true);
   await keep();
   busy = true;
-  try { await signInWithPopup(auth, new GoogleAuthProvider()); signingIn(); location.replace("home.html"); }
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); signingIn(); location.replace("home"); }
   catch (e) { busy = false; toast(nice(e), true); }
 };
 $("forgot").onclick = async (e) => { e.preventDefault(); const em=$("email").value.trim();
   if(!em) return toast("Type your email first", true);
   try{ await sendPasswordResetEmail(auth, em); toast("Reset link sent"); }catch(x){ toast(nice(x), true); } };
-onAuthStateChanged(auth, (u) => { if (u && busy) return; if (u) { try { localStorage.setItem("jp_in", "1"); } catch (e) {} signingIn(); location.replace("home.html"); } else { try { localStorage.removeItem("jp_in"); } catch (e) {} $("lw").style.visibility = "visible"; } });
+onAuthStateChanged(auth, (u) => { if (u && busy) return; if (u) { try { localStorage.setItem("jp_in", "1"); } catch (e) {} signingIn(); location.replace("home"); } else { try { localStorage.removeItem("jp_in"); } catch (e) {} $("lw").style.visibility = "visible"; } });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script></body></html>

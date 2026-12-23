@@ -1010,3 +1010,10 @@ a,button,.btn,[role=button],.tile,.nav-item,.dmrow,.lb,label,summary{touch-actio
 .adw-w .grow{min-width:0}.adw-w b{display:block;font-size:.9rem;overflow-wrap:anywhere}.adw-w small{color:var(--muted);font-size:.76rem}
 .cb-d{color:var(--muted);font-size:.72rem;white-space:nowrap}
 .wl{margin:6px 0 8px}.wl-r{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border)}.wl-r .grow{min-width:0}.wl-r b{display:block;font-size:.88rem;overflow-wrap:anywhere}.wl-r small{color:var(--muted);font-size:.74rem}.wl-r .btn{flex:none}
+
+/* Admin > Hall of Fame */
+.hflow{margin:6px 0 2px;padding-left:18px;font-size:.84rem;color:var(--muted);display:grid;gap:6px}.hflow b{color:var(--text)}
+.hst{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.hst .tag{display:inline-flex;align-items:center;gap:4px}.hst .tag .i{width:12px;height:12px}.hst i{font-style:normal;color:var(--muted);font-size:.8rem}
+.cb-row.dqrow .grow b{text-decoration:line-through;opacity:.55}.cb-row.dqrow .cb-p,.cb-row.dqrow .av{opacity:.45}
+.hwarn{font-size:.8rem;color:var(--warn,#b45309);margin:8px 0 2px}
+#rvList .btn,#rvWin .btn{flex:none}

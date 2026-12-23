@@ -1,4 +1,4 @@
-/* richtext.js: pure helpers with no Firebase or DOM, so app.js, admin.js, exam.html and the tests all share them.
+/* richtext.js: pure helpers with no Firebase or DOM, so app.js, admin.js, exam and the tests all share them.
    1. rich(): question text -> safe HTML (only <u> <b> <i> <sub> <sup> <br> survive; Arabic runs get RTL spans)
    2. dirOf()/dirAttr(): per-block reading direction (Arabic questions and options flip to RTL)
    3. decodeText()/parseCSV(): UTF-8 safe CSV reading (BOM, UTF-16, Windows-1252 fallback, quoted newlines)

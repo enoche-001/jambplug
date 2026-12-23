@@ -1,6 +1,6 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0f5fe"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script>(function(){var p=location.pathname;if(/\.html$/.test(p)&&!/\/404\.html$/.test(p))try{history.replaceState(history.state,"",p.replace(/\/index\.html$/,"/").replace(/\.html$/,"")+location.search+location.hash)}catch(e){}})()</script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0f5fe"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="theme.js"></script>
-<script>window.__APP="teacher";try{if(localStorage.getItem("jp_teacher_in")==="1")location.replace("teacher.html")}catch(e){}</script>
+<script>window.__APP="teacher";try{if(localStorage.getItem("jp_teacher_in")==="1")location.replace("teacher")}catch(e){}</script>
 <title>Teacher sign in</title><link rel="stylesheet" href="portal.css"></head><body>
 <div class="auth" id="lw" style="visibility:hidden">
 <aside class="auth-side"><div class="brand"><span class="m" data-logo></span>JambPlug</div>
@@ -41,5 +41,5 @@ $("go").onclick = async () => {
 };
 $("forgot").onclick = async (e) => { e.preventDefault(); const em = $("email").value.trim(); if (!em) return toast("Type your email above first", true);
   try { await sendPasswordResetEmail(auth, em); toast("Reset link sent. Check your email."); } catch (x) { toast(nice(x), true); } };
-onAuthStateChanged(auth, (u) => { if (u) { setTimeout(() => { try { localStorage.setItem("jp_teacher_in", "1"); } catch (e) {} location.replace("teacher.html"); }, 400); } else { try { localStorage.removeItem("jp_teacher_in"); } catch (e) {} $("lw").style.visibility = "visible"; } });
+onAuthStateChanged(auth, (u) => { if (u) { setTimeout(() => { try { localStorage.setItem("jp_teacher_in", "1"); } catch (e) {} location.replace("teacher"); }, 400); } else { try { localStorage.removeItem("jp_teacher_in"); } catch (e) {} $("lw").style.visibility = "visible"; } });
 </script></body></html>

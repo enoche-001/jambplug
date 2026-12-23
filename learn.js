@@ -1,4 +1,4 @@
-/* Student tutorial page: lesson notes + flashcards for ONE tutorial (learn.html?id=...).
+/* Student tutorial page: lesson notes + flashcards for ONE tutorial (learn?id=...).
    A student only gets here for a published tutorial whose subject their class offers (same rule as exams).
    Progress (cards known, notes read) is the student's own: users/{uid}/tutProgress/{id}, mirrored on the phone. */
 import { auth, db, esc, APP_NAME, hydrate, toast, examFits, loadSubjects, rich, dirAttr, isMathSubject } from "./app.js";
@@ -16,8 +16,8 @@ let queue = [], known = [], flipped = false, shuf = false, ignore = 0, shownHint
 document.title = APP_NAME; watchEmoji(); watchUpdates(); hydrate();
 
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-const stop = (t) => { $("msg").innerHTML = `<p style="color:var(--text)">${esc(t)}</p><div class="wrapb"><button class="btn" onclick="location.href='home.html?tab=learn'">Back to Learn</button></div>`; $("msg").classList.remove("hide"); $("main").classList.add("hide"); };
-const goBack = () => { if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) history.back(); else location.href = "home.html?tab=learn"; };
+const stop = (t) => { $("msg").innerHTML = `<p style="color:var(--text)">${esc(t)}</p><div class="wrapb"><button class="btn" onclick="location.href='home?tab=learn'">Back to Learn</button></div>`; $("msg").classList.remove("hide"); $("main").classList.add("hide"); };
+const goBack = () => { if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) history.back(); else location.href = "home?tab=learn"; };
 $("back").onclick = goBack;
 const rt = (t) => rich(t, { math });
 
@@ -55,7 +55,7 @@ const optP = (async () => { try { const uid = lsGet("jp_uid"); if (!uid || lsGet
   prog = loadLocalProg() || { known: [], read: false }; known = prog.known.filter((k) => cards.some((c) => c.id === k));
   start(); freshen(uid, sv); return true; } catch (e) { return false; } })();
 onAuthStateChanged(auth, async (u) => {
-  if (!u) { lsSet("jp_next", "learn.html?id=" + id); return (location.href = "login.html"); }
+  if (!u) { lsSet("jp_next", "learn?id=" + id); return (location.href = "login"); }
   lsSet("jp_uid", u.uid);
   if (await optP) { if (user && user.uid !== u.uid) return location.reload(); user = u; return; }
   user = u; if (!id) return stop("No tutorial selected.");
@@ -69,7 +69,7 @@ onAuthStateChanged(auth, async (u) => {
       start(); freshen(u.uid, sv); return;
     }
     const ms = await getDoc(doc(db, "users", u.uid));
-    if (!ms.exists() || !ms.data().classId) return location.replace("home.html");   // finish username + class first
+    if (!ms.exists() || !ms.data().classId) return location.replace("home");   // finish username + class first
     me = ms.data();
     let cached = await dget("tut_" + id); if (!cached) { try { cached = JSON.parse(lsGet("jp_tut_" + id)); } catch (e) {} }
     try {
@@ -120,7 +120,7 @@ function paintNotes() {
 }
 function quiz() {
   try { sessionStorage.setItem("jp_mock", JSON.stringify({ title: "Quick 10 · " + tut.subject, subjects: [tut.subject], counts: { [tut.subject]: 10 }, duration: 10, kind: "quick" })); } catch (e) { return toast("Could not start on this browser", true); }
-  location.href = "exam.html?mock=1";
+  location.href = "exam?mock=1";
 }
 
 /* ---------- flashcards ---------- */

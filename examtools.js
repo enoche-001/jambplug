@@ -1,4 +1,4 @@
-/* examtools.js: pure helpers (no Firebase, no DOM) shared by exam.html, home.html, admin.js and the tests.
+/* examtools.js: pure helpers (no Firebase, no DOM) shared by exam, home, admin.js and the tests.
    1. shuffleOptions(): shuffles A-D for a student and keeps the answer (and "Option B" mentions) correct
    2. takeFor()/examQCount(): "questions per attempt" (a random pick from the pool of questions)
    3. buildTitles()/parseExamLines(): bulk exam creation

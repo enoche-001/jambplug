@@ -1,13 +1,13 @@
 import { auth, db, API_URL, TRACKS, toast, confirmBox, esc, APP_NAME, ic, hydrate, appearanceHTML, hideSplash, openModal, closeLayer, consumeDrop, buildNav, markActive, wireSidebar, avatar, fmtDate, getBoard, boardHTML, dayKey, loadSubjects, subjectsFor, askSignOut, fold, loader, saveXLSX, loadXLSX, fmtMarks, liveStreak, badgeSVG, BADGES, skel, examFits, hit, searchBar, rich, dirAttr, isMathSubject, norm, decodeText, parseCSV, canonSubject, sameSubject } from "./app.js";
 import { renderReports, openReportCount } from "./modtab.js";
 import { renderOfficial, compose, stopOfficial, watchOfficialUnread } from "./adminofficial.js";
-import { winnerFormHTML, wireWinnerForm, winnerBody, winnerTemplate, winnerListHTML } from "./adminwinners.js";
+import { renderHall, reviewCount } from "./adminhall.js";
 import { renderTutorials } from "./admintut.js";
 import { subjKey } from "./app.js";
 import { takeFor, examQCount, poolShort, SEPS, buildTitles, parseExamLines, buildPrompts, continuePrompt, suggestCount, stripFences, parseMulti } from "./examtools.js";
 import { watchEmoji } from "./emoji.js"; import { watchUpdates } from "./update.js"; watchEmoji(); watchUpdates();
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, orderBy, limit, where, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, orderBy, limit, where, writeBatch, serverTimestamp, Timestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const $ = (i) => document.getElementById(i);
 let exams = [], users = [], results = [], anns = [], classes = [], counts = {}, subj = {}, lbScope = "day", closeSb, curTab = "dash";
@@ -18,8 +18,8 @@ const GROUP_OPTS = (all) => [["", all], ...Object.entries(TRACKS).map(([k, t]) =
 document.title = "Admin · " + APP_NAME; $("bn").textContent = APP_NAME;
 
 const ITEMS = [{ label: "Overview" }, { k: "dash", t: "Overview", icon: "home" }, { label: "Manage" }, { k: "exams", t: "Exams", icon: "exam" }, { k: "tutorials", t: "Tutorials", icon: "gradcap" }, { k: "questions", t: "Questions", icon: "help" }, { k: "students", t: "Students", icon: "users" },
-  { k: "classes", t: "Classes", icon: "school" }, { k: "subjects", t: "Subjects", icon: "book" }, { k: "ann", t: "Announcements", icon: "bell" }, { k: "official", t: "PrepHub official", icon: "chat" }, { k: "reports", t: "Reports", icon: "flag" }, { label: "Insights" }, { k: "results", t: "Results", icon: "chart" }, { k: "lb", t: "Leaderboard", icon: "trophy" }, { label: "Account" }, { k: "settings", t: "Settings", icon: "gear" }];
-const TITLES = { dash: "Overview", exams: "Exams", tutorials: "Tutorials", questions: "Questions", students: "Students", classes: "Classes", subjects: "Subjects", ann: "Announcements", official: "PrepHub official", reports: "Reports", results: "Results", lb: "Leaderboard", settings: "Settings" };
+  { k: "classes", t: "Classes", icon: "school" }, { k: "subjects", t: "Subjects", icon: "book" }, { k: "hall", t: "Hall of Fame", icon: "crown" }, { k: "ann", t: "Announcements", icon: "bell" }, { k: "official", t: "PrepHub official", icon: "chat" }, { k: "reports", t: "Reports", icon: "flag" }, { label: "Insights" }, { k: "results", t: "Results", icon: "chart" }, { k: "lb", t: "Leaderboard", icon: "trophy" }, { label: "Account" }, { k: "settings", t: "Settings", icon: "gear" }];
+const TITLES = { dash: "Overview", exams: "Exams", tutorials: "Tutorials", questions: "Questions", students: "Students", classes: "Classes", subjects: "Subjects", hall: "Hall of Fame", ann: "Announcements", official: "PrepHub official", reports: "Reports", results: "Results", lb: "Leaderboard", settings: "Settings" };
 
 /* ---------- helpers ---------- */
 const trackName = (t) => (!t || t === "all" ? "All classes" : t === "auto" ? "By subject" : TRACKS[t] ? TRACKS[t].label : t);
@@ -44,12 +44,12 @@ const ready = hideSplash;
 
 /* ---------- sign in + load ---------- */
 onAuthStateChanged(auth, async (u) => {
-  if (!u) { try { localStorage.removeItem("jp_admin_in"); } catch (e) {} return location.replace("admin-login.html"); }
+  if (!u) { try { localStorage.removeItem("jp_admin_in"); } catch (e) {} return location.replace("admin-login"); }
   let ok = false; try { ok = (await getDoc(doc(db, "admins", u.uid))).exists(); } catch (e) {}
   if (!ok) { ready(); $("deny").classList.remove("hide"); $("uid").value = u.uid; return; }
   try { localStorage.setItem("jp_admin_in", "1"); } catch (e) {}
   $("shell").classList.remove("hide"); $("un").textContent = u.email; closeSb = wireSidebar(); buildNav($("nav"), ITEMS, (k) => go(k)); ready();
-  await loadAll(true); reportBadge(); officialBadge(); const p = new URLSearchParams(location.search); go(p.get("tab") || "dash", "init");
+  await loadAll(true); reportBadge(); officialBadge(); hallBadge(); const p = new URLSearchParams(location.search); go(p.get("tab") || "dash", "init");
 });
 $("back").onclick = $("out").onclick = () => askSignOut(() => signOut(auth));
 $("reload").onclick = safe(async () => { await loadAll(true); go(curTab, "pop", cur && cur.id); toast("Reloaded"); });
@@ -63,13 +63,23 @@ function go(k, mode, ex) {
   const st = { tab: k, ex: k === "questions" && cur ? cur.id : null };
   if (mode === "init") history.replaceState(st, "", "?tab=" + k);
   else if (!mode) { const rep = consumeDrop(); if (k !== prev || rep || st.ex !== prevEx) history[rep ? "replaceState" : "pushState"](st, "", "?tab=" + k); }
-  ({ dash: renderDash, exams: renderExams, tutorials: () => renderTutorials($("s-tutorials"), { subj: () => subj }), questions: renderQuestions, students: renderStudents, classes: renderClasses, subjects: renderSubjects, ann: renderAnns, official: () => renderOfficial($("s-official"), { db, users }), reports: () => renderReports($("s-reports"), { db, onChange: reportBadge }), results: renderResults, lb: renderLb, settings: renderSettings })[k]();
+  ({ dash: renderDash, exams: renderExams, tutorials: () => renderTutorials($("s-tutorials"), { subj: () => subj }), questions: renderQuestions, students: renderStudents, classes: renderClasses, subjects: renderSubjects, hall: () => renderHall($("s-hall"), HALL), ann: renderAnns, official: () => renderOfficial($("s-official"), { db, users }), reports: () => renderReports($("s-reports"), { db, onChange: reportBadge }), results: renderResults, lb: renderLb, settings: renderSettings })[k]();
   $("content").scrollTop = 0;
 }
 const openQuestions = (id) => { F.wq = ""; go("questions", null, id); };
 
 function officialBadge() { watchOfficialUnread(db, (n) => { const el = $("nav").querySelector('[data-k="official"]'); if (!el) return; let b = el.querySelector(".dm-n"); if (!b) { el.insertAdjacentHTML("beforeend", '<i class="dm-n hide"></i>'); b = el.querySelector(".dm-n"); } b.textContent = n > 99 ? "99+" : String(n); b.classList.toggle("hide", !n); }); }
 async function reportBadge() { const n = await openReportCount(db), el = $("nav").querySelector('[data-k="reports"]'); if (!el) return; let b = el.querySelector(".dm-n"); if (!b) { el.insertAdjacentHTML("beforeend", '<i class="dm-n hide"></i>'); b = el.querySelector(".dm-n"); } b.textContent = n > 99 ? "99+" : String(n); b.classList.toggle("hide", !n); }
+/* Announcements live 30 days. Students and the admin only ever read the last 30 days; old ones are deleted here (and by the Firestore TTL policy on expireAt). */
+const ANN_DAYS = 30, annCut = () => Timestamp.fromMillis(Date.now() - ANN_DAYS * 864e5);
+const annQuery = () => query(collection(db, "announcements"), where("createdAt", ">", annCut()), orderBy("createdAt", "desc"));
+let annPurged = false;
+async function purgeOldAnns() { if (annPurged) return; annPurged = true;
+  try { const s = await getDocs(query(collection(db, "announcements"), where("createdAt", "<=", annCut()), limit(300))); if (s.empty) return; const bt = writeBatch(db); s.docs.forEach((d) => bt.delete(d.ref)); await bt.commit(); } catch (e) { console.warn("purge", e); } }
+async function refreshAnns() { try { anns = (await getDocs(annQuery())).docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { console.warn(e); } }
+/* Context for Admin > Hall of Fame */
+const HALL = { db, exams: () => exams, users: () => users, editExam: (e) => e && editExam(e), onChange: async () => { hallBadge(); await refreshAnns(); } };
+function hallBadge() { const n = reviewCount(exams), el = $("nav").querySelector('[data-k="hall"]'); if (!el) return; let b = el.querySelector(".dm-n"); if (!b) { el.insertAdjacentHTML("beforeend", '<i class="dm-n hide"></i>'); b = el.querySelector(".dm-n"); } b.textContent = n > 99 ? "99+" : String(n); b.classList.toggle("hide", !n); }
 async function loadAll(show) {
   const L = show ? loader("Loading", ["Students and classes", "Exams", "Results and settings"]) : null; let n = 0;
   const g = async (q) => { try { return (await getDocs(q)).docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { console.warn(e); return []; } };
@@ -77,9 +87,10 @@ async function loadAll(show) {
   try {
     [users, classes] = await Promise.all([g(collection(db, "users")), g(collection(db, "classes"))]); step();
     exams = await g(query(collection(db, "exams"), orderBy("createdAt", "desc"))); step();
-    [results, anns, subj] = await Promise.all([g(query(collection(db, "results"), orderBy("createdAt", "desc"), limit(500))), g(query(collection(db, "announcements"), orderBy("createdAt", "desc"))), loadSubjects()]); step();
+    [results, anns, subj] = await Promise.all([g(query(collection(db, "results"), orderBy("createdAt", "desc"), limit(500))), g(annQuery()), loadSubjects()]); step();
     counts = {}; users.forEach((u) => { if (u.classId) counts[u.classId] = (counts[u.classId] || 0) + 1; });
   } finally { if (L) L.done(); }
+  purgeOldAnns(); hallBadge();
 }
 
 /* ---------- overview ---------- */
@@ -135,7 +146,10 @@ function mountExamForm(box, ex, onSave, label) {
     <div data-f="takebox"><label class="l">Questions per attempt</label><input data-f="take" type="number" min="1" max="500" placeholder="All questions" value="${edit && !ex.grouped && ex.take ? ex.take : ""}"><p style="font-size:.78rem;margin:2px 0 12px">Empty gives every student all the questions. Add a bigger pool and set a number here: each student gets that many, picked at random, and the marks are shared across them. For grouped exams set it per subject above.</p></div>
     <label class="l">Type</label><div class="seg3" data-f="ctype"><button type="button" data-c="0" class="${kind === 0 ? "on" : ""}">Normal</button><button type="button" data-c="2" class="${kind === 2 ? "on" : ""}">Past question</button><button type="button" data-c="1" class="${kind === 1 ? "on" : ""}">Competition</button></div>
     <div data-f="pbox" class="${kind === 2 ? "" : "hide"}"><div class="cols"><div><label class="l">Year</label><input data-f="pyear" type="number" min="1980" max="2100" placeholder="2019" value="${edit && ex.pq && ex.pq.year ? ex.pq.year : ""}"></div><div><label class="l">Exam body</label><select data-f="pbody">${["JAMB", "WAEC", "NECO", "Post-UTME", "Other"].map((b) => `<option ${edit && ex.pq && ex.pq.body === b ? "selected" : ""}>${b}</option>`).join("")}</select></div></div><p style="font-size:.78rem;margin:2px 0 12px">Appears under Exams > Past questions for the classes that get this exam, grouped by subject, newest year first.</p></div>
-    <div data-f="cbox" class="${kind === 1 ? "" : "hide"}"><label class="l">Closes at</label><input data-f="cend" type="datetime-local" value="${isComp ? localDT(ex.comp.endsAt) : ""}"><p style="font-size:.78rem;margin:2px 0 12px">Pinned on every student's Home and Exams page, with a live scoreboard for the classes that get this exam. Each student can write it once, only before this time.</p></div>
+    <div data-f="cbox" class="${kind === 1 ? "" : "hide"}"><label class="l">Closes at</label><input data-f="cend" type="datetime-local" value="${isComp ? localDT(ex.comp.endsAt) : ""}"><p style="font-size:.78rem;margin:2px 0 12px">Pinned on every student's Home and Exams page, with a live scoreboard for the classes that get this exam. Each student can write it once, only before this time.</p>
+      <div class="cols"><div><label class="l">Number of winners</label><input data-f="cwin" type="number" min="1" max="10" value="${isComp && ex.comp.winners ? ex.comp.winners : 1}"></div></div>
+      <label class="l">Prizes (one per line, 1st place first)</label><textarea data-f="cprz" rows="3" maxlength="400" placeholder="₦5,000 cash&#10;₦2,000 airtime">${esc(isComp && Array.isArray(ex.comp.prizes) ? ex.comp.prizes.join("\n") : "")}</textarea>
+      <p style="font-size:.78rem;margin:2px 0 12px">One line is the same prize for every winner. Leave empty for no prize. When it closes, open <b>Hall of Fame</b> in this panel to review the scoreboard, verify and publish the winners, then announce them and message them.</p></div>
     <button type="button" class="btn full" data-f="save">${label}</button>`;
   const q = (n) => box.querySelector('[data-f="' + n + '"]');
   const pool = () => [...new Set(Object.values(subj).flat())];
@@ -175,7 +189,7 @@ function mountExamForm(box, ex, onSave, label) {
     if (!(tm > 0 && tm <= 10000)) return toast("Total marks must be more than 0", true);
     let data = { title, track: edit && ex.track ? ex.track : "auto", duration, maxAttempts, totalMarks: tm, grouped };
     if (kind === 2) { const year = parseInt(q("pyear").value, 10); if (!(year >= 1980 && year <= 2100)) return toast("Enter the year, for example 2019", true); data.pq = { on: true, year, body: q("pbody").value }; } else data.pq = { on: false };
-    if (kind === 1) { const end = new Date(q("cend").value).getTime(); if (!end) return toast("Choose when the competition closes", true); if (end <= Date.now() && !(isComp && ex.comp.endsAt === end)) return toast("The closing time must be in the future", true); data.comp = { on: true, endsAt: end }; data.maxAttempts = 1; } else data.comp = { on: false };
+    if (kind === 1) { const end = new Date(q("cend").value).getTime(); if (!end) return toast("Choose when the competition closes", true); if (isComp && ex.comp.verified) return toast("Its winners are already in the Hall of Fame. Tap Review again in Hall of Fame before changing the setup.", true); if (end <= Date.now() && !(isComp && ex.comp.endsAt === end)) return toast("The closing time must be in the future", true); data.comp = { ...(isComp ? ex.comp : {}), on: true, endsAt: end, winners: Math.max(1, Math.min(10, parseInt(q("cwin").value, 10) || 1)), prizes: q("cprz").value.split("\n").map((x) => x.trim().slice(0, 60)).filter(Boolean).slice(0, 10) }; data.maxAttempts = 1; } else data.comp = { on: false };
     data.take = 0; data.takes = {};
     if (kind === 0) { if (grouped) { for (const s of subs) { const raw = String(s.take || "").trim(), t = parseInt(raw, 10); if (raw && !(t >= 1)) return toast("Questions per attempt for " + s.name + " must be 1 or more", true); if (t >= 1) data.takes[s.name] = t; } }
       else { const raw = q("take").value.trim(), t = parseInt(raw, 10); if (raw && !(t >= 1)) return toast("Questions per attempt must be 1 or more", true); data.take = t >= 1 ? t : 0; } }
@@ -821,33 +835,24 @@ function paintChips(k) {
 }
 
 /* ---------- announcements ---------- */
+// Plain notices only. Winner announcements are posted from Admin > Hall of Fame (after the competition is verified) and never change the Hall of Fame.
+// Every announcement is kept 30 days (expireAt), then removed.
 function renderAnns() {
-  $("s-ann").innerHTML = fold("New announcement", `<select id="atype"><option value="">Normal announcement</option><option value="winner">Winner announcement</option></select>
-    <input id="at" placeholder="Title" maxlength="80">${winnerFormHTML()}<textarea id="ab" rows="3" placeholder="Message"></textarea>
-    <select id="aa"><option value="all">Everyone</option>${Object.entries(TRACKS).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join("")}</select><button class="btn full" id="post">Post</button>`, { icon: "megaphone", open: !anns.length })
+  const left = (a) => { const t = a.createdAt && a.createdAt.toMillis ? a.createdAt.toMillis() : 0; if (!t) return ""; const d = Math.ceil((t + ANN_DAYS * 864e5 - Date.now()) / 864e5); return d <= 0 ? "going away today" : "goes away in " + d + " day" + (d === 1 ? "" : "s"); };
+  $("s-ann").innerHTML = fold("New announcement", `<input id="at" placeholder="Title" maxlength="80"><textarea id="ab" rows="3" placeholder="Message"></textarea>
+    <select id="aa"><option value="all">Everyone</option>${Object.entries(TRACKS).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join("")}</select><p style="font-size:.78rem;margin:0 0 10px">Announcements stay up for ${ANN_DAYS} days, then go away by themselves. To announce competition winners, use Hall of Fame.</p><button class="btn full" id="post">Post</button>`, { icon: "megaphone", open: !anns.length })
     + (anns.length > 1 ? searchBar("anq", "Search announcements", F.an.q, [{ id: "anu", value: F.an.au, options: [["", "All audiences"], ["all", "Everyone"], ...Object.entries(TRACKS).map(([k, t]) => [k, t.label])] }]) : "")
     + `<div class="panel-h" style="margin:4px 2px 10px"><h3>Posted</h3><span class="tag gray" id="ancnt">${anns.length}</span></div><div id="alist"></div>`;
   const paintAn = () => {
   const list = anns.filter((a) => hit(F.an.q, a.title, a.body) && (!F.an.au || a.audience === F.an.au)); $("ancnt").textContent = list.length === anns.length ? anns.length : list.length + " of " + anns.length;
-  $("alist").innerHTML = list.length ? list.map((a) => `<div class="item gold"><div class="row sp"><b>${esc(a.title)}</b><span class="tag">${a.audience === "all" ? "Everyone" : trackName(a.audience)}</span></div><p style="margin:4px 0;color:var(--text);font-size:.88rem">${esc(a.body)}</p>${a.type === "winner" ? winnerListHTML(a) : ""}
-    <div class="row sp"><small>${fmtDate(a.createdAt)}</small><button class="btn red sm" data-d="${a.id}">${ic("trash")}</button></div></div>`).join("") : empty(anns.length ? "No announcements match." : "None yet.");
-  $("alist").querySelectorAll("[data-d]").forEach((b) => (b.onclick = safe(async () => { const an = anns.find((x) => x.id === b.dataset.d) || {}; if (!(await confirmBox({ title: "Delete announcement?", message: an.type === "winner" ? "The winners tagged here will also leave the Hall of Fame." : "", confirmText: "Delete", danger: true }))) return; await deleteDoc(doc(db, "announcements", b.dataset.d));
-    if (an.type === "winner") { const hs = await getDocs(query(collection(db, "hallWinners"), where("annId", "==", b.dataset.d))); await Promise.all(hs.docs.map((h) => deleteDoc(h.ref))); } anns = anns.filter((a) => a.id !== b.dataset.d); renderAnns(); })));
+  $("alist").innerHTML = list.length ? list.map((a) => `<div class="item gold"><div class="row sp"><b>${esc(a.title)}</b><span class="tag">${a.audience === "all" ? "Everyone" : trackName(a.audience)}</span></div>${a.type === "winner" ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin:4px 0"><span class="tag">${ic("trophy")} Winners</span>${a.comp ? `<span class="tag gray">${esc(a.comp)}</span>` : ""}</div>` : ""}<p style="margin:4px 0;color:var(--text);font-size:.88rem">${esc(a.body).replace(/\n/g, "<br>")}</p>
+    <div class="row sp"><small>${fmtDate(a.createdAt)}${left(a) ? " · " + left(a) : ""}</small><button class="btn red sm" data-d="${a.id}">${ic("trash")}</button></div></div>`).join("") : empty(anns.length ? "No announcements match." : "None yet.");
+  $("alist").querySelectorAll("[data-d]").forEach((b) => (b.onclick = safe(async () => { if (!(await confirmBox({ title: "Delete announcement?", message: "Students will no longer see it. The Hall of Fame is not affected.", confirmText: "Delete", danger: true }))) return; await deleteDoc(doc(db, "announcements", b.dataset.d)); anns = anns.filter((a) => a.id !== b.dataset.d); renderAnns(); })));
   };
-  $("alist").querySelectorAll("[data-wm]").forEach((b) => (b.onclick = () => { const [aid, wuid] = b.dataset.wm.split("|"), a = anns.find((x) => x.id === aid), w = (a.winners || []).find((x) => x.uid === wuid), u = users.find((x) => x.id === wuid) || { id: wuid, ...w };
-    $("mbox").innerHTML = ""; compose($("mbox"), { db, users }, u, null, { text: winnerTemplate(u, a), onSent: async () => { try { await updateDoc(doc(db, "announcements", aid), { ["messaged." + wuid]: true }); a.messaged = { ...(a.messaged || {}), [wuid]: true }; if (curTab === "ann") paintAn(); } catch (e) { console.warn(e); } } }); openModal(); }));
   if ($("anq")) { $("anq").oninput = () => { F.an.q = $("anq").value; paintAn(); }; $("anu").onchange = () => { F.an.au = $("anu").value; paintAn(); }; } paintAn();
-  const WF = wireWinnerForm(users);
-  $("atype").onchange = () => { const w = $("atype").value === "winner"; $("wbox").classList.toggle("hide", !w); $("at").placeholder = w ? "Title (optional)" : "Title"; $("ab").placeholder = w ? "Extra note (optional)" : "Message"; };
   $("post").onclick = safe(async () => {
-    if ($("atype").value === "winner") {   // winner announcement: also adds every tagged student to the Hall of Fame
-      const w = WF.get(); if (!w.comp || !w.prize || !w.winners.length) return toast("Add the competition, the prize and at least one winner", true);
-      const title = $("at").value.trim() || w.comp + (w.winners.length > 1 ? " winners" : " winner"), body = winnerBody(w, $("ab").value.trim());
-      const L = loader("Posting"); try { const ref = await addDoc(collection(db, "announcements"), { title, body, audience: $("aa").value, type: "winner", comp: w.comp, prize: w.prize, winners: w.winners, createdAt: serverTimestamp() });
-        const bt = writeBatch(db); w.winners.forEach((x) => bt.set(doc(db, "hallWinners", ref.id + "_" + x.uid), { ...x, comp: w.comp, prize: w.prize, annId: ref.id, createdAt: serverTimestamp() })); await bt.commit(); await loadAll(); L.done(); } catch (e) { L.fail(); throw e; }
-      toast("Posted. " + w.winners.length + " added to the Hall of Fame. Tap Message to send each winner their chat."); return renderAnns(); }
     const title = $("at").value.trim(), body = $("ab").value.trim(); if (!title || !body) return toast("Add a title and message", true);
-    const L = loader("Posting"); try { await addDoc(collection(db, "announcements"), { title, body, audience: $("aa").value, createdAt: serverTimestamp() }); await loadAll(); L.done(); } catch (e) { L.fail(); throw e; } toast("Posted"); renderAnns(); });
+    const L = loader("Posting"); try { await addDoc(collection(db, "announcements"), { title, body, audience: $("aa").value, createdAt: serverTimestamp(), expireAt: Timestamp.fromMillis(Date.now() + ANN_DAYS * 864e5) }); await refreshAnns(); L.done(); } catch (e) { L.fail(); throw e; } toast("Posted"); renderAnns(); });
 }
 
 /* ---------- results ---------- */

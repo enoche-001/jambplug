@@ -96,7 +96,7 @@ export function wireStudy(root, answers, ctx = {}) {
 }
 
 /* ---------------- friend challenges ---------------- */
-export const chLink = (cid) => location.href.replace(/[^/]*(\?.*)?$/, "") + "exam.html?ch=" + cid;
+export const chLink = (cid) => location.href.replace(/[^/]*(\?.*)?$/, "") + "exam?ch=" + cid;
 const newId = () => { const a = new Uint8Array(9); (window.crypto || {}).getRandomValues ? crypto.getRandomValues(a) : a.forEach((_, i) => (a[i] = Math.random() * 256)); return [...a].map((x) => (x % 36).toString(36)).join(""); };
 export const scoreDoc = (user, me, { pct, score, total, seconds }) => ({ uid: user.uid, name: cut(me.username || me.name || "student", 40), photoURL: me.photoURL || "", pct, score, total, seconds, createdAt: serverTimestamp() });
 

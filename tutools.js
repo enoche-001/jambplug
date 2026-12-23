@@ -1,4 +1,4 @@
-/* tutools.js: pure helpers (no Firebase, no DOM) for tutorials. Shared by admintut.js, learn.js, home.html and the tests.
+/* tutools.js: pure helpers (no Firebase, no DOM) for tutorials. Shared by admintut.js, learn.js, home and the tests.
    A tutorial = ONE topic of ONE subject. It holds lesson notes (sections) and flashcards (cards).
    1. buildTopics()/parseTopicLines(): bulk "subject + topic" creation
    2. notesPrompts()/cardsPrompts()/continuePrompt(): the ONE prompt (plus the continue prompt) to paste into your AI

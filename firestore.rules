@@ -254,8 +254,12 @@ service cloud.firestore {
       }
     }
 
+    // Announcements (kept 30 days: each carries expireAt, and the app only reads the last 30 days). Only the admin writes them.
     match /announcements/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
-    // Hall of Fame entries added by the admin when a winner announcement is posted (one per tagged winner). Only the admin writes them.
+    // THE HALL OF FAME. One record per competition, written by the admin ONLY when a closed competition is verified and published
+    // (Admin > Hall of Fame). An announcement never writes here, so posting or deleting one cannot move anybody in or out.
+    match /hallOfFame/{examId} { allow read: if signedIn(); allow write: if isAdmin(); }
+    // Special awards the admin adds by hand (and the winners of older winner announcements). Only the admin writes them.
     match /hallWinners/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
     match /settings/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
 
@@ -281,7 +285,8 @@ service cloud.firestore {
         && request.resource.data.pct is number && request.resource.data.pct >= 0 && request.resource.data.pct <= 100
         && ex(request.resource.data.examId).get('comp', {}).get('on', false) == true
         && request.time.toMillis() <= ex(request.resource.data.examId).comp.endsAt + ex(request.resource.data.examId).duration * 60000 + 180000;
-      allow update: if false;
+      // Nobody can change a score. Only the admin, while reviewing a closed competition, can mark an entry dq (disqualified) or restore it.
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dq']);
       allow delete: if isAdmin();
     }
 

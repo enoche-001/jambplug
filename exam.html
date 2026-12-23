@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script>(function(){var p=location.pathname;if(/\.html$/.test(p)&&!/\/404\.html$/.test(p))try{history.replaceState(history.state,"",p.replace(/\/index\.html$/,"/").replace(/\.html$/,"")+location.search+location.hash)}catch(e){}})()</script>
 <meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0f5fe">
 <script src="theme.js"></script><title>Exam</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Math&family=Noto+Sans+Symbols+2&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Math&family=Noto+Sans+Symbols+2&display=swap"></noscript><link rel="modulepreload" href="app.js"><link rel="modulepreload" href="select.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js"><link rel="modulepreload" href="firebase-config.js"><link rel="modulepreload" href="richtext.js"><link rel="modulepreload" href="engage.js"><link rel="modulepreload" href="emoji.js"><link rel="modulepreload" href="update.js"><link rel="modulepreload" href="share.js"><link rel="modulepreload" href="study.js"><link rel="modulepreload" href="comp.js"><link rel="modulepreload" href="examtools.js"><link rel="modulepreload" href="store.js"><link rel="stylesheet" href="portal.css">
 <style>.bar{background:var(--surface);color:var(--text);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5}
@@ -47,8 +47,8 @@ let id = MOCK ? "mock" : CH ? "ch" : SAVED ? "saved" : QS.get("id"), quick = fal
 let user, me, exam, qs = [], flat = [], groups = [], start = [], gOf = [], lastIn = {}, ans = {}, idx = 0, endAt = 0, tick, startedAt = 0, done = false;
 document.title = APP_NAME; watchEmoji(); watchUpdates({ busy: () => startedAt > 0 && !done });
 // Closing goes one step BACK when we came from Home, so Home comes back exactly as it was (instantly); otherwise it opens that tab.
-const toHome = (tab) => { try { const r = document.referrer && new URL(document.referrer); if (r && r.origin === location.origin && /\/home\.html$/.test(r.pathname) && history.length > 1 && !(history.state && history.state.exam)) return history.back(); } catch (x) {} location.href = "home.html?tab=" + tab; };
-const stop = (t) => { $("msg").innerHTML = `<p style="color:var(--text)">${esc(t)}</p><div class="wrapb"><button class="btn" onclick="location.href='home.html'">Back</button></div>`; $("msg").classList.remove("hide"); };
+const toHome = (tab) => { try { const r = document.referrer && new URL(document.referrer); if (r && r.origin === location.origin && /\/home(\.html)?$/.test(r.pathname) && history.length > 1 && !(history.state && history.state.exam)) return history.back(); } catch (x) {} location.href = "home?tab=" + tab; };
+const stop = (t) => { $("msg").innerHTML = `<p style="color:var(--text)">${esc(t)}</p><div class="wrapb"><button class="btn" onclick="location.href='home'">Back</button></div>`; $("msg").classList.remove("hide"); };
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const r2 = (n) => Math.round(n * 100) / 100;
 
@@ -100,7 +100,7 @@ async function showChallengeOnly() {
   $("chBack2").onclick = () => toHome("ch");
 }
 
-// Saved copy first: a normal exam that was saved earlier (home.html saves them in the background) opens at once, then the newest version is fetched quietly.
+// Saved copy first: a normal exam that was saved earlier (home saves them in the background) opens at once, then the newest version is fetched quietly.
 // Competitions and exams with limited attempts still ask the server, because those rules must be checked live.
 async function tryFast(u) {
   let cm = null; try { cm = JSON.parse(localStorage.getItem("jp_c_" + u.uid + "_me")); } catch (x) {}
@@ -136,7 +136,7 @@ function showIntro() {
 const optP = (async () => { try { const uid = localStorage.getItem("jp_uid"); if (!uid || localStorage.getItem("jp_in") !== "1" || !id || CH || SAVED || MOCK) return false;
   if (!(await tryFast({ uid }))) return false; user = { uid }; showIntro(); return true; } catch (e) { return false; } })();
 onAuthStateChanged(auth, async (u) => {
-  if (!u) { try { if (CH) localStorage.setItem("jp_next", "exam.html?ch=" + CH); } catch (e) {} return (location.href = "login.html"); }
+  if (!u) { try { if (CH) localStorage.setItem("jp_next", "exam?ch=" + CH); } catch (e) {} return (location.href = "login"); }
   try { localStorage.setItem("jp_uid", u.uid); } catch (e) {}
   if (await optP) { if (user && user.uid !== u.uid) return location.reload(); user = u; return; }
   user = u; if (!id) return stop("No exam selected.");
@@ -144,7 +144,7 @@ onAuthStateChanged(auth, async (u) => {
     const fast = !CH && !SAVED && !MOCK && (await tryFast(u));
     if (!fast) {
       const ms = await getDoc(doc(db, "users", u.uid));
-      if (!ms.exists() || !ms.data().classId) return location.replace("home.html");   // finish username + class first
+      if (!ms.exists() || !ms.data().classId) return location.replace("home");   // finish username + class first
       me = ms.data();
     }
     if (fast) { /* exam and questions came from the saved copy */ } else if (CH) { if ((await loadChallenge()) === "played") return showChallengeOnly(); } else if (SAVED) { await loadSavedSet(); } else if (MOCK) { await loadMock(); } else {
@@ -162,7 +162,7 @@ onAuthStateChanged(auth, async (u) => {
     showIntro();
   } catch (err) { stop("We could not open this exam. " + window.friendly(err)); }
 });
-$("cancel").onclick = $("again").onclick = () => toHome(CH ? "ch" : SAVED ? "saved" : "exams"); $("lbb").onclick = () => (location.href = "home.html?tab=lb");
+$("cancel").onclick = $("again").onclick = () => toHome(CH ? "ch" : SAVED ? "saved" : "exams"); $("lbb").onclick = () => (location.href = "home?tab=lb");
 window.addEventListener("popstate", async () => { if (done || !startedAt) return;
   if (await confirmBox({ title: "Leave the exam?", message: "It will be submitted now.", confirmText: "Submit and leave", cancelText: "Keep going", danger: true })) finish(false); else history.pushState({ exam: 1 }, ""); });
 $("start").onclick = () => {
